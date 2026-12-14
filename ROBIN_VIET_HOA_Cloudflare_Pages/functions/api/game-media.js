@@ -1319,18 +1319,52 @@ export async function onRequestGet({ request, env, waitUntil }) {
         });
         const containsMatch = items.find((x) => {
           const xk = normKey(x.name);
-          return (tKey.length >= 8 && xk.includes(tKey))
-            || (bKey.length >= 8 && xk.includes(bKey))
-            || (xk.includes(tKey) && xk.length <= tKey.length + 32)
-            || (bKey.length >= 6 && xk.includes(bKey) && xk.length <= bKey.length + 32);
+          return (tKey.length >= 6 && xk.includes(tKey))
+            || (bKey.length >= 6 && xk.includes(bKey))
+            || (xk.includes(tKey) && xk.length <= tKey.length + 40)
+            || (bKey.length >= 5 && xk.includes(bKey) && xk.length <= bKey.length + 40);
         });
-        const picked = exact || editionMatch || reversePrefix || containsMatch;
+        const qWords = String(qStr || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length >= 2);
+        const wordMatch = qWords.length >= 2 ? items.find((x) => {
+          const xn = String(x.name || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
+          const hits = qWords.filter((w) => xn.includes(w)).length;
+          return (hits / qWords.length) >= 0.75;
+        }) : null;
+        // Steam backend tu khop ten tieng Anh voi ten CJK (VD: "JIANGHU CHRONICLES" -> "江湖录", "Hero's Adventure" -> "大侠立志传")
+        const cjkTopMatch = (!exact && !editionMatch && items[0] && /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(items[0].name || ''))
+          ? items[0]
+          : null;
+        const singleHit = (items.length === 1 && items[0] && items[0].id) ? items[0] : null;
+        const picked = exact || editionMatch || reversePrefix || containsMatch || wordMatch || cjkTopMatch || singleHit;
         return (picked && picked.id) ? String(picked.id) : '';
       };
 
       appId = await searchSteamFor(title);
+      if (!appId && /['’:\-–—]/.test(title)) {
+        const cleanPunct = title.replace(/['’]/g, '').replace(/[:\-–—]+/g, ' ').replace(/\s+/g, ' ').trim();
+        if (cleanPunct && cleanPunct.toLowerCase() !== title.toLowerCase()) {
+          appId = await searchSteamFor(cleanPunct);
+        }
+      }
       if (!appId && baseTitle && normKey(baseTitle) !== tKey) {
         appId = await searchSteamFor(baseTitle);
+      }
+      // Fallback CheapShark -> lay dung steamAppID cho cac game co ten ngan tu Metacritic (VD: "Hero's Adventure" -> 1948980)
+      if (!appId) {
+        try {
+          const csRes = await fetch(`https://www.cheapshark.com/api/1.0/games?title=${encodeURIComponent(title)}&limit=6`, { headers }).catch(() => null);
+          if (csRes && csRes.ok) {
+            const csList = await csRes.json();
+            if (Array.isArray(csList)) {
+              const csMatch = csList.find((x) => {
+                if (!x || !x.steamAppID || JUNK_STEAM_RE.test(x.external || '')) return false;
+                const xk = normKey(x.external || '');
+                return xk === tKey || xk === bKey || (tKey.length >= 6 && xk.includes(tKey)) || (bKey.length >= 6 && xk.includes(bKey));
+              });
+              if (csMatch && csMatch.steamAppID) appId = String(csMatch.steamAppID);
+            }
+          }
+        } catch (_) {}
       }
     }
 
