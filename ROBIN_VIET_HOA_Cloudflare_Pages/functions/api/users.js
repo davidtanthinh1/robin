@@ -118,19 +118,23 @@ export async function onRequestGet({ request, env }) {
     if (!checkAdminAuth(request, env)) {
       return Response.json({ error: 'unauthorized' }, { status: 401 });
     }
-    const [usersRaw, logsRaw] = await Promise.all([
+    const [usersRaw, logsRaw, reportsRaw] = await Promise.all([
       env.ROBIN_KV.get('users_registry', 'json'),
-      env.ROBIN_KV.get('activity_logs', 'json')
+      env.ROBIN_KV.get('activity_logs', 'json'),
+      env.ROBIN_KV.get('bug_reports', 'json')
     ]);
     const usersObj = (usersRaw && typeof usersRaw === 'object') ? usersRaw : {};
     const users = Object.values(usersObj).sort((a, b) => String(b.lastSeen || '').localeCompare(String(a.lastSeen || '')));
     const logs = Array.isArray(logsRaw) ? logsRaw : [];
+    const reports = Array.isArray(reportsRaw) ? reportsRaw : [];
     return Response.json({
       mode: 'cloud',
       users,
       logs,
+      reports,
       totalUsers: users.length,
-      totalLogs: logs.length
+      totalLogs: logs.length,
+      totalReports: reports.length
     });
   }
 
@@ -319,6 +323,81 @@ export async function onRequestPost({ request, env }) {
       ipHashShort: ident.ipHashShort
     });
     return Response.json({ mode: 'cloud', ok: true });
+  }
+
+  if (action === 'submit_bug_report') {
+    const existingId = ipIdx[ident.ipHash] || (ident.deviceId ? devIdx[ident.deviceId] : '');
+    const user = existingId && users[existingId] ? users[existingId] : null;
+    const gameId = String(body.gameId || '').slice(0, 120);
+    const gameTitle = String(body.gameTitle || 'Game chưa rõ').slice(0, 140);
+    const allowedCats = ['font', 'crash', 'bug', 'update'];
+    const category = allowedCats.includes(body.category) ? body.category : 'bug';
+    const description = String(body.description || '').trim().slice(0, 1200);
+    if (!description) {
+      return Response.json({ error: 'Vui lòng mô tả ngắn gọn lỗi hoặc bản cập nhật.' }, { status: 400 });
+    }
+    const rawImgs = Array.isArray(body.images) ? body.images.slice(0, 3) : [];
+    const cleanImgs = rawImgs.filter((im) => typeof im === 'string' && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(im) && im.length <= 220000);
+
+    const catLabels = {
+      font: 'Lỗi Font / Ô vuông',
+      crash: 'Crash / Văng game',
+      bug: 'Lỗi Bug / Dịch sót',
+      update: 'Báo bản cập nhật mới'
+    };
+
+    const rawRep = await env.ROBIN_KV.get('bug_reports', 'json');
+    const reports = Array.isArray(rawRep) ? rawRep : [];
+    const report = {
+      id: 'bug_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      time: new Date().toISOString(),
+      status: 'new',
+      gameId,
+      gameTitle,
+      category,
+      description,
+      images: cleanImgs,
+      userId: user ? user.id : ('guest_' + ident.ipHashShort),
+      userName: user ? user.name : `Khách (${ident.ipMasked})`,
+      userAvatar: user ? user.avatar : 'preset:guest',
+      device: ident.device,
+      ipMasked: ident.ipMasked
+    };
+    reports.unshift(report);
+    await Promise.all([
+      env.ROBIN_KV.put('bug_reports', JSON.stringify(reports.slice(0, 200))),
+      appendActivityLog(env, {
+        userId: report.userId,
+        userName: report.userName,
+        userAvatar: report.userAvatar,
+        action: 'bug_report',
+        target: gameTitle,
+        detail: `[${catLabels[category]}] ${description.slice(0, 130)}${cleanImgs.length ? ` (kèm ${cleanImgs.length} ảnh)` : ''}`,
+        device: ident.device,
+        ipMasked: ident.ipMasked,
+        ipHashShort: ident.ipHashShort
+      })
+    ]);
+    return Response.json({ mode: 'cloud', ok: true, reportId: report.id });
+  }
+
+  if (action === 'update_bug_report') {
+    if (!checkAdminAuth(request, env)) {
+      return Response.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    const rid = String(body.reportId || '');
+    const rawRep = await env.ROBIN_KV.get('bug_reports', 'json');
+    let reports = Array.isArray(rawRep) ? rawRep : [];
+    if (body.delete) {
+      reports = reports.filter((r) => r.id !== rid);
+    } else {
+      const target = reports.find((r) => r.id === rid);
+      if (target && ['new', 'fixing', 'fixed'].includes(body.status)) {
+        target.status = body.status;
+      }
+    }
+    await env.ROBIN_KV.put('bug_reports', JSON.stringify(reports));
+    return Response.json({ mode: 'cloud', ok: true, reports });
   }
 
   return Response.json({ error: 'unknown_action' }, { status: 400 });

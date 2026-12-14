@@ -2,7 +2,7 @@
 <html lang="vi" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ROBIN VIỆT HÓA — Kho Game Việt Hóa PC &amp; Tin Game</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -214,6 +214,45 @@
     .robin-reader-img { max-width: 100%; height: auto; border-radius: 0.85rem; margin: 0.75rem auto; display: block; border: 1px solid rgba(255,255,255,0.08); }
     .robin-reader-video { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; border-radius: 0.85rem; margin: 1.25rem 0; border: 1px solid rgba(255,255,255,0.1); }
     .robin-reader-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    /* === MOBILE ADAPTIVE & ANDROID/iOS FIXES === */
+    html, body {
+      max-width: 100%;
+      overflow-x: clip;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #appMain { min-width: 0; max-width: 100%; }
+    .no-scrollbar, [data-scroll-track] {
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .no-scrollbar::-webkit-scrollbar, [data-scroll-track]::-webkit-scrollbar { display: none; }
+
+    @media (max-width: 1023px) {
+      #appMain { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important; }
+      #inboxDropdown, #globalSearchDropdown {
+        position: fixed !important;
+        left: 10px !important;
+        right: 10px !important;
+        top: 60px !important;
+        width: auto !important;
+        max-width: none !important;
+        max-height: 75dvh !important;
+      }
+      .gsl-panel, .gsl-game-card, .tiem-card { max-width: 100%; min-width: 0; }
+      input[type="text"], input[type="url"], input[type="number"], input[type="password"], textarea, select {
+        font-size: 16px !important;
+      }
+    }
+    @media (max-width: 440px) {
+      #userProfileBtnName { display: none; }
+      #nsfwModeLabel { font-size: 11px; }
+    }
+    #mobileBottomNav {
+      padding-bottom: max(6px, env(safe-area-inset-bottom, 6px));
+    }
+    .mob-nav-active { color: var(--accent) !important; background-color: rgba(245, 158, 11, 0.12) !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-amber-500/30 selection:text-white">
@@ -398,6 +437,27 @@
   <main id="appMain" class="flex-1"></main>
 
   <!-- FOOTER (TIEMVH STYLE) -->
+  <!-- Mobile Bottom Navigation Bar (Auto-shown on Android / iOS / Mobile screens) -->
+  <nav id="mobileBottomNav" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#101319]/95 backdrop-blur-md border-t border-subtle px-1 pt-1.5 shadow-[0_-8px_24px_rgba(0,0,0,0.55)]">
+    <div class="grid grid-cols-5 gap-0.5 max-w-md mx-auto">
+      <button type="button" data-nav="home" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[10px] font-bold text-slate-400 hover:text-white transition-colors">
+        <i data-lucide="home" class="w-4 h-4"></i><span>Trang Chủ</span>
+      </button>
+      <button type="button" data-nav="library" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[10px] font-bold text-slate-400 hover:text-white transition-colors">
+        <i data-lucide="layout-grid" class="w-4 h-4"></i><span>Kho Game</span>
+      </button>
+      <button type="button" data-nav="news" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[10px] font-bold text-slate-400 hover:text-white transition-colors">
+        <i data-lucide="newspaper" class="w-4 h-4"></i><span>Tin Game</span>
+      </button>
+      <button type="button" data-nav="vote" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[10px] font-bold text-slate-400 hover:text-white transition-colors">
+        <i data-lucide="play" class="w-4 h-4"></i><span>Vote</span>
+      </button>
+      <button type="button" data-nav="mylib" class="mob-nav-btn flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl text-[10px] font-bold text-slate-400 hover:text-white transition-colors">
+        <i data-lucide="bookmark" class="w-4 h-4"></i><span>Thư Viện</span>
+      </button>
+    </div>
+  </nav>
+
   <footer class="mt-16 border-t border-subtle bg-surface">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 md:grid-cols-12 gap-8 text-sm">
       <div class="md:col-span-5 space-y-3">
@@ -839,6 +899,54 @@
     </div>
   </div>
 
+  <!-- Bug / Crash / Font / Update Report Modal -->
+  <div id="bugReportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
+    <div class="bg-surface border border-strong rounded-2xl max-w-lg w-full max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-fade">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-subtle bg-surface-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-base">🐞</span>
+          <div class="min-w-0">
+            <h3 class="text-sm font-black text-white">Báo Lỗi / Crash / Cập Nhật Game</h3>
+            <p id="bugReportGameTitleLabel" class="text-[11px] text-amber-300 font-bold truncate"></p>
+          </div>
+        </div>
+        <button id="closeBugReportBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/10 text-muted hover:text-white shrink-0">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="bugReportForm" class="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+        <div class="space-y-2">
+          <label class="block text-xs font-bold text-slate-300">Chọn loại vấn đề cần báo cho ROBIN:</label>
+          <div id="bugCategoryGrid" class="grid grid-cols-2 gap-2">
+            <button type="button" data-bug-cat="font" class="px-3 py-2.5 rounded-xl border text-left text-xs font-bold transition-all bg-surface-2 border-subtle text-slate-300">🔤 Lỗi Font / Ô vuông</button>
+            <button type="button" data-bug-cat="crash" class="px-3 py-2.5 rounded-xl border text-left text-xs font-bold transition-all bg-surface-2 border-subtle text-slate-300">💥 Crash / Văng game</button>
+            <button type="button" data-bug-cat="bug" class="px-3 py-2.5 rounded-xl border text-left text-xs font-bold transition-all bg-rose-500/20 border-rose-400 text-rose-200">🐞 Lỗi Bug / Dịch sót</button>
+            <button type="button" data-bug-cat="update" class="px-3 py-2.5 rounded-xl border text-left text-xs font-bold transition-all bg-surface-2 border-subtle text-slate-300">🔄 Có bản cập nhật mới</button>
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          <label for="bugReportDescInput" class="block text-xs font-bold text-slate-300">Mô tả chi tiết lỗi hoặc phiên bản mới:</label>
+          <textarea id="bugReportDescInput" rows="3" required maxlength="1200" placeholder="VD: Bị ô vuông ở menu cài đặt, văng game ở chương 2, hoặc game vừa ra bản v1.5 mới trên Steam..."
+            class="w-full bg-surface-2 border border-subtle focus:border-rose-400 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none resize-y"></textarea>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-300">Ảnh chụp màn hình lỗi (tối đa 3 ảnh)</span>
+            <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-xs font-bold text-sky-200 transition-colors">
+              <span>📷 Chọn ảnh</span>
+              <input id="bugReportFileInput" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+          </div>
+          <div id="bugReportImagesPreview" class="grid grid-cols-3 gap-2"></div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-subtle/60">
+          <button id="cancelBugReportBtn" type="button" class="px-3.5 py-2 rounded-xl bg-surface-2 border border-subtle text-xs font-bold text-slate-300 hover:text-white">Hủy</button>
+          <button id="submitBugReportBtn" type="submit" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black shadow-lg">Gửi Báo Lỗi Ngay</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- User Profile Modal (1 Device / 1 IP = 1 User) -->
   <div id="userProfileModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
     <div class="bg-surface border border-strong rounded-2xl max-w-md w-full overflow-hidden shadow-2xl animate-fade">
@@ -906,8 +1014,9 @@
       </div>
       <div class="px-5 pt-3 pb-2 border-b border-subtle/70 flex flex-wrap items-center justify-between gap-2 bg-surface">
         <div class="inline-flex items-center gap-1.5">
-          <button type="button" data-admin-logs-tab="logs" id="adminTabLogsBtn" class="px-3 py-1.5 rounded-lg text-xs font-extrabold chip-active">📜 Nhật ký hoạt động</button>
-          <button type="button" data-admin-logs-tab="users" id="adminTabUsersBtn" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-surface-2 border border-subtle text-slate-300">👥 Danh sách Users</button>
+          <button type="button" data-admin-logs-tab="logs" id="adminTabLogsBtn" class="px-3 py-1.5 rounded-lg text-xs font-extrabold chip-active">📜 Nhật ký</button>
+          <button type="button" data-admin-logs-tab="bugs" id="adminTabBugsBtn" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-surface-2 border border-subtle text-rose-300">🐞 Báo lỗi</button>
+          <button type="button" data-admin-logs-tab="users" id="adminTabUsersBtn" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-surface-2 border border-subtle text-slate-300">👥 Users</button>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <select id="adminLogsActionFilter" class="bg-surface-2 border border-subtle rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-200">
@@ -917,6 +1026,7 @@
             <option value="vote_mod">🧩 Chọn Mod</option>
             <option value="propose_game">✨ Đề xuất Game</option>
             <option value="comment">💬 Bình luận</option>
+            <option value="bug_report">🐞 Báo lỗi / Cập nhật</option>
             <option value="download_click">⬇ Tải Game</option>
             <option value="bookmark">🔖 Lưu Thư viện</option>
             <option value="register">🆕 Tạo Tài khoản</option>
@@ -2307,7 +2417,7 @@
       } catch (_) {}
     }
 
-    let _adminLogsCache = { users: [], logs: [] };
+    let _adminLogsCache = { users: [], logs: [], reports: [] };
     let _adminLogsActiveTab = 'logs';
 
     function formatVnLogTime(iso) {
@@ -2351,9 +2461,13 @@
         const data = await res.json();
         _adminLogsCache = {
           users: Array.isArray(data.users) ? data.users : [],
-          logs: Array.isArray(data.logs) ? data.logs : []
+          logs: Array.isArray(data.logs) ? data.logs : [],
+          reports: Array.isArray(data.reports) ? data.reports : []
         };
-        if (sumEl) sumEl.textContent = `${_adminLogsCache.users.length} thành viên đã đăng ký · ${_adminLogsCache.logs.length} hoạt động gần nhất`;
+        const newBugsCnt = _adminLogsCache.reports.filter((r) => r.status === 'new').length;
+        const tabBugsEl = document.getElementById('adminTabBugsBtn');
+        if (tabBugsEl) tabBugsEl.textContent = `🐞 Báo lỗi${newBugsCnt ? ` (${newBugsCnt} mới)` : (_adminLogsCache.reports.length ? ` (${_adminLogsCache.reports.length})` : '')}`;
+        if (sumEl) sumEl.textContent = `${_adminLogsCache.users.length} thành viên · ${_adminLogsCache.reports.length} báo lỗi · ${_adminLogsCache.logs.length} hoạt động`;
         renderAdminLogsBody();
       } catch (_) {
         if (sumEl) sumEl.textContent = 'Lỗi kết nối máy chủ.';
@@ -2365,9 +2479,11 @@
       const actFilter = (document.getElementById('adminLogsActionFilter') || {}).value || 'all';
       const q = String((document.getElementById('adminLogsSearchInput') || {}).value || '').trim().toLowerCase();
       const tabLogsBtn = document.getElementById('adminTabLogsBtn');
+      const tabBugsBtn = document.getElementById('adminTabBugsBtn');
       const tabUsersBtn = document.getElementById('adminTabUsersBtn');
-      if (tabLogsBtn && tabUsersBtn) {
+      if (tabLogsBtn && tabBugsBtn && tabUsersBtn) {
         tabLogsBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold ' + (_adminLogsActiveTab === 'logs' ? 'chip-active' : 'bg-surface-2 border border-subtle text-slate-300');
+        tabBugsBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold ' + (_adminLogsActiveTab === 'bugs' ? 'bg-rose-600 text-white border border-rose-400' : 'bg-surface-2 border border-subtle text-rose-300');
         tabUsersBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold ' + (_adminLogsActiveTab === 'users' ? 'chip-active' : 'bg-surface-2 border border-subtle text-slate-300');
       }
       if (!bodyEl) return;
@@ -2378,12 +2494,79 @@
         vote_mod: { label: '🧩 Chọn Mod', cls: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300' },
         unvote_mod: { label: '🧩 Bỏ Mod', cls: 'bg-slate-500/20 border-slate-400/40 text-slate-300' },
         propose_game: { label: '✨ Đề xuất', cls: 'bg-sky-500/20 border-sky-400/40 text-sky-300' },
+        bug_report: { label: '🐞 Báo lỗi', cls: 'bg-rose-500/25 border-rose-400/50 text-rose-200' },
         comment: { label: '💬 Bình luận', cls: 'bg-indigo-500/20 border-indigo-400/40 text-indigo-300' },
         download_click: { label: '⬇ Tải Game', cls: 'bg-cyan-500/20 border-cyan-400/40 text-cyan-300' },
         bookmark: { label: '🔖 Thư viện', cls: 'bg-pink-500/20 border-pink-400/40 text-pink-300' },
         register: { label: '🆕 Tạo Nick', cls: 'bg-violet-500/20 border-violet-400/40 text-violet-200' },
         update_profile: { label: '✏️ Đổi Hồ sơ', cls: 'bg-violet-500/15 border-violet-400/30 text-violet-300' }
       };
+
+      if (_adminLogsActiveTab === 'bugs') {
+        const CAT_MAP = {
+          font: { l: '🔤 Lỗi Font', cls: 'bg-amber-500/20 border-amber-400/40 text-amber-300' },
+          crash: { l: '💥 Crash / Văng', cls: 'bg-rose-500/25 border-rose-400/50 text-rose-200' },
+          bug: { l: '🐞 Bug / Dịch sót', cls: 'bg-orange-500/20 border-orange-400/40 text-orange-300' },
+          update: { l: '🔄 Cập nhật mới', cls: 'bg-sky-500/20 border-sky-400/40 text-sky-300' }
+        };
+        const ST_MAP = {
+          new: { l: 'Mới', cls: 'bg-rose-500/20 text-rose-300 border-rose-400/40' },
+          fixing: { l: 'Đang sửa', cls: 'bg-amber-500/20 text-amber-300 border-amber-400/40' },
+          fixed: { l: 'Đã fix ✓', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40' }
+        };
+        const reps = (_adminLogsCache.reports || []).filter((r) => {
+          if (!q) return true;
+          return `${r.gameTitle || ''} ${r.userName || ''} ${r.description || ''} ${r.device || ''}`.toLowerCase().includes(q);
+        });
+        if (!reps.length) {
+          bodyEl.innerHTML = '<div class="text-center py-10 text-xs text-muted">Chưa có báo lỗi / báo cập nhật nào từ người chơi.</div>';
+          return;
+        }
+        bodyEl.innerHTML = reps.map((r) => {
+          const cm = CAT_MAP[r.category] || CAT_MAP.bug;
+          const sm = ST_MAP[r.status] || ST_MAP.new;
+          const imgs = Array.isArray(r.images) ? r.images : [];
+          return `
+            <div class="rounded-xl bg-surface-2/80 border border-subtle p-3.5 space-y-2.5">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-full bg-surface border border-subtle flex items-center justify-center overflow-hidden shrink-0">
+                    ${renderAvatarInnerHtml(r.userAvatar, 'text-sm')}
+                  </div>
+                  <div class="min-w-0 space-y-0.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="text-xs font-extrabold text-white">${escapeHtml(r.userName)}</span>
+                      <span class="px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${cm.cls}">${cm.l}</span>
+                      <span class="px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${sm.cls}">${sm.l}</span>
+                    </div>
+                    <div class="text-xs font-extrabold text-amber-300">🎮 ${escapeHtml(r.gameTitle)}</div>
+                  </div>
+                </div>
+                <span class="text-[10px] text-slate-400 shrink-0">${formatVnLogTime(r.time)}</span>
+              </div>
+              <p class="text-xs text-slate-200 leading-relaxed whitespace-pre-line bg-black/25 rounded-lg p-2.5 border border-subtle/60">${escapeHtml(r.description)}</p>
+              ${imgs.length ? `
+                <div class="flex flex-wrap items-center gap-2">
+                  ${imgs.map((srcImg, idxImg) => `
+                    <button type="button" data-bug-lightbox="${escapeHtml(r.id)}" data-bug-img-idx="${idxImg}" class="w-24 h-16 rounded-lg overflow-hidden border border-subtle hover:border-amber-400 bg-black shrink-0">
+                      <img src="${srcImg}" alt="" class="w-full h-full object-cover" />
+                    </button>
+                  `).join('')}
+                </div>
+              ` : ''}
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-subtle/60 text-[10px]">
+                <span class="text-slate-400">${escapeHtml(r.device || '')} · IP: <span class="font-mono">${escapeHtml(r.ipMasked || '—')}</span></span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-bug-status="${escapeHtml(r.id)}" data-status="fixing" class="px-2 py-1 rounded-md border ${r.status === 'fixing' ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-surface border-subtle text-slate-300 hover:text-white'} font-bold">Đang sửa</button>
+                  <button type="button" data-bug-status="${escapeHtml(r.id)}" data-status="fixed" class="px-2 py-1 rounded-md border ${r.status === 'fixed' ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200' : 'bg-surface border-subtle text-slate-300 hover:text-white'} font-bold">Đã fix ✓</button>
+                  <button type="button" data-bug-del="${escapeHtml(r.id)}" class="px-2 py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/40 text-rose-300 font-bold">Xóa</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
 
       if (_adminLogsActiveTab === 'users') {
         const list = _adminLogsCache.users.filter((u) => {
@@ -2656,6 +2839,7 @@
             unvote_game: 'vừa hủy Vote',
             vote_mod: 'vừa chọn Mod cho',
             propose_game: 'vừa đề xuất game',
+            bug_report: 'vừa gửi báo lỗi ở',
             comment: 'vừa bình luận ở',
             download_click: 'vừa bấm tải',
             bookmark: 'vừa lưu thư viện',
@@ -2692,6 +2876,7 @@
           vote_mod: 'đã chọn Mod',
           unvote_mod: 'đã bỏ Mod',
           propose_game: 'đã đề xuất game',
+          bug_report: 'đã gửi báo lỗi',
           comment: 'đã bình luận',
           download_click: 'đã bấm tải game',
           bookmark: 'đã lưu thư viện',
@@ -3052,8 +3237,12 @@
       }
       document.querySelectorAll('[data-nav]').forEach((btn) => {
         const active = btn.getAttribute('data-nav') === state.view;
-        btn.classList.toggle('nav-active', active);
-        btn.classList.toggle('text-muted', !active);
+        if (btn.classList.contains('mob-nav-btn')) {
+          btn.classList.toggle('mob-nav-active', active);
+        } else {
+          btn.classList.toggle('nav-active', active);
+          btn.classList.toggle('text-muted', !active);
+        }
       });
       document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.getAttribute('data-i18n')); });
       document.getElementById('globalSearchInput').placeholder = t('searchPlaceholder');
@@ -3978,6 +4167,7 @@
                   ${isGameHot(g) ? '<span class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-orange-500 to-rose-600 text-white text-xs font-black shadow border border-amber-300/40">🔥 GAME HOT</span>' : ''}
                   <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-400/30 text-xs font-bold text-sky-200">👁 <span id="detailLiveViewsVal">${fmtNum(mc.views)}</span> mắt xem</span>
                   <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/30 text-xs font-bold text-emerald-300">⬇ <span id="detailLiveDownloadsVal">${fmtNum(mc.downloads)}</span> lượt tải</span>
+                  <button type="button" data-open-bug-report="${escapeHtml(g.id)}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/45 text-xs font-extrabold text-rose-200 transition-all shadow-sm">🐞 Báo Lỗi / Cập Nhật</button>
                 </div>`;
               })()}
               <div id="detailDevMetaBox">${renderDetailDevMetaHtml(g)}</div>
@@ -4355,10 +4545,19 @@
 
                 <!-- Key-Value Metadata Table -->
                 <div class="space-y-2.5 text-xs pb-4 border-b border-[#232730]">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-muted">Lượt xem</span>
-                    <span class="font-bold text-white">${(g.views || 1).toLocaleString()}</span>
-                  </div>
+                  ${(() => {
+                    const mcSide = getGameMetricCounts(g);
+                    return `
+                      ${isGameHot(g) ? '<div class="flex items-center justify-between gap-2"><span class="text-muted">Độ hot</span><span class="px-2 py-0.5 rounded bg-gradient-to-r from-orange-500 to-rose-600 text-white text-[10px] font-black">🔥 GAME HOT</span></div>' : ''}
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-muted">Lượt xem</span>
+                        <span class="font-bold text-sky-300">👁 ${fmtNum(mcSide.views)}</span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-muted">Lượt tải</span>
+                        <span class="font-bold text-emerald-400">⬇ ${fmtNum(mcSide.downloads)}</span>
+                      </div>`;
+                  })()}
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-muted">Phiên bản</span>
                     <span class="font-bold text-white">${escapeHtml(g.version || 'v1.0')}</span>
@@ -4473,16 +4672,19 @@
                 </div>
               </div>
 
-              <!-- Quick Action Row (GameStoryLog 3-col buttons) -->
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <button type="button" data-detail-tab="reviews" class="py-2.5 px-4 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-semibold text-slate-200 flex items-center justify-center gap-2 transition-colors">
+              <!-- Quick Action Row (Always visible on every tab) -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button type="button" data-detail-tab="reviews" class="py-2.5 px-3 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-semibold text-slate-200 flex items-center justify-center gap-2 transition-colors">
                   <i data-lucide="pencil" class="w-3.5 h-3.5 text-muted"></i><span>Viết đánh giá</span>
                 </button>
-                <button type="button" data-detail-tab="install" class="py-2.5 px-4 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-semibold text-slate-200 flex items-center justify-center gap-2 transition-colors">
+                <button type="button" data-detail-tab="install" class="py-2.5 px-3 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-semibold text-slate-200 flex items-center justify-center gap-2 transition-colors">
                   <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i><span>Tải &amp; Cài đặt</span>
                 </button>
-                <button type="button" data-detail-tab="reviews" class="py-2.5 px-4 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-semibold text-slate-200 flex items-center justify-center gap-2 transition-colors">
+                <button type="button" data-detail-tab="reviews" class="py-2.5 px-3 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-semibold text-slate-200 flex items-center justify-center gap-2 transition-colors">
                   <i data-lucide="message-square" class="w-3.5 h-3.5 text-muted"></i><span>Thảo luận</span><span class="px-1.5 py-0.5 rounded bg-[#1b1f27] text-[10px] font-bold text-slate-300">${commentsList.length}</span>
+                </button>
+                <button type="button" data-open-bug-report="${escapeHtml(g.id)}" class="py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/45 text-xs font-extrabold text-rose-200 flex items-center justify-center gap-1.5 transition-colors shadow-sm">
+                  <span>🐞</span><span>Báo lỗi / Cập nhật</span>
                 </button>
               </div>
 
@@ -7949,7 +8151,209 @@
         } catch (_) {}
       });
       bind('adminTabLogsBtn', 'click', () => { _adminLogsActiveTab = 'logs'; renderAdminLogsBody(); });
+      bind('adminTabBugsBtn', 'click', () => { _adminLogsActiveTab = 'bugs'; renderAdminLogsBody(); });
       bind('adminTabUsersBtn', 'click', () => { _adminLogsActiveTab = 'users'; renderAdminLogsBody(); });
+
+      // === SMART MOBILE DEVICE DETECTION (Android / iOS) ===
+      function detectAndApplyMobileUi() {
+        const ua = navigator.userAgent || '';
+        const isIOS = /iPhone|iPad|iPod/i.test(ua);
+        const isAndroid = /Android/i.test(ua);
+        const isMob = isIOS || isAndroid || window.innerWidth < 1024;
+        document.documentElement.classList.toggle('is-mobile-device', isMob);
+        document.documentElement.classList.toggle('mobile-os-ios', isIOS);
+        document.documentElement.classList.toggle('mobile-os-android', isAndroid);
+      }
+      detectAndApplyMobileUi();
+      window.addEventListener('resize', detectAndApplyMobileUi);
+
+      // === BUG / CRASH / FONT / UPDATE REPORT LOGIC ===
+      let _bugReportGameId = '';
+      let _bugReportCat = 'bug';
+      let _bugReportImages = [];
+
+      function renderBugReportImages() {
+        const box = document.getElementById('bugReportImagesPreview');
+        if (!box) return;
+        if (!_bugReportImages.length) {
+          box.innerHTML = '<div class="col-span-3 text-[11px] text-slate-500 italic">Chưa chọn ảnh nào (tùy chọn — giúp ROBIN xác định lỗi font/crash nhanh hơn).</div>';
+          return;
+        }
+        box.innerHTML = _bugReportImages.map((srcImg, idx) => `
+          <div class="relative aspect-video rounded-lg overflow-hidden border border-subtle bg-black">
+            <img src="${srcImg}" alt="" class="w-full h-full object-cover" />
+            <button type="button" data-rm-bug-img="${idx}" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/80 text-white text-[10px] font-black flex items-center justify-center hover:bg-rose-600">✕</button>
+          </div>
+        `).join('');
+      }
+
+      function updateBugCatButtons() {
+        document.querySelectorAll('#bugCategoryGrid [data-bug-cat]').forEach((b) => {
+          const on = b.getAttribute('data-bug-cat') === _bugReportCat;
+          b.className = 'px-3 py-2.5 rounded-xl border text-left text-xs font-bold transition-all ' + (on
+            ? 'bg-rose-500/20 border-rose-400 text-rose-200 ring-1 ring-rose-400/40'
+            : 'bg-surface-2 border-subtle text-slate-300 hover:border-strong');
+        });
+      }
+
+      function openBugReportModal(gid) {
+        const g = state.games.find((x) => x.id === gid);
+        if (!g) return;
+        _bugReportGameId = g.id;
+        _bugReportCat = 'bug';
+        _bugReportImages = [];
+        const lbl = document.getElementById('bugReportGameTitleLabel');
+        const desc = document.getElementById('bugReportDescInput');
+        if (lbl) lbl.textContent = `${g.title}${g.version ? ' · ' + String(g.version).split('·')[0].trim() : ''}`;
+        if (desc) desc.value = '';
+        updateBugCatButtons();
+        renderBugReportImages();
+        const modal = document.getElementById('bugReportModal');
+        if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+      }
+
+      function closeBugReportModal() {
+        const modal = document.getElementById('bugReportModal');
+        if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      }
+
+      bind('closeBugReportBtn', 'click', closeBugReportModal);
+      bind('cancelBugReportBtn', 'click', closeBugReportModal);
+
+      const bugCatGrid = document.getElementById('bugCategoryGrid');
+      if (bugCatGrid) {
+        bugCatGrid.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-bug-cat]');
+          if (!b) return;
+          _bugReportCat = b.getAttribute('data-bug-cat') || 'bug';
+          updateBugCatButtons();
+        });
+      }
+
+      const bugFileInp = document.getElementById('bugReportFileInput');
+      if (bugFileInp) {
+        bugFileInp.addEventListener('change', (ev) => {
+          const files = [...(ev.target.files || [])].slice(0, Math.max(0, 3 - _bugReportImages.length));
+          files.forEach((file) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              const img = new Image();
+              img.onload = () => {
+                const maxW = 960;
+                const scale = img.width > maxW ? (maxW / img.width) : 1;
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(img.width * scale);
+                canvas.height = Math.round(img.height * scale);
+                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+                if (_bugReportImages.length < 3) {
+                  _bugReportImages.push(dataUrl);
+                  renderBugReportImages();
+                }
+              };
+              img.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+          });
+          ev.target.value = '';
+        });
+      }
+
+      const bugForm = document.getElementById('bugReportForm');
+      if (bugForm) {
+        bugForm.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const descEl = document.getElementById('bugReportDescInput');
+          const subBtn = document.getElementById('submitBugReportBtn');
+          const desc = String((descEl && descEl.value) || '').trim();
+          if (!desc) { showToast('Vui lòng nhập mô tả lỗi hoặc bản cập nhật.'); return; }
+          ensureUserProfile('Đặt tên & chọn ảnh đại diện (1 lần duy nhất) để gửi báo lỗi cho ROBIN nhé!', async () => {
+            const g = state.games.find((x) => x.id === _bugReportGameId);
+            if (!IS_CLOUD_HOSTED) { showToast('Đã ghi nhận báo lỗi (chế độ cục bộ).'); closeBugReportModal(); return; }
+            if (subBtn) { subBtn.disabled = true; subBtn.textContent = 'Đang gửi...'; }
+            try {
+              const res = await fetch('/api/users', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'submit_bug_report',
+                  deviceId: getOrCreateDeviceId(),
+                  gameId: _bugReportGameId,
+                  gameTitle: g ? g.title : '',
+                  category: _bugReportCat,
+                  description: desc,
+                  images: _bugReportImages
+                })
+              });
+              const data = await res.json();
+              if (!res.ok) { showToast(data.error || 'Không thể gửi báo lỗi.'); return; }
+              closeBugReportModal();
+              showToast('✅ Đã gửi báo lỗi thành công tới ROBIN! Cảm ơn bạn nhiều!');
+            } catch (_) {
+              showToast('Lỗi kết nối khi gửi báo lỗi.');
+            } finally {
+              if (subBtn) { subBtn.disabled = false; subBtn.textContent = 'Gửi Báo Lỗi Ngay'; }
+            }
+          });
+        });
+      }
+
+      document.addEventListener('click', async (ev) => {
+        const openBug = ev.target.closest('[data-open-bug-report]');
+        if (openBug) { openBugReportModal(openBug.getAttribute('data-open-bug-report')); return; }
+
+        const rmImg = ev.target.closest('[data-rm-bug-img]');
+        if (rmImg) {
+          const idx = Number(rmImg.getAttribute('data-rm-bug-img'));
+          _bugReportImages.splice(idx, 1);
+          renderBugReportImages();
+          return;
+        }
+
+        const bugLb = ev.target.closest('[data-bug-lightbox]');
+        if (bugLb) {
+          const rid = bugLb.getAttribute('data-bug-lightbox');
+          const idx = Number(bugLb.getAttribute('data-bug-img-idx') || 0);
+          const rep = (_adminLogsCache.reports || []).find((r) => r.id === rid);
+          if (rep && Array.isArray(rep.images) && rep.images.length) openLightbox(rep.images, idx);
+          return;
+        }
+
+        const bugSt = ev.target.closest('[data-bug-status]');
+        if (bugSt && !IS_LOCKED_PUBLIC) {
+          const rid = bugSt.getAttribute('data-bug-status');
+          const st = bugSt.getAttribute('data-status');
+          const res = await fetch('/api/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Admin-Pass': getStoredAdminPass() },
+            body: JSON.stringify({ action: 'update_bug_report', reportId: rid, status: st })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            if (Array.isArray(d.reports)) _adminLogsCache.reports = d.reports;
+            renderAdminLogsBody();
+            showToast('Đã cập nhật trạng thái báo lỗi.');
+          }
+          return;
+        }
+
+        const bugDel = ev.target.closest('[data-bug-del]');
+        if (bugDel && !IS_LOCKED_PUBLIC) {
+          if (!confirm('Xóa báo lỗi này?')) return;
+          const rid = bugDel.getAttribute('data-bug-del');
+          const res = await fetch('/api/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Admin-Pass': getStoredAdminPass() },
+            body: JSON.stringify({ action: 'update_bug_report', reportId: rid, delete: true })
+          });
+          if (res.ok) {
+            const d = await res.json();
+            if (Array.isArray(d.reports)) _adminLogsCache.reports = d.reports;
+            renderAdminLogsBody();
+            showToast('Đã xóa báo lỗi.');
+          }
+        }
+      });
       bind('adminLogsActionFilter', 'change', renderAdminLogsBody);
       bind('adminLogsSearchInput', 'input', renderAdminLogsBody);
 
