@@ -925,39 +925,8 @@
     function splitGenreTags(str) {
       return String(str || '').split(/[·,|]+/).map((s) => s.trim()).filter(Boolean);
     }
-    function renderVoteMetaInfo(it, opts = {}) {
-      if (!it) return '';
-      const chips = [];
-      const rawDevLinks = Array.isArray(it.devLinks) ? [...it.devLinks] : [];
-      if (it.discordUrl && !rawDevLinks.some((d) => d && d.type === 'discord')) {
-        rawDevLinks.unshift({ label: 'Discord', url: it.discordUrl, type: 'discord' });
-      }
-      const discordObj = rawDevLinks.find((d) => d && d.type === 'discord');
-      if (it.developer) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">🏢</span> ${escapeHtml(it.developer)}</span>`);
-      if (discordObj && discordObj.url) chips.push(`<a href="${escapeHtml(discordObj.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/45 text-[11px] text-indigo-200 font-bold transition-colors">💬 Discord Dev ↗</a>`);
-      if (it.gameVersion) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/30 text-[11px] text-violet-200 font-semibold"><span>🏷️</span> ${escapeHtml(it.gameVersion)}</span>`);
-      if (it.storageSize) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-[11px] text-cyan-200 font-semibold"><span>💾</span> Dung lượng: ${escapeHtml(it.storageSize)}</span>`);
-      if (it.releaseDate) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">📅</span> ${escapeHtml(it.releaseDate)}</span>`);
-      if (it.languages) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-400/25 text-[11px] text-sky-200"><span>🌐</span> ${escapeHtml(it.languages)}</span>`);
-      if (it.platforms) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">💻</span> ${escapeHtml(it.platforms)}</span>`);
-      if (it.price) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-400/25 text-[11px] text-emerald-300 font-semibold"><span>💰</span> ${escapeHtml(it.price)}</span>`);
-      if (Array.isArray(it.dataSources) && it.dataSources.length) {
-        chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-400/25 text-[10px] text-amber-300 font-semibold">🔎 ${escapeHtml(it.dataSources.join(' · '))}</span>`);
-      }
-      if (it.storeUrl) {
-        chips.push(`<a href="${escapeHtml(it.storeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-amber-500/20 border border-subtle hover:border-amber-400/50 text-[11px] text-amber-300 font-bold transition-colors">🔗 Trang gốc ↗</a>`);
-      }
-      const devBtns = rawDevLinks.length ? rawDevLinks.map((dl) => {
-        const icon = dl.type === 'discord' ? '💬' : dl.type === 'patreon' ? '🧡' : dl.type === 'store' ? '🛒' : dl.type === 'social' ? '𝕏' : '🌐';
-        const cls = dl.type === 'discord'
-          ? 'bg-indigo-500/15 hover:bg-indigo-500/30 border-indigo-400/35 text-indigo-200'
-          : dl.type === 'patreon'
-          ? 'bg-orange-500/15 hover:bg-orange-500/30 border-orange-400/35 text-orange-200'
-          : dl.type === 'store'
-          ? 'bg-emerald-500/15 hover:bg-emerald-500/30 border-emerald-400/35 text-emerald-200'
-          : 'bg-white/[0.06] hover:bg-white/15 border-subtle text-slate-200';
-        return `<a href="${escapeHtml(dl.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold transition-colors ${cls}">${icon} ${escapeHtml(dl.label)} ↗</a>`;
-      }) : [];
+    function getVoteModList(it) {
+      if (!it) return { list: [], isFallback: false, totalReqs: 0 };
       const isNsfwCard = (typeof isVoteItemNsfw === 'function' && isVoteItemNsfw(it)) || !!it.isNsfw;
       let modList = Array.isArray(it.mods) && it.mods.length ? it.mods : [];
       let isFallbackMod = false;
@@ -988,8 +957,6 @@
           ];
         }
       }
-      const isProposePreview = !!(opts && opts.isProposePreview);
-      const isVoteCard = !!(opts && opts.isVoteCard && it && it.id);
       const modVotesMap = (it && it.modVotes && typeof it.modVotes === 'object') ? it.modVotes : {};
       const sortedMods = [...modList].sort((a, b) => {
         const va = Number(modVotesMap[a.name] || 0);
@@ -997,71 +964,126 @@
         if (vb !== va) return vb - va;
         return (b.priority || 0) - (a.priority || 0);
       });
-      const selectedCountInPreview = isProposePreview ? (state.proposeSelectedMods || []).length : 0;
-      const totalModReqs = Object.values(modVotesMap).reduce((s, n) => s + (Number(n) || 0), 0);
+      const totalReqs = Object.values(modVotesMap).reduce((s, n) => s + (Number(n) || 0), 0);
+      return { list: sortedMods, isFallback: isFallbackMod, totalReqs, modVotesMap };
+    }
 
-      const modsHtml = sortedMods.length ? `
-        <div class="mt-2 p-3 rounded-xl bg-amber-500/[0.06] border border-amber-500/30 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="space-y-0.5">
-              <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300 inline-flex items-center gap-1.5">
-                🧩 Chọn Mod Muốn ROBIN Cài Sẵn Trong Bản Việt Hóa (${sortedMods.length})
-              </span>
-              <p class="text-[11px] text-slate-300/85">
-                ${isProposePreview
-                  ? `Tích chọn các mod bạn muốn ROBIN đóng gói sẵn vào bản dịch (không cần tự cài)${selectedCountInPreview ? ` · <strong class="text-emerald-300">Đã chọn ${selectedCountInPreview} mod</strong>` : ''}.`
-                  : `Bấm tích chọn mod bạn muốn ROBIN tích hợp sẵn vào bản Việt hóa${totalModReqs ? ` · <strong class="text-emerald-300">${totalModReqs} lượt yêu cầu</strong>` : ''}.`}
-              </p>
+    function renderVoteMetaInfo(it, opts = {}) {
+      if (!it) return '';
+      const onlyMeta = !!(opts && opts.onlyMeta);
+      const onlyMods = !!(opts && opts.onlyMods);
+      const chips = [];
+      const devBtns = [];
+      if (!onlyMods) {
+        const rawDevLinks = Array.isArray(it.devLinks) ? [...it.devLinks] : [];
+        if (it.discordUrl && !rawDevLinks.some((d) => d && d.type === 'discord')) {
+          rawDevLinks.unshift({ label: 'Discord', url: it.discordUrl, type: 'discord' });
+        }
+        const discordObj = rawDevLinks.find((d) => d && d.type === 'discord');
+        if (it.developer) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">🏢</span> ${escapeHtml(it.developer)}</span>`);
+        if (discordObj && discordObj.url) chips.push(`<a href="${escapeHtml(discordObj.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/45 text-[11px] text-indigo-200 font-bold transition-colors">💬 Discord Dev ↗</a>`);
+        if (it.gameVersion) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/30 text-[11px] text-violet-200 font-semibold"><span>🏷️</span> ${escapeHtml(it.gameVersion)}</span>`);
+        if (it.storageSize) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-[11px] text-cyan-200 font-semibold"><span>💾</span> Dung lượng: ${escapeHtml(it.storageSize)}</span>`);
+        if (it.releaseDate) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">📅</span> ${escapeHtml(it.releaseDate)}</span>`);
+        if (it.languages) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-400/25 text-[11px] text-sky-200"><span>🌐</span> ${escapeHtml(it.languages)}</span>`);
+        if (it.platforms) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">💻</span> ${escapeHtml(it.platforms)}</span>`);
+        if (it.price) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-400/25 text-[11px] text-emerald-300 font-semibold"><span>💰</span> ${escapeHtml(it.price)}</span>`);
+        if (Array.isArray(it.dataSources) && it.dataSources.length) {
+          chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-400/25 text-[10px] text-amber-300 font-semibold">🔎 ${escapeHtml(it.dataSources.join(' · '))}</span>`);
+        }
+        if (it.storeUrl) {
+          chips.push(`<a href="${escapeHtml(it.storeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-amber-500/20 border border-subtle hover:border-amber-400/50 text-[11px] text-amber-300 font-bold transition-colors">🔗 Trang gốc ↗</a>`);
+        }
+        if (rawDevLinks.length) {
+          rawDevLinks.forEach((dl) => {
+            const icon = dl.type === 'discord' ? '💬' : dl.type === 'patreon' ? '🧡' : dl.type === 'store' ? '🛒' : dl.type === 'social' ? '𝕏' : '🌐';
+            const cls = dl.type === 'discord'
+              ? 'bg-indigo-500/15 hover:bg-indigo-500/30 border-indigo-400/35 text-indigo-200'
+              : dl.type === 'patreon'
+              ? 'bg-orange-500/15 hover:bg-orange-500/30 border-orange-400/35 text-orange-200'
+              : dl.type === 'store'
+              ? 'bg-emerald-500/15 hover:bg-emerald-500/30 border-emerald-400/35 text-emerald-200'
+              : 'bg-white/[0.06] hover:bg-white/15 border-subtle text-slate-200';
+            devBtns.push(`<a href="${escapeHtml(dl.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold transition-colors ${cls}">${icon} ${escapeHtml(dl.label)} ↗</a>`);
+          });
+        }
+      }
+
+      let modsHtml = '';
+      if (!onlyMeta) {
+        const modInfo = getVoteModList(it);
+        const sortedMods = modInfo.list;
+        const isFallbackMod = modInfo.isFallback;
+        const modVotesMap = modInfo.modVotesMap || {};
+        const totalModReqs = modInfo.totalReqs || 0;
+        const isProposePreview = !!(opts && opts.isProposePreview);
+        const isVoteCard = !!(opts && opts.isVoteCard && it && it.id);
+        const selectedCountInPreview = isProposePreview ? (state.proposeSelectedMods || []).length : 0;
+
+        modsHtml = sortedMods.length ? `
+          <div class="${onlyMods ? '' : 'mt-2 '}p-3 rounded-xl bg-amber-500/[0.06] border border-amber-500/30 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300 inline-flex items-center gap-1.5">
+                  🧩 Chọn Mod Muốn ROBIN Cài Sẵn Trong Bản Việt Hóa (${sortedMods.length})
+                </span>
+                <p class="text-[11px] text-slate-300/85">
+                  ${isProposePreview
+                    ? `Tích chọn các mod bạn muốn ROBIN đóng gói sẵn vào bản dịch (không cần tự cài)${selectedCountInPreview ? ` · <strong class="text-emerald-300">Đã chọn ${selectedCountInPreview} mod</strong>` : ''}.`
+                    : `Bấm tích chọn mod bạn muốn ROBIN tích hợp sẵn vào bản Việt hóa${totalModReqs ? ` · <strong class="text-emerald-300">${totalModReqs} lượt yêu cầu</strong>` : ''}.`}
+                </p>
+              </div>
+              ${isFallbackMod ? `<span class="text-[10px] text-slate-400">Gợi ý theo Engine${!IS_LOCKED_PUBLIC && state.editMode ? ' · Bấm ☁️ để lấy Mod thật từ F95Zone' : ''}</span>` : `<span class="text-[10px] text-emerald-300/90 font-semibold">Nguồn F95Zone Extras</span>`}
             </div>
-            ${isFallbackMod ? `<span class="text-[10px] text-slate-400">Gợi ý theo Engine${!IS_LOCKED_PUBLIC && state.editMode ? ' · Bấm ☁️ để lấy Mod thật từ F95Zone' : ''}</span>` : `<span class="text-[10px] text-emerald-300/90 font-semibold">Nguồn F95Zone Extras</span>`}
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            ${sortedMods.slice(0, 8).map((m) => {
-              const mName = String(m.name || '');
-              const voteKey = isVoteCard ? `${it.id}::${mName}` : '';
-              const isPicked = isProposePreview
-                ? (state.proposeSelectedMods || []).includes(mName)
-                : (isVoteCard ? !!(state.userModVotes && state.userModVotes[voteKey]) : false);
-              const reqCount = Number(modVotesMap[mName] || 0);
-              const cardBorder = isPicked
-                ? 'border-emerald-400/70 bg-emerald-500/15 shadow-[0_0_12px_rgba(16,185,129,0.12)]'
-                : (reqCount > 0 ? 'border-amber-400/50 bg-black/30' : (m.recommended ? 'border-amber-400/25 bg-black/25' : 'border-subtle/70 bg-black/25'));
-              return `
-              <div class="rounded-xl border ${cardBorder} px-2.5 py-2 space-y-1.5 transition-all">
-                <div class="flex items-start justify-between gap-2">
-                  <div class="flex flex-wrap items-center gap-1 min-w-0">
-                    ${m.recommended ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-extrabold uppercase shrink-0">★ Đề xuất</span>` : ''}
-                    <span class="text-[11px] font-extrabold text-white truncate">${escapeHtml(mName)}</span>
-                    ${m.url ? `<a href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer" title="Xem chi tiết mod gốc" class="text-[10px] text-slate-400 hover:text-amber-300 shrink-0">↗</a>` : ''}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${sortedMods.slice(0, 8).map((m) => {
+                const mName = String(m.name || '');
+                const voteKey = isVoteCard ? `${it.id}::${mName}` : '';
+                const isPicked = isProposePreview
+                  ? (state.proposeSelectedMods || []).includes(mName)
+                  : (isVoteCard ? !!(state.userModVotes && state.userModVotes[voteKey]) : false);
+                const reqCount = Number(modVotesMap[mName] || 0);
+                const cardBorder = isPicked
+                  ? 'border-emerald-400/70 bg-emerald-500/15 shadow-[0_0_12px_rgba(16,185,129,0.12)]'
+                  : (reqCount > 0 ? 'border-amber-400/50 bg-black/30' : (m.recommended ? 'border-amber-400/25 bg-black/25' : 'border-subtle/70 bg-black/25'));
+                return `
+                <div class="rounded-xl border ${cardBorder} px-2.5 py-2 space-y-1.5 transition-all">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1 min-w-0">
+                      ${m.recommended ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-extrabold uppercase shrink-0">★ Đề xuất</span>` : ''}
+                      <span class="text-[11px] font-extrabold text-white truncate">${escapeHtml(mName)}</span>
+                      ${m.url ? `<a href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer" title="Xem chi tiết mod gốc" class="text-[10px] text-slate-400 hover:text-amber-300 shrink-0">↗</a>` : ''}
+                    </div>
+                    <span class="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9px] font-bold text-slate-300 shrink-0">${escapeHtml(m.category || 'Mod')}</span>
                   </div>
-                  <span class="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9px] font-bold text-slate-300 shrink-0">${escapeHtml(m.category || 'Mod')}</span>
-                </div>
-                ${m.desc ? `<p class="text-[11px] text-slate-400 leading-snug">${escapeHtml(m.desc)}</p>` : ''}
-                ${(isProposePreview || isVoteCard) ? `
-                  <div class="pt-0.5 flex items-center justify-between gap-2">
-                    <button type="button"
-                      ${isProposePreview ? `data-toggle-propose-mod="${escapeHtml(mName)}"` : `data-toggle-vote-mod="${escapeHtml(it.id)}" data-mod-name="${escapeHtml(mName)}"`}
-                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition-all ${isPicked
-                        ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
-                        : 'bg-surface-2 border-strong text-slate-200 hover:border-amber-400 hover:text-amber-300'}">
-                      <span>${isPicked ? '☑ Đã chọn cài sẵn' : '☐ Chọn cài sẵn'}</span>
-                      ${isVoteCard ? `<span class="px-1.5 py-0.2 rounded bg-black/30 ${isPicked || reqCount > 0 ? 'text-amber-300' : 'text-slate-400'}">${reqCount}</span>` : ''}
-                    </button>
-                    ${isVoteCard && reqCount > 0 ? `<span class="text-[10px] font-bold text-amber-300/90">${reqCount} người muốn cài</span>` : ''}
-                  </div>
-                ` : ''}
-              </div>`;
-            }).join('')}
+                  ${m.desc ? `<p class="text-[11px] text-slate-400 leading-snug">${escapeHtml(m.desc)}</p>` : ''}
+                  ${(isProposePreview || isVoteCard) ? `
+                    <div class="pt-0.5 flex items-center justify-between gap-2">
+                      <button type="button"
+                        ${isProposePreview ? `data-toggle-propose-mod="${escapeHtml(mName)}"` : `data-toggle-vote-mod="${escapeHtml(it.id)}" data-mod-name="${escapeHtml(mName)}"`}
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition-all ${isPicked
+                          ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                          : 'bg-surface-2 border-strong text-slate-200 hover:border-amber-400 hover:text-amber-300'}">
+                        <span>${isPicked ? '☑ Đã chọn cài sẵn' : '☐ Chọn cài sẵn'}</span>
+                        ${isVoteCard ? `<span class="px-1.5 py-0.2 rounded bg-black/30 ${isPicked || reqCount > 0 ? 'text-amber-300' : 'text-slate-400'}">${reqCount}</span>` : ''}
+                      </button>
+                      ${isVoteCard && reqCount > 0 ? `<span class="text-[10px] font-bold text-amber-300/90">${reqCount} người muốn cài</span>` : ''}
+                    </div>
+                  ` : ''}
+                </div>`;
+              }).join('')}
+            </div>
           </div>
-        </div>
-      ` : '';
+        ` : '';
+      }
 
+      if (onlyMods) return modsHtml;
       if (!chips.length && !devBtns.length && !it.summary && !modsHtml) return '';
       return `
-        <div class="space-y-1.5 pt-1">
+        <div class="space-y-2 ${onlyMeta ? '' : 'pt-1'}">
           ${chips.length ? `<div class="flex flex-wrap items-center gap-1.5">${chips.join('')}</div>` : ''}
           ${devBtns.length ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-0.5">Dev &amp; Store:</span>${devBtns.join('')}</div>` : ''}
-          ${it.summary ? `<p class="text-xs text-slate-300/90 leading-relaxed line-clamp-2">${escapeHtml(it.summary)}</p>` : ''}
+          ${it.summary ? `<p class="text-xs text-slate-300/90 leading-relaxed ${onlyMeta ? '' : 'line-clamp-2'}">${escapeHtml(it.summary)}</p>` : ''}
           ${modsHtml}
         </div>
       `;
@@ -1538,7 +1560,7 @@
       view: 'home', prevView: 'home', selectedGameId: '', selectedArticleId: '', heroIndex: 0, heroAutoPlay: true, heroBatch: [], heroBatchSig: '',
       lang: 'vi', editMode: false, nsfwMode: (() => { try { return localStorage.getItem('robin_nsfw_mode') === '1'; } catch (_) { return false; } })(), searchQuery: '',
       homeGenre: 'ALL', homeSort: 'newest', homePage: 1, pageSize: 12,
-      libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', voteNsfwFilter: 'all', voteSchedule: null, voteSchedPanelOpen: false, proposeEngine: 'UE5', proposeSelected: null, proposeInput: '', proposeNsfw: false, nsfwRevealed: {},
+      libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', voteNsfwFilter: 'all', voteSchedule: null, voteSchedPanelOpen: false, proposeEngine: 'UE5', proposeSelected: null, proposeInput: '', proposeNsfw: false, nsfwRevealed: {}, voteOpenDetail: {}, voteOpenMods: {},
       detailTab: 'overview', detailMediaIdx: 0, detailShowVideo: false,
       homeFeedTab: 'articles',
       browseViewMode: 'grid', browseHideSaved: false, browseHasVideoOnly: false, browseStatuses: [], browseEngines: [],
@@ -4892,25 +4914,65 @@
                 : i === 1 ? 'bg-slate-400/20 border-slate-300/40 text-slate-200'
                 : i === 2 ? 'bg-orange-500/20 border-orange-400/40 text-orange-300'
                 : 'bg-surface-2 border-subtle text-muted';
+              const genreList = splitGenreTags(v.genre || 'PC Game');
+              const shortGenres = genreList.slice(0, 4);
+              const extraGenresCount = Math.max(0, genreList.length - shortGenres.length);
+              const nsfw = isVoteItemNsfw(v);
+              const revealed = !!state.nsfwRevealed[v.id];
+              const blurred = nsfw && !revealed;
+              const shots = Array.isArray(v.screenshots) ? v.screenshots : [];
+              const thumbUrl = shots[0] || v.cover || '';
+              const detailOpen = !!(state.voteOpenDetail && state.voteOpenDetail[v.id]);
+              const modsOpen = !!(state.voteOpenMods && state.voteOpenMods[v.id]);
+              const modInfo = getVoteModList(v);
+              const modCount = modInfo.list.length;
+              const modReqs = modInfo.totalReqs;
+              const metaDetailHtml = detailOpen ? renderVoteMetaInfo(v, { isVoteCard: true, onlyMeta: true }) : '';
+              const modsDrawerHtml = modsOpen ? renderVoteMetaInfo(v, { isVoteCard: true, onlyMods: true }) : '';
               return `
-                <div class="bg-surface border border-subtle hover:border-strong rounded-2xl p-4 sm:p-5 space-y-3 transition-colors">
-                  <div class="flex items-start sm:items-center justify-between gap-4">
-                    <div class="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
-                      <span class="w-9 h-9 rounded-xl border flex items-center justify-center text-xs font-black shrink-0 ${rankCls}">#${i + 1}</span>
-                      <div class="min-w-0 flex-1 space-y-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                          <h3 class="text-sm sm:text-base font-extrabold text-white">${escapeHtml(v.title)}</h3>
+                <div class="bg-surface border ${detailOpen || modsOpen ? 'border-amber-500/40' : 'border-subtle hover:border-strong'} rounded-2xl p-3.5 sm:p-4 space-y-2.5 transition-colors">
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                      <span class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border flex items-center justify-center text-xs font-black shrink-0 ${rankCls}">#${i + 1}</span>
+                      ${thumbUrl ? `
+                        <button type="button" data-toggle-vote-detail="${v.id}" title="${detailOpen ? 'Thu gọn chi tiết' : 'Xem chi tiết & ảnh'}"
+                          class="relative w-20 sm:w-24 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black group/thumb">
+                          <img src="${escapeHtml(thumbUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover/thumb:scale-105" style="${blurred ? 'filter: blur(10px) brightness(0.45);' : ''}" />
+                          ${blurred ? `<span class="absolute inset-0 flex items-center justify-center text-[10px] font-black text-rose-200 bg-black/30">🔞</span>` : ''}
+                          ${shots.length > 1 && !blurred ? `<span class="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-black/75 text-[9px] font-bold text-slate-200">${shots.length} ảnh</span>` : ''}
+                        </button>
+                      ` : ''}
+                      <div class="min-w-0 flex-1 space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                          <h3 class="text-sm sm:text-base font-extrabold text-white leading-tight">${escapeHtml(v.title)}</h3>
                           <span class="px-2 py-0.5 rounded-md border text-[10px] font-bold ${sm.cls}">${sm.label}</span>
                           <span class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[10px] font-bold">${escapeHtml(v.engine || 'Khác')}</span>
-                          ${isVoteItemNsfw(v) ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-rose-300 text-[10px] font-extrabold">🔞 18+</span>` : ''}
+                          ${nsfw ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-rose-300 text-[10px] font-extrabold">🔞 18+</span>` : ''}
                           ${metaBadgeHtml(v.meta, v.communityRating, v.source)}
                         </div>
-                        <div class="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-                          ${splitGenreTags(v.genre || 'PC Game').map((gt) => `<span class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-subtle/70 text-[10px] text-slate-300 font-medium">${escapeHtml(gt)}</span>`).join('')}
-                          ${v.series ? `<span>•</span><span class="text-slate-300">Series: ${escapeHtml(v.series)}</span>` : ''}
-                          ${v.steamReview ? `<span>•</span><span class="text-emerald-400 font-semibold">★ ${escapeHtml(v.steamReview)}</span>` : ''}
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                          ${shortGenres.map((gt) => `<span class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-subtle/70 text-[10px] text-slate-300 font-medium">${escapeHtml(gt)}</span>`).join('')}
+                          ${extraGenresCount > 0 ? `<button type="button" data-toggle-vote-detail="${v.id}" class="px-1.5 py-0.5 rounded bg-white/[0.06] hover:bg-amber-500/20 border border-subtle text-[10px] text-amber-300 font-bold transition-colors">+${extraGenresCount}</button>` : ''}
+                          ${v.gameVersion ? `<span class="text-violet-300/90 font-semibold text-[10px]">• ${escapeHtml(v.gameVersion)}</span>` : ''}
+                          ${v.steamReview ? `<span class="text-emerald-400 font-semibold text-[10px]">• ★ ${escapeHtml(v.steamReview)}</span>` : ''}
                         </div>
-                        ${renderVoteMetaInfo(v, { isVoteCard: true })}
+                        <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          <button type="button" data-toggle-vote-detail="${v.id}"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${detailOpen
+                              ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
+                              : 'bg-surface-2 border-subtle hover:border-sky-400/60 text-slate-300 hover:text-white'}">
+                            <span>${detailOpen ? '▴ Thu gọn chi tiết' : `▾ Xem chi tiết${shots.length ? ` & ${shots.length} ảnh` : ''}`}</span>
+                          </button>
+                          ${modCount > 0 ? `
+                            <button type="button" data-toggle-vote-mods="${v.id}"
+                              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all ${modsOpen
+                                ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                                : (modReqs > 0 ? 'bg-amber-500/10 border-amber-400/40 text-amber-300 hover:bg-amber-500/20' : 'bg-surface-2 border-subtle hover:border-amber-400/60 text-slate-300 hover:text-amber-200')}">
+                              <span>${modsOpen ? '▴ Ẩn chọn Mod' : `🧩 Chọn Mod cài sẵn (${modCount})`}</span>
+                              ${modReqs > 0 ? `<span class="px-1.5 py-0.2 rounded bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 text-[10px] font-extrabold">${modReqs} yêu cầu</span>` : ''}
+                            </button>
+                          ` : ''}
+                        </div>
                       </div>
                     </div>
 
@@ -4936,52 +4998,67 @@
                         </button>
                       ` : ''}
                       <button type="button" data-vote-id="${v.id}" ${(v.status === 'done' || (sched.lockVote && !state.editMode)) ? 'disabled' : ''}
-                        class="px-4 py-2.5 rounded-xl text-xs font-extrabold border flex items-center gap-1.5 transition-all ${voted ? 'chip-active' : 'bg-surface-2 border-strong text-white hover:border-amber-400'} disabled:opacity-50">
+                        class="px-4 py-2 rounded-xl text-xs font-extrabold border flex items-center gap-1.5 transition-all ${voted ? 'chip-active' : 'bg-surface-2 border-strong text-white hover:border-amber-400'} disabled:opacity-50">
                         <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i>
                         <span>${fmtNum(v.votes || 0)}</span>
                       </button>
                     </div>
                   </div>
-                  ${Array.isArray(v.screenshots) && v.screenshots.length ? (() => {
-                    const nsfw = isVoteItemNsfw(v);
-                    const revealed = !!state.nsfwRevealed[v.id];
-                    const blurred = nsfw && !revealed;
-                    return `
-                      <div class="pl-12 space-y-1.5">
-                        ${nsfw && revealed ? `
-                          <div class="flex items-center justify-between">
-                            <span class="text-[10px] font-bold text-rose-300">🔞 Nội dung 18+ đang hiển thị</span>
-                            <button type="button" data-hide-nsfw="${v.id}" class="px-2 py-0.5 rounded bg-white/5 border border-subtle text-[10px] text-secondary hover:text-white">Ẩn lại ảnh 18+</button>
-                          </div>
-                        ` : ''}
-                        <div class="relative rounded-xl overflow-hidden group/strip">
-                          ${!blurred && v.screenshots.length > 2 ? `
-                            <button type="button" data-strip-scroll="-360" title="Cuộn trái" class="absolute left-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/75 hover:bg-amber-500 hover:text-slate-950 border border-white/20 text-white flex items-center justify-center shadow-lg transition-colors">
-                              <i data-lucide="chevron-left" class="w-4 h-4"></i>
-                            </button>
-                            <button type="button" data-strip-scroll="360" title="Cuộn phải" class="absolute right-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/75 hover:bg-amber-500 hover:text-slate-950 border border-white/20 text-white flex items-center justify-center shadow-lg transition-colors">
-                              <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                            </button>
-                          ` : ''}
-                          <div data-scroll-track="1" class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 scroll-smooth ${blurred ? 'pointer-events-none select-none' : ''}" style="${blurred ? 'filter: blur(18px) brightness(0.42);' : ''}">
-                            ${v.screenshots.slice(0, 15).map((imgUrl, sIdx) => `
-                              <button type="button" data-vote-shot-id="${v.id}" data-vote-shot-idx="${sIdx}" class="w-40 sm:w-52 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
-                                <img src="${escapeHtml(imgUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
-                              </button>
-                            `).join('')}
-                          </div>
-                          ${blurred ? `
-                            <div class="absolute inset-0 flex items-center justify-center bg-black/35">
-                              <button type="button" data-reveal-nsfw="${v.id}" class="px-3 py-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-[11px] font-bold shadow-lg border border-rose-300/30">
-                                🔞 Ảnh 18+ đang ẩn — Bấm để xem
-                              </button>
+
+                  ${detailOpen ? `
+                    <div class="pt-2.5 sm:pl-11 border-t border-subtle/60 space-y-2.5">
+                      ${(extraGenresCount > 0 || v.series) ? `
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-0.5">Thể loại:</span>
+                          ${genreList.map((gt) => `<span class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-subtle/70 text-[10px] text-slate-300 font-medium">${escapeHtml(gt)}</span>`).join('')}
+                          ${v.series ? `<span class="text-slate-400">•</span><span class="text-slate-200 font-semibold text-[11px]">Series: ${escapeHtml(v.series)}</span>` : ''}
+                        </div>
+                      ` : ''}
+                      ${metaDetailHtml}
+                      ${shots.length ? `
+                        <div class="space-y-1.5 pt-1">
+                          ${nsfw && revealed ? `
+                            <div class="flex items-center justify-between">
+                              <span class="text-[10px] font-bold text-rose-300">🔞 Nội dung 18+ đang hiển thị</span>
+                              <button type="button" data-hide-nsfw="${v.id}" class="px-2 py-0.5 rounded bg-white/5 border border-subtle text-[10px] text-secondary hover:text-white">Ẩn lại ảnh 18+</button>
                             </div>
                           ` : ''}
+                          <div class="relative rounded-xl overflow-hidden group/strip">
+                            ${!blurred && shots.length > 2 ? `
+                              <button type="button" data-strip-scroll="-360" title="Cuộn trái" class="absolute left-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/75 hover:bg-amber-500 hover:text-slate-950 border border-white/20 text-white flex items-center justify-center shadow-lg transition-colors">
+                                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                              </button>
+                              <button type="button" data-strip-scroll="360" title="Cuộn phải" class="absolute right-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/75 hover:bg-amber-500 hover:text-slate-950 border border-white/20 text-white flex items-center justify-center shadow-lg transition-colors">
+                                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                              </button>
+                            ` : ''}
+                            <div data-scroll-track="1" class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 scroll-smooth ${blurred ? 'pointer-events-none select-none' : ''}" style="${blurred ? 'filter: blur(18px) brightness(0.42);' : ''}">
+                              ${shots.slice(0, 15).map((imgUrl, sIdx) => `
+                                <button type="button" data-vote-shot-id="${v.id}" data-vote-shot-idx="${sIdx}" class="w-40 sm:w-52 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
+                                  <img src="${escapeHtml(imgUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                                </button>
+                              `).join('')}
+                            </div>
+                            ${blurred ? `
+                              <div class="absolute inset-0 flex items-center justify-center bg-black/35">
+                                <button type="button" data-reveal-nsfw="${v.id}" class="px-3 py-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-[11px] font-bold shadow-lg border border-rose-300/30">
+                                  🔞 Ảnh 18+ đang ẩn — Bấm để xem
+                                </button>
+                              </div>
+                            ` : ''}
+                          </div>
                         </div>
-                      </div>
-                    `;
-                  })() : ''}
-                  <div class="flex items-center gap-3 pl-12">
+                      ` : ''}
+                    </div>
+                  ` : ''}
+
+                  ${modsOpen && modsDrawerHtml ? `
+                    <div class="pt-2 sm:pl-11 border-t border-subtle/60">
+                      ${modsDrawerHtml}
+                    </div>
+                  ` : ''}
+
+                  <div class="flex items-center gap-3 sm:pl-11">
                     <div class="flex-1 h-1.5 rounded-full bg-surface-2 overflow-hidden">
                       <div class="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-300" style="width:${pct}%"></div>
                     </div>
@@ -6017,6 +6094,26 @@
           } else {
             state.proposeSelectedMods = [...state.proposeSelectedMods, mName];
           }
+          render();
+        }
+        return;
+      }
+
+      const toggleVoteDetailBtn = e.target.closest('[data-toggle-vote-detail]');
+      if (toggleVoteDetailBtn) {
+        const vid = toggleVoteDetailBtn.getAttribute('data-toggle-vote-detail');
+        if (vid) {
+          state.voteOpenDetail[vid] = !state.voteOpenDetail[vid];
+          render();
+        }
+        return;
+      }
+
+      const toggleVoteModsBtn = e.target.closest('[data-toggle-vote-mods]');
+      if (toggleVoteModsBtn) {
+        const vid = toggleVoteModsBtn.getAttribute('data-toggle-vote-mods');
+        if (vid) {
+          state.voteOpenMods[vid] = !state.voteOpenMods[vid];
           render();
         }
         return;
