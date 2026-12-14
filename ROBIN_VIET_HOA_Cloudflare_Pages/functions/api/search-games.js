@@ -228,6 +228,74 @@ export async function onRequestGet({ request, env }) {
     } catch (_) {}
   })());
 
+  const f95Items = [];
+
+  // 3b. F95Zone Live API (kich hoat tu dong khi ban them bien bi mat F95_COOKIE trong Cloudflare Settings -> Variables and Secrets)
+  if (env && env.F95_COOKIE) {
+    tasks.push((async () => {
+      try {
+        const mapF95Engine = (raw) => {
+          const s = String(raw || '').toLowerCase();
+          if (s.includes('ren')) return "Ren'Py";
+          if (s.includes('rpgm') || s.includes('rpg maker')) return 'RPG Maker';
+          if (s.includes('unity')) return 'Unity';
+          if (s.includes('unreal') || s.includes('ue5')) return 'UE5';
+          if (s.includes('ue4')) return 'UE4';
+          return raw || 'Khác';
+        };
+        const normF95Img = (u) => {
+          if (!u || typeof u !== 'string') return '';
+          if (u.startsWith('http://') || u.startsWith('https://')) return u;
+          if (u.startsWith('//')) return 'https:' + u;
+          return 'https://attachments.f95zone.to' + (u.startsWith('/') ? u : '/' + u);
+        };
+        const r = await fetch(
+          `https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&search=${encodeURIComponent(q)}&rows=12&sort=likes`,
+          {
+            headers: {
+              ...headers,
+              'Referer': 'https://f95zone.to/sam/latest_alpha/',
+              'Cookie': String(env.F95_COOKIE).trim()
+            }
+          }
+        );
+        if (!r.ok) return;
+        const d = await r.json();
+        const rows = (d && d.msg && Array.isArray(d.msg.data)) ? d.msg.data : [];
+        for (const g of rows) {
+          const rating = Number(g.rating) || 0;
+          const likes = Number(g.likes) || 0;
+          const prefixArr = Array.isArray(g.prefixes) ? g.prefixes : [];
+          const eng = mapF95Engine(prefixArr[0] || "Ren'Py");
+          const cover = normF95Img(g.cover || '');
+          const screens = [];
+          if (cover) screens.push(cover);
+          if (Array.isArray(g.screens)) {
+            for (const sc of g.screens) {
+              const full = normF95Img(sc);
+              if (full && !screens.includes(full)) screens.push(full);
+              if (screens.length >= 10) break;
+            }
+          }
+          f95Items.push({
+            title: g.title || '',
+            thumb: cover,
+            screenshots: screens,
+            series: g.creator || '',
+            engine: eng,
+            genre: (Array.isArray(g.tags) ? g.tags.slice(0, 2).join(' · ') : '') || 'Visual Novel / Indie',
+            meta: 0,
+            communityRating: rating > 0 ? Math.round(rating * 10) / 10 : 0,
+            steamReview: likes > 0 ? `${likes.toLocaleString('en-US')} lượt thích F95` : 'F95Zone Live',
+            year: '',
+            isNsfw: true,
+            source: 'F95Zone Live'
+          });
+        }
+      } catch (_) {}
+    })());
+  }
+
   // 4. RAWG.io (neu co RAWG_API_KEY)
   if (env && env.RAWG_API_KEY) {
     tasks.push((async () => {
@@ -297,7 +365,7 @@ export async function onRequestGet({ request, env }) {
   await Promise.allSettled(tasks);
 
   // Merge: Steam truoc de lay appId -> Metacritic bo sung game console/co dien/Metascore -> VNDB -> RAWG -> CheapShark
-  for (const list of [steamItems, metaItems, vndbItems, rawgItems, csItems]) {
+  for (const list of [f95Items, steamItems, metaItems, vndbItems, rawgItems, csItems]) {
     for (const it of list) addItem(it);
   }
 
