@@ -501,14 +501,14 @@
   </div>
 
   <!-- Lightbox Modal with Prev/Next Navigation -->
-  <div id="lightboxModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/92 backdrop-blur-md p-4">
-    <div id="lightboxCounter" class="absolute top-4 left-1/2 -translate-x-1/2 text-xs font-bold text-slate-300 bg-white/10 px-3 py-1 rounded-full"></div>
-    <button id="closeLightboxBtn" type="button" class="absolute top-4 right-4 p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
-    <button id="lightboxPrevBtn" type="button" class="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
-    <button id="lightboxNextBtn" type="button" class="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 p-3 rounded-full bg-white/10 hover:bg-white/20 text-white"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
-    <div class="max-w-5xl w-full flex flex-col items-center">
-      <img id="lightboxImg" src="" alt="Preview" class="max-h-[78vh] w-auto max-w-full rounded-xl border border-white/15 shadow-2xl" />
-      <p id="lightboxCaption" class="text-xs text-slate-400 mt-3 text-center">Nhấn ← → để chuyển ảnh · Esc để đóng</p>
+  <div id="lightboxModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/94 backdrop-blur-md p-2 sm:p-4">
+    <div id="lightboxCounter" class="absolute top-3 left-1/2 -translate-x-1/2 z-20 text-xs font-bold text-slate-200 bg-black/70 border border-white/15 px-3.5 py-1 rounded-full"></div>
+    <button id="closeLightboxBtn" type="button" class="absolute top-3 right-3 sm:right-5 z-20 p-2.5 rounded-full bg-black/70 hover:bg-white/20 border border-white/15 text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+    <button id="lightboxPrevBtn" type="button" class="absolute left-2 sm:left-5 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-black/70 hover:bg-white/20 border border-white/15 text-white"><i data-lucide="chevron-left" class="w-6 h-6"></i></button>
+    <button id="lightboxNextBtn" type="button" class="absolute right-2 sm:right-5 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-black/70 hover:bg-white/20 border border-white/15 text-white"><i data-lucide="chevron-right" class="w-6 h-6"></i></button>
+    <div class="w-[94vw] max-w-[1600px] flex flex-col items-center justify-center">
+      <img id="lightboxImg" src="" alt="Preview" class="w-full max-w-[94vw] h-[84vh] object-contain rounded-xl border border-white/15 shadow-2xl bg-black/40" />
+      <p id="lightboxCaption" class="text-xs text-slate-400 mt-2.5 text-center">Nhấn ← → để chuyển ảnh · Esc để đóng</p>
     </div>
   </div>
 
@@ -1727,7 +1727,7 @@
                     <div class="flex items-center justify-between mb-4">
                       <h2 class="text-base font-extrabold text-white flex items-center gap-2"><i data-lucide="images" class="w-4 h-4 text-accent"></i> Ảnh Trong Game (${shots.length} ảnh)</h2>
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       ${shots.map((src, i) => `
                         <button type="button" data-lightbox-idx="${i}" class="aspect-video rounded-xl overflow-hidden border border-subtle hover:border-amber-400/60 group bg-surface-2">
                           <img src="${toFastSrc(src)}" alt="${game.title} ${i + 1}" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
@@ -2321,7 +2321,7 @@
                           <div class="relative rounded-xl overflow-hidden">
                             <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 transition-all ${blurred ? 'pointer-events-none select-none' : ''}" style="${blurred ? 'filter: blur(18px) brightness(0.42);' : ''}">
                               ${sel.screenshots.slice(0, 10).map((imgUrl, idx) => `
-                                <button type="button" data-propose-shot="${idx}" class="w-32 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
+                                <button type="button" data-propose-shot="${idx}" class="w-44 sm:w-56 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
                                   <img src="${escapeHtml(imgUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
                                 </button>
                               `).join('')}
@@ -2506,7 +2506,7 @@
                         <div class="relative rounded-xl overflow-hidden">
                           <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 ${blurred ? 'pointer-events-none select-none' : ''}" style="${blurred ? 'filter: blur(18px) brightness(0.42);' : ''}">
                             ${v.screenshots.slice(0, 10).map((imgUrl, sIdx) => `
-                              <button type="button" data-vote-shot-id="${v.id}" data-vote-shot-idx="${sIdx}" class="w-28 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
+                              <button type="button" data-vote-shot-id="${v.id}" data-vote-shot-idx="${sIdx}" class="w-40 sm:w-52 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
                                 <img src="${escapeHtml(imgUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
                               </button>
                             `).join('')}
@@ -2662,9 +2662,17 @@
     function closeNewsEditor() { const m = document.getElementById('newsEditorModal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
 
     let lbList = [], lbIdx = 0;
+    function toHdLightboxUrl(u) {
+      if (!u || typeof u !== 'string') return u;
+      return u.replace(/\.600x338\./g, '.1920x1080.').replace(/%2E600x338%2E/gi, '%2E1920x1080%2E');
+    }
     function updateLightboxView() {
       if (!lbList.length) return;
-      document.getElementById('lightboxImg').src = lbList[lbIdx];
+      const orig = lbList[lbIdx];
+      const hd = toHdLightboxUrl(orig);
+      const img = document.getElementById('lightboxImg');
+      img.onerror = () => { if (img.src !== orig) { img.onerror = null; img.src = orig; } };
+      img.src = hd;
       document.getElementById('lightboxCounter').textContent = `${lbIdx + 1} / ${lbList.length}`;
     }
     function openLightbox(list, idx = 0) {
