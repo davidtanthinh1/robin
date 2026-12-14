@@ -351,7 +351,7 @@ function classifyGameMod(name) {
 function extractF95Mods(bodyHtml) {
   const mods = [];
   const seen = new Set();
-  const SKIP_RE = /^(fan\s*art|off\s*topic|banner|character\s*banner|character\s*intro|wallpaper|discord|patreon|subscribestar|itch\.io|steam|mega|mediafire|pixeldrain|gofile|datanodes|vikingfile|mixdrop|workupload|buzzheavier|italian|turkish|russian|german|chinese|spanish|french|polish|portuguese|korean|japanese|vietnamese|multi\s*lang)/i;
+  const SKIP_RE = /^(fan\s*art|fan\s*sig|off\s*topic|banner|character\s*banner|character\s*intro|wallpaper|discord|patreon|subscribestar|itch\.io|steam|mega|mediafire|pixeldrain|gofile|datanodes|vikingfile|mixdrop|workupload|buzzheavier|italian|turkish|russian|german|chinese|spanish|french|polish|portuguese|korean|japanese|vietnamese|multi\s*lang)|\btranslation\b/i;
   const MOD_KW_RE = /(mod|walkthrough|gallery|unlocker|unlock|cheat|4k|fps|music|voice|sound|uncensor|decensor|patch|save|pack|rebalance|overhaul|compressed)/i;
 
   // Uu tien vung Extras: ... Translations: / cuoi bai

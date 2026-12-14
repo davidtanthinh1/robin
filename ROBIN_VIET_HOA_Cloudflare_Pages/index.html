@@ -910,12 +910,70 @@
           : 'bg-white/[0.06] hover:bg-white/15 border-subtle text-slate-200';
         return `<a href="${escapeHtml(dl.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold transition-colors ${cls}">${icon} ${escapeHtml(dl.label)} ↗</a>`;
       }) : [];
-      if (!chips.length && !devBtns.length && !it.summary) return '';
+      const isNsfwCard = (typeof isVoteItemNsfw === 'function' && isVoteItemNsfw(it)) || !!it.isNsfw;
+      let modList = Array.isArray(it.mods) && it.mods.length ? it.mods : [];
+      let isFallbackMod = false;
+      if (!modList.length && isNsfwCard) {
+        isFallbackMod = true;
+        const engBlob = `${it.engine || ''} ${it.title || ''} ${it.genre || ''}`.toLowerCase();
+        if (/ren'?py/.test(engBlob)) {
+          modList = [
+            { name: "Universal Ren'Py Mod (URM)", category: 'Mod Tổng Hợp', recommended: true, desc: "Bật nhanh Walkthrough gợi ý lựa chọn, chỉnh chỉ số/tiền, tua nhanh và mở khóa Gallery cho game Ren'Py." },
+            { name: "Ren'Py Save Editor", category: 'Chỉnh Save', recommended: false, desc: 'Chỉnh sửa file save trực tiếp trên trình duyệt không cần cài vào game.' }
+          ];
+        } else if (/rpg\s*maker|rpgm/.test(engBlob)) {
+          modList = [
+            { name: 'MTool / RPG Maker Cheat Menu', category: 'Tinh Chỉnh / QoL', recommended: true, desc: 'Chỉnh vàng, cấp độ, bất tử, tăng tốc chạy và hỗ trợ dịch nhanh.' },
+            { name: 'Uncensor / Decensor Patch', category: 'Gỡ Che', recommended: true, desc: 'Gỡ lớp che mosaic cho bản game gốc từ Nhật.' }
+          ];
+        } else if (/unity/.test(engBlob)) {
+          modList = [
+            { name: 'BepInEx + Uncensor / Camera Mod', category: 'Mod Nền Tảng', recommended: true, desc: 'Bộ khung mod chuẩn cho game Unity 18+, hỗ trợ mod góc nhìn và gỡ che.' }
+          ];
+        } else if (/ue4|ue5|unreal/.test(engBlob)) {
+          modList = [
+            { name: 'UE4SS / Universal Unreal Unlocker', category: 'Mod Nền Tảng', recommended: true, desc: 'Hỗ trợ Free Camera, tinh chỉnh đồ họa và nạp mod pak Unreal Engine.' }
+          ];
+        } else {
+          modList = [
+            { name: 'Uncensor Patch & Walkthrough', category: 'Đề Xuất 18+', recommended: true, desc: 'Nên kiểm tra bản vá R18/Gỡ che và Walkthrough chọn nhánh trước khi chơi.' }
+          ];
+        }
+      }
+      const modsHtml = modList.length ? `
+        <div class="mt-2 p-2.5 rounded-xl bg-amber-500/[0.06] border border-amber-500/25 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 inline-flex items-center gap-1">
+              🧩 Mod &amp; Tiện Ích Đề Xuất (${modList.length})
+            </span>
+            ${isFallbackMod ? `<span class="text-[10px] text-slate-400">Gợi ý theo Engine${!IS_LOCKED_PUBLIC && state.editMode ? ' · Bấm nút ☁️ bên phải để lấy Mod thật từ F95Zone' : ''}</span>` : `<span class="text-[10px] text-emerald-300/90 font-semibold">Lấy trực tiếp từ F95Zone Extras</span>`}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            ${modList.slice(0, 6).map((m) => `
+              <div class="rounded-lg bg-black/25 border ${m.recommended ? 'border-amber-400/35' : 'border-subtle/70'} px-2.5 py-2 space-y-1">
+                <div class="flex flex-wrap items-center justify-between gap-1">
+                  <div class="flex flex-wrap items-center gap-1 min-w-0">
+                    ${m.recommended ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-extrabold uppercase shrink-0">★ Đề xuất</span>` : ''}
+                    ${m.url
+                      ? `<a href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-extrabold text-white hover:text-amber-300 transition-colors truncate">${escapeHtml(m.name)} ↗</a>`
+                      : `<span class="text-[11px] font-extrabold text-white truncate">${escapeHtml(m.name)}</span>`}
+                  </div>
+                  <span class="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9px] font-bold text-slate-300 shrink-0">${escapeHtml(m.category || 'Mod')}</span>
+                </div>
+                ${m.desc ? `<p class="text-[11px] text-slate-400 leading-snug">${escapeHtml(m.desc)}</p>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      if (!chips.length && !devBtns.length && !it.summary && !modsHtml) return '';
       return `
         <div class="space-y-1.5 pt-1">
           ${chips.length ? `<div class="flex flex-wrap items-center gap-1.5">${chips.join('')}</div>` : ''}
           ${devBtns.length ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-0.5">Dev &amp; Store:</span>${devBtns.join('')}</div>` : ''}
           ${it.summary ? `<p class="text-xs text-slate-300/90 leading-relaxed line-clamp-2">${escapeHtml(it.summary)}</p>` : ''}
+          ${modsHtml}
         </div>
       `;
     }
@@ -1305,7 +1363,7 @@
       view: 'home', prevView: 'home', selectedGameId: '', selectedArticleId: '', heroIndex: 0, heroAutoPlay: true, heroBatch: [], heroBatchSig: '',
       lang: 'vi', editMode: false, nsfwMode: (() => { try { return localStorage.getItem('robin_nsfw_mode') === '1'; } catch (_) { return false; } })(), searchQuery: '',
       homeGenre: 'ALL', homeSort: 'newest', homePage: 1, pageSize: 12,
-      libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', voteNsfwFilter: 'all', proposeEngine: 'UE5', proposeSelected: null, proposeNsfw: false, nsfwRevealed: {},
+      libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', voteNsfwFilter: 'all', voteSchedule: null, voteSchedPanelOpen: false, proposeEngine: 'UE5', proposeSelected: null, proposeNsfw: false, nsfwRevealed: {},
       detailTab: 'overview', detailMediaIdx: 0, detailShowVideo: false,
       homeFeedTab: 'articles',
       browseViewMode: 'grid', browseHideSaved: false, browseHasVideoOnly: false, browseStatuses: [], browseEngines: [],
@@ -1560,6 +1618,94 @@
       try { localStorage.setItem(COMMENTS_KEY, JSON.stringify(map)); } catch (_) {}
     }
 
+    const VOTE_SCHEDULE_KEY = 'robin_vote_schedule_v1';
+    function getDefaultVoteSchedule() {
+      return { enabled: false, title: 'Đợt Vote Game Tiếp Theo', deadline: '', lockMode: 'both', manualClosed: false };
+    }
+    function loadVoteSchedule() {
+      try {
+        const d = JSON.parse(localStorage.getItem(VOTE_SCHEDULE_KEY) || 'null');
+        if (d && typeof d === 'object') return Object.assign(getDefaultVoteSchedule(), d);
+      } catch (_) {}
+      return getDefaultVoteSchedule();
+    }
+    function saveVoteSchedule(sched) {
+      const clean = Object.assign(getDefaultVoteSchedule(), sched || {});
+      state.voteSchedule = clean;
+      try { localStorage.setItem(VOTE_SCHEDULE_KEY, JSON.stringify(clean)); } catch (_) {}
+      return clean;
+    }
+    function getVoteScheduleStatus() {
+      const s = state.voteSchedule || loadVoteSchedule();
+      state.voteSchedule = s;
+      const dlMs = s.deadline ? new Date(s.deadline).getTime() : NaN;
+      const validDl = !isNaN(dlMs);
+      const remainingMs = validDl ? (dlMs - Date.now()) : 0;
+      const expired = !!(s.enabled && validDl && remainingMs <= 0);
+      const isClosed = !!(s.manualClosed || expired);
+      return {
+        enabled: !!s.enabled,
+        title: s.title || 'Đợt Vote Game Tiếp Theo',
+        deadline: s.deadline || '',
+        deadlineMs: validDl ? dlMs : 0,
+        lockMode: s.lockMode === 'propose_only' ? 'propose_only' : 'both',
+        manualClosed: !!s.manualClosed,
+        expired,
+        isClosed,
+        remainingMs: Math.max(0, remainingMs),
+        lockPropose: isClosed,
+        lockVote: isClosed && s.lockMode !== 'propose_only'
+      };
+    }
+    function fmtCountdownParts(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const d = Math.floor(totalSec / 86400);
+      const h = Math.floor((totalSec % 86400) / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      const pad = (n) => String(n).padStart(2, '0');
+      return { d, h: pad(h), m: pad(m), s: pad(s) };
+    }
+    function fmtDeadlineVi(iso) {
+      if (!iso) return 'Chưa đặt giờ';
+      const dt = new Date(iso);
+      if (isNaN(dt.getTime())) return iso;
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${pad(dt.getHours())}:${pad(dt.getMinutes())} · ${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}/${dt.getFullYear()}`;
+    }
+    function toLocalDatetimeInputValue(dateObj) {
+      const dt = dateObj instanceof Date ? dateObj : new Date(dateObj);
+      if (isNaN(dt.getTime())) return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+    }
+    let voteCountdownTimer = null;
+    function startVoteCountdownTicker() {
+      if (voteCountdownTimer) return;
+      voteCountdownTimer = setInterval(() => {
+        if (state.view !== 'vote') return;
+        const st = getVoteScheduleStatus();
+        if (!st.enabled || st.manualClosed || !st.deadlineMs) return;
+        const el = document.getElementById('voteCountdownDisplay');
+        if (!el) return;
+        if (st.remainingMs <= 0) {
+          if (el.getAttribute('data-expired') !== '1') {
+            el.setAttribute('data-expired', '1');
+            render();
+          }
+          return;
+        }
+        const p = fmtCountdownParts(st.remainingMs);
+        el.innerHTML = `<span class="px-2 py-1 rounded-lg bg-black/40 border border-amber-400/30 font-mono font-black text-amber-300">${p.d} ngày</span>`
+          + `<span class="text-muted font-bold">:</span>`
+          + `<span class="px-2 py-1 rounded-lg bg-black/40 border border-amber-400/30 font-mono font-black text-white">${p.h}g</span>`
+          + `<span class="text-muted font-bold">:</span>`
+          + `<span class="px-2 py-1 rounded-lg bg-black/40 border border-amber-400/30 font-mono font-black text-white">${p.m}p</span>`
+          + `<span class="text-muted font-bold">:</span>`
+          + `<span class="px-2 py-1 rounded-lg bg-black/40 border border-amber-400/30 font-mono font-black text-amber-300">${p.s}s</span>`;
+      }, 1000);
+    }
+
     const IS_CLOUD_HOSTED = location.protocol === 'http:' || location.protocol === 'https:';
     async function syncCloudCommunity() {
       if (!IS_CLOUD_HOSTED) return;
@@ -1570,6 +1716,7 @@
         if (data && data.mode === 'cloud') {
           if (Array.isArray(data.votes) && data.votes.length) state.votes = data.votes;
           if (data.comments && typeof data.comments === 'object') saveAllComments(data.comments);
+          if (data.voteSchedule && typeof data.voteSchedule === 'object') saveVoteSchedule(data.voteSchedule);
           updateInboxUI();
       if (window.lucide) { try { lucide.createIcons(); } catch (_) {} }
     render();
@@ -1589,6 +1736,7 @@
         if (data && data.mode === 'cloud') {
           if (Array.isArray(data.votes) && data.votes.length) state.votes = data.votes;
           if (data.comments && typeof data.comments === 'object') saveAllComments(data.comments);
+          if (data.voteSchedule && typeof data.voteSchedule === 'object') saveVoteSchedule(data.voteSchedule);
           render();
         }
       } catch (_) {}
@@ -4039,6 +4187,20 @@
       };
 
       const sel = state.proposeSelected;
+      const sched = getVoteScheduleStatus();
+      startVoteCountdownTicker();
+      const cdParts = fmtCountdownParts(sched.remainingMs);
+      const topWinners = [...allVotes].filter((v) => (v.status || 'voting') === 'voting').sort((a, b) => (b.votes || 0) - (a.votes || 0)).slice(0, 3);
+      const countByStatus = {
+        all: allVotes.length,
+        voting: allVotes.filter((v) => (v.status || 'voting') === 'voting').length,
+        inprogress: allVotes.filter((v) => v.status === 'inprogress').length,
+        done: allVotes.filter((v) => v.status === 'done').length
+      };
+      const showSchedBanner = sched.enabled || sched.manualClosed || (!IS_LOCKED_PUBLIC && state.editMode);
+      const defaultInputDl = sched.deadline
+        ? toLocalDatetimeInputValue(sched.deadline)
+        : toLocalDatetimeInputValue(new Date(Date.now() + 7 * 86400000));
 
       return `
         <div class="max-w-5xl mx-auto px-4 sm:px-6 pt-8 pb-12 space-y-6 animate-fade">
@@ -4062,7 +4224,110 @@
             </div>
           </div>
 
+          ${showSchedBanner ? `
+            <div class="bg-surface border ${sched.isClosed ? 'border-rose-500/40' : 'border-amber-500/35'} rounded-2xl p-4 sm:p-5 space-y-4">
+              <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-extrabold uppercase ${sched.isClosed ? 'bg-rose-500/20 text-rose-300 border border-rose-400/30' : (sched.enabled ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30' : 'bg-surface-2 text-muted border border-subtle')}">
+                      <i data-lucide="${sched.isClosed ? 'lock' : 'clock'}" class="w-3.5 h-3.5"></i>
+                      ${sched.isClosed ? 'Đã chốt đợt đề xuất' : (sched.enabled ? 'Đang đếm ngược chốt đề xuất' : 'Bộ hẹn lịch chốt đề xuất (Đang tắt)')}
+                    </span>
+                    <span class="text-sm font-black text-white">${escapeHtml(sched.title)}</span>
+                  </div>
+                  <p class="text-xs text-muted">
+                    ${sched.isClosed
+                      ? (sched.lockVote ? 'Đã khóa gửi đề xuất mới và bình chọn cho đợt này. Chờ ROBIN công bố kết quả!' : 'Đã khóa gửi đề xuất mới — vẫn mở bình chọn cho các game đã vào danh sách.')
+                      : (sched.enabled && sched.deadline ? `Hạn chốt: <strong class="text-amber-300">${fmtDeadlineVi(sched.deadline)}</strong> · ${sched.lockMode === 'propose_only' ? 'Hết giờ sẽ khóa Đề xuất mới (vẫn cho Vote)' : 'Hết giờ sẽ tự động khóa cả Đề xuất & Vote'}.` : 'Bấm "Cài lịch chốt" để hẹn ngày giờ tự động khóa đợt đề xuất game cho cộng đồng.')}
+                  </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                  ${sched.enabled && !sched.isClosed && sched.deadlineMs ? `
+                    <div id="voteCountdownDisplay" data-expired="0" class="flex items-center gap-1.5 text-xs">
+                      <span class="px-2 py-1 rounded-lg bg-black/40 border border-amber-400/30 font-mono font-black text-amber-300">${cdParts.d} ngày</span>
+                      <span class="text-muted font-bold">:</span>
+                      <span class="px-2 py-1 rounded-lg bg-black/40 border border-amber-400/30 font-mono font-black text-white">${cdParts.h}g</span>
+                      <span class="text-muted font-bold">:</span>
+                      <span class="px-2 py-1 rounded-lg bg-black/40 border border-amber-400/30 font-mono font-black text-white">${cdParts.m}p</span>
+                      <span class="text-muted font-bold">:</span>
+                      <span class="px-2 py-1 rounded-lg bg-black/40 border border-amber-400/30 font-mono font-black text-amber-300">${cdParts.s}s</span>
+                    </div>
+                  ` : ''}
+                  ${!IS_LOCKED_PUBLIC && state.editMode ? `
+                    <button type="button" id="toggleVoteSchedPanelBtn" class="px-3.5 py-2 rounded-xl text-xs font-extrabold border ${state.voteSchedPanelOpen ? 'chip-active' : 'bg-surface-2 border-amber-400/40 text-amber-300 hover:bg-amber-500/15'} inline-flex items-center gap-1.5">
+                      <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i> ${state.voteSchedPanelOpen ? 'Đóng cài đặt' : 'Cài lịch chốt'}
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+
+              ${sched.isClosed && topWinners.length ? `
+                <div class="pt-3 border-t border-subtle flex flex-wrap items-center gap-2">
+                  <span class="text-[11px] font-extrabold uppercase text-amber-300 inline-flex items-center gap-1"><i data-lucide="award" class="w-3.5 h-3.5"></i> Top dẫn đầu đợt này:</span>
+                  ${topWinners.map((w, idx) => `
+                    <span class="px-2.5 py-1 rounded-lg bg-surface-2 border border-subtle text-xs font-bold text-white">
+                      ${idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'} ${escapeHtml(w.title)} <span class="text-amber-300">(${fmtNum(w.votes || 0)})</span>
+                    </span>
+                  `).join('')}
+                </div>
+              ` : ''}
+
+              ${!IS_LOCKED_PUBLIC && state.editMode && state.voteSchedPanelOpen ? `
+                <div class="pt-4 border-t border-subtle space-y-3 bg-surface-2/60 rounded-xl p-4">
+                  <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                      <label class="block text-[11px] font-bold text-muted mb-1">Tên đợt Vote / Chốt đề xuất</label>
+                      <input id="voteSchedTitleInput" type="text" value="${escapeHtml(sched.title)}" placeholder="VD: Đợt Vote Game Tháng 12"
+                        class="w-full bg-surface border border-strong rounded-xl px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-muted mb-1">Ngày &amp; Giờ tự động chốt</label>
+                      <input id="voteSchedDeadlineInput" type="datetime-local" value="${escapeHtml(defaultInputDl)}"
+                        class="w-full bg-surface border border-strong rounded-xl px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-bold text-muted mb-1">Hành động khi hết giờ</label>
+                      <select id="voteSchedLockModeInput" class="w-full bg-surface border border-strong rounded-xl px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none">
+                        <option value="both" ${sched.lockMode !== 'propose_only' ? 'selected' : ''}>Khóa cả Đề xuất mới &amp; Bình chọn</option>
+                        <option value="propose_only" ${sched.lockMode === 'propose_only' ? 'selected' : ''}>Chỉ khóa Đề xuất mới (vẫn cho Vote)</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span class="text-muted font-semibold">Chọn nhanh:</span>
+                      <button type="button" data-quick-deadline-days="3" class="px-2.5 py-1 rounded-lg bg-surface border border-subtle hover:border-amber-400 text-slate-200 font-bold">+3 ngày</button>
+                      <button type="button" data-quick-deadline-days="7" class="px-2.5 py-1 rounded-lg bg-surface border border-subtle hover:border-amber-400 text-slate-200 font-bold">+7 ngày</button>
+                      <button type="button" data-quick-deadline-days="14" class="px-2.5 py-1 rounded-lg bg-surface border border-subtle hover:border-amber-400 text-slate-200 font-bold">+14 ngày</button>
+                      <button type="button" data-quick-deadline-days="month" class="px-2.5 py-1 rounded-lg bg-surface border border-subtle hover:border-amber-400 text-slate-200 font-bold">Cuối tháng</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button type="button" id="saveVoteSchedBtn" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5">
+                        <i data-lucide="save" class="w-3.5 h-3.5"></i> Lưu &amp; Bật lịch chốt
+                      </button>
+                      <button type="button" id="closeVoteNowBtn" class="px-3 py-2 rounded-xl bg-rose-500/20 border border-rose-400/40 hover:bg-rose-500/30 text-rose-300 text-xs font-extrabold inline-flex items-center gap-1.5">
+                        <i data-lucide="lock" class="w-3.5 h-3.5"></i> Chốt ngay
+                      </button>
+                      <button type="button" id="reopenVoteSchedBtn" class="px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/40 hover:bg-emerald-500/25 text-emerald-300 text-xs font-extrabold inline-flex items-center gap-1.5">
+                        <i data-lucide="unlock" class="w-3.5 h-3.5"></i> Mở lại / Tắt lịch
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
           <!-- MODERN AUTOCOMPLETE PROPOSAL FORM -->
+          ${sched.lockPropose && !state.editMode ? `
+            <div class="bg-surface border border-rose-500/30 rounded-2xl p-6 text-center space-y-2">
+              <div class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-300 mx-auto">
+                <i data-lucide="lock" class="w-5 h-5"></i>
+              </div>
+              <h2 class="text-base font-black text-white">Đã hết hạn gửi đề xuất game cho đợt này</h2>
+              <p class="text-xs text-muted max-w-lg mx-auto">Cảm ơn mọi người đã tham gia đề xuất! ROBIN đang tổng hợp kết quả và sẽ sớm mở đợt bình chọn mới.</p>
+            </div>
+          ` : `
           <form id="proposeVoteForm" class="bg-surface border border-amber-500/30 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xl">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 class="text-sm sm:text-base font-black text-white flex items-center gap-2">
@@ -4218,6 +4483,7 @@
               </button>
             </div>
           </form>
+          `}
 
           <!-- FILTERS -->
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -4233,14 +4499,14 @@
                 `).join('');
               })()}
             </div>
-            <div class="flex items-center gap-1.5 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
               ${[
                 { k: 'all', l: 'Tất cả' },
                 { k: 'voting', l: 'Đang vote' },
                 { k: 'inprogress', l: 'Đang làm' },
                 { k: 'done', l: 'Đã xong' }
               ].map((st) => `
-                <button type="button" data-vote-st-filter="${st.k}" class="px-2.5 py-1.5 rounded-lg font-bold border ${state.voteStatusFilter === st.k ? 'bg-surface-2 border-amber-400 text-amber-300' : 'bg-surface border-subtle text-muted hover:text-white'}">${st.l}</button>
+                <button type="button" data-vote-st-filter="${st.k}" class="px-2.5 py-1.5 rounded-lg font-bold border ${state.voteStatusFilter === st.k ? 'bg-surface-2 border-amber-400 text-amber-300' : 'bg-surface border-subtle text-muted hover:text-white'}">${st.l} <span class="opacity-70">(${countByStatus[st.k]})</span></button>
               `).join('')}
             </div>
             <div class="flex items-center gap-1.5 text-xs">
@@ -4286,12 +4552,18 @@
                       </div>
                     </div>
 
-                    <div class="flex items-center gap-2 shrink-0">
+                    <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
                       ${!IS_LOCKED_PUBLIC && state.editMode ? `
-                        <button type="button" data-cycle-vote-status="${v.id}" title="Đổi trạng thái (Vote / Đang làm / Đã xong)"
-                          class="p-2 rounded-xl bg-surface-2 border border-subtle hover:border-amber-400 text-muted hover:text-amber-300">
-                          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                        </button>
+                        <div class="inline-flex items-center rounded-xl bg-surface-2 border border-subtle p-0.5 text-[11px] font-bold">
+                          ${[
+                            { k: 'voting', l: 'Đang vote', active: 'bg-amber-500/25 text-amber-300' },
+                            { k: 'inprogress', l: 'Đang làm', active: 'bg-sky-500/25 text-sky-300' },
+                            { k: 'done', l: 'Đã xong', active: 'bg-emerald-500/25 text-emerald-300' }
+                          ].map((opt) => `
+                            <button type="button" data-set-vote-status="${v.id}" data-status="${opt.k}"
+                              class="px-2 py-1 rounded-lg transition-colors ${(v.status || 'voting') === opt.k ? opt.active : 'text-muted hover:text-white'}">${opt.l}</button>
+                          `).join('')}
+                        </div>
                         <button type="button" data-sync-vote="${v.id}" title="Tải lại ảnh (tối đa 15 ảnh), dung lượng &amp; link Discord Dev"
                           class="p-2 rounded-xl bg-surface-2 border border-subtle hover:border-sky-400 text-muted hover:text-sky-300">
                           <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i>
@@ -4301,7 +4573,7 @@
                           <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                         </button>
                       ` : ''}
-                      <button type="button" data-vote-id="${v.id}" ${v.status === 'done' ? 'disabled' : ''}
+                      <button type="button" data-vote-id="${v.id}" ${(v.status === 'done' || (sched.lockVote && !state.editMode)) ? 'disabled' : ''}
                         class="px-4 py-2.5 rounded-xl text-xs font-extrabold border flex items-center gap-1.5 transition-all ${voted ? 'chip-active' : 'bg-surface-2 border-strong text-white hover:border-amber-400'} disabled:opacity-50">
                         <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i>
                         <span>${fmtNum(v.votes || 0)}</span>
@@ -5041,6 +5313,7 @@
                     if (disc && disc.url && dInp && !dInp.value.trim()) dInp.value = disc.url;
                   }
                   if (Array.isArray(d.dataSources) && d.dataSources.length) state.proposeSelected.dataSources = d.dataSources;
+                  if (Array.isArray(d.mods) && d.mods.length) state.proposeSelected.mods = d.mods;
                   if (d.genre) {
                     const curG = String(state.proposeSelected.genre || '').trim();
                     const isGeneric = !curG || /^(steam game|pc game|game steam|visual novel|visual novel\s*·\s*18\+)$/i.test(curG);
@@ -5120,14 +5393,95 @@
         return;
       }
 
-      const cycVote = e.target.closest('[data-cycle-vote-status]');
-      if (cycVote && !IS_LOCKED_PUBLIC) {
-        const item = state.votes.find((x) => x.id === cycVote.getAttribute('data-cycle-vote-status'));
-        if (item) {
-          const order = ['voting', 'inprogress', 'done'];
-          item.status = order[(order.indexOf(item.status || 'voting') + 1) % order.length];
+      const setVoteSt = e.target.closest('[data-set-vote-status]');
+      if (setVoteSt && !IS_LOCKED_PUBLIC) {
+        const item = state.votes.find((x) => x.id === setVoteSt.getAttribute('data-set-vote-status'));
+        const nextSt = setVoteSt.getAttribute('data-status');
+        if (item && ['voting', 'inprogress', 'done'].includes(nextSt)) {
+          item.status = nextSt;
+          const stLabel = nextSt === 'inprogress' ? 'Đang làm' : (nextSt === 'done' ? 'Đã xong' : 'Đang vote');
           persistState(); render();
+          pushCloudAction({ action: 'sync_votes', votes: state.votes });
+          showToast(`Đã chuyển "${item.title}" sang mục ${stLabel}!`);
         }
+        return;
+      }
+
+      if (e.target.closest('#toggleVoteSchedPanelBtn') && !IS_LOCKED_PUBLIC) {
+        state.voteSchedPanelOpen = !state.voteSchedPanelOpen;
+        render();
+        return;
+      }
+
+      const quickDl = e.target.closest('[data-quick-deadline-days]');
+      if (quickDl && !IS_LOCKED_PUBLIC) {
+        const val = quickDl.getAttribute('data-quick-deadline-days');
+        const inp = document.getElementById('voteSchedDeadlineInput');
+        if (inp) {
+          let dt = new Date();
+          if (val === 'month') {
+            dt = new Date(dt.getFullYear(), dt.getMonth() + 1, 0, 23, 59, 0);
+          } else {
+            dt = new Date(Date.now() + (parseInt(val, 10) || 7) * 86400000);
+            dt.setHours(21, 0, 0, 0);
+          }
+          inp.value = toLocalDatetimeInputValue(dt);
+        }
+        return;
+      }
+
+      if (e.target.closest('#saveVoteSchedBtn') && !IS_LOCKED_PUBLIC) {
+        const titleEl = document.getElementById('voteSchedTitleInput');
+        const dlEl = document.getElementById('voteSchedDeadlineInput');
+        const modeEl = document.getElementById('voteSchedLockModeInput');
+        const dlVal = dlEl ? dlEl.value : '';
+        if (!dlVal) { showToast('Vui lòng chọn ngày và giờ chốt đề xuất!'); return; }
+        const iso = new Date(dlVal).toISOString();
+        const saved = saveVoteSchedule({
+          enabled: true,
+          title: (titleEl && titleEl.value.trim()) || 'Đợt Vote Game Tiếp Theo',
+          deadline: iso,
+          lockMode: (modeEl && modeEl.value) || 'both',
+          manualClosed: false
+        });
+        state.voteSchedPanelOpen = false;
+        render();
+        pushCloudAction({ action: 'sync_schedule', schedule: saved });
+        showToast(`Đã bật lịch chốt đề xuất: ${fmtDeadlineVi(iso)}`);
+        return;
+      }
+
+      if (e.target.closest('#closeVoteNowBtn') && !IS_LOCKED_PUBLIC) {
+        const titleEl = document.getElementById('voteSchedTitleInput');
+        const modeEl = document.getElementById('voteSchedLockModeInput');
+        const cur = getVoteScheduleStatus();
+        const saved = saveVoteSchedule({
+          enabled: true,
+          title: (titleEl && titleEl.value.trim()) || cur.title,
+          deadline: new Date().toISOString(),
+          lockMode: (modeEl && modeEl.value) || cur.lockMode,
+          manualClosed: true
+        });
+        state.voteSchedPanelOpen = false;
+        render();
+        pushCloudAction({ action: 'sync_schedule', schedule: saved });
+        showToast('Đã chốt đợt đề xuất ngay lập tức!');
+        return;
+      }
+
+      if (e.target.closest('#reopenVoteSchedBtn') && !IS_LOCKED_PUBLIC) {
+        const cur = getVoteScheduleStatus();
+        const saved = saveVoteSchedule({
+          enabled: false,
+          title: cur.title,
+          deadline: '',
+          lockMode: cur.lockMode,
+          manualClosed: false
+        });
+        state.voteSchedPanelOpen = false;
+        render();
+        pushCloudAction({ action: 'sync_schedule', schedule: saved });
+        showToast('Đã mở lại đề xuất & tắt bộ hẹn lịch.');
         return;
       }
 
@@ -5163,10 +5517,13 @@
               if (d.gameVersion) item.gameVersion = d.gameVersion;
               if (d.storeUrl) item.storeUrl = d.storeUrl;
               if (Array.isArray(d.dataSources) && d.dataSources.length) item.dataSources = d.dataSources;
+              if (Array.isArray(d.mods) && d.mods.length) item.mods = d.mods;
               persistState();
               render();
+              pushCloudAction({ action: 'sync_votes', votes: state.votes });
               const hasDisc = Array.isArray(item.devLinks) && item.devLinks.some((x) => x && x.type === 'discord');
-              showToast(`✓ Đã cập nhật ${(item.screenshots || []).length} ảnh${hasDisc ? ' + Discord Dev' : ''}${item.storageSize ? ' + ' + item.storageSize : ''}!`);
+              const modCnt = Array.isArray(item.mods) ? item.mods.length : 0;
+              showToast(`✓ Đã cập nhật ${(item.screenshots || []).length} ảnh${modCnt ? ' + ' + modCnt + ' Mod' : ''}${hasDisc ? ' + Discord Dev' : ''}${item.storageSize ? ' + ' + item.storageSize : ''}!`);
             })
             .catch(() => showToast('Lỗi kết nối khi tải lại thông tin.'));
         }
@@ -5305,7 +5662,9 @@
       if (delVote && !IS_LOCKED_PUBLIC) {
         const vid = delVote.getAttribute('data-del-vote');
         state.votes = state.votes.filter((x) => x.id !== vid);
-        persistState(); render(); showToast('Đã xóa đề xuất.');
+        persistState(); render();
+        pushCloudAction({ action: 'sync_votes', votes: state.votes });
+        showToast('Đã xóa đề xuất.');
         return;
       }
 
@@ -5316,6 +5675,10 @@
 
       const voteBtn = e.target.closest('[data-vote-id]');
       if (voteBtn && !voteBtn.disabled) {
+        if (getVoteScheduleStatus().lockVote && !state.editMode) {
+          showToast('Đợt bình chọn này đã chốt!');
+          return;
+        }
         const vid = voteBtn.getAttribute('data-vote-id');
         const item = state.votes.find((x) => x.id === vid);
         if (item) {
@@ -6152,6 +6515,10 @@
 
       if (e.target && e.target.id === 'proposeVoteForm') {
         e.preventDefault();
+        if (getVoteScheduleStatus().lockPropose && !state.editMode) {
+          showToast('Đã hết hạn gửi đề xuất cho đợt này!');
+          return;
+        }
         const title = document.getElementById('proposeGameName').value.trim();
         const genre = document.getElementById('proposeGameGenre').value.trim() || 'PC Game';
         const metaVal = parseInt(document.getElementById('proposeGameMeta').value || '0', 10) || 0;
@@ -6201,6 +6568,7 @@
             return arr;
           })(),
           dataSources: (sel && Array.isArray(sel.dataSources)) ? sel.dataSources : [],
+          mods: (sel && Array.isArray(sel.mods)) ? sel.mods : [],
           votes: 1,
           status: 'voting'
         });

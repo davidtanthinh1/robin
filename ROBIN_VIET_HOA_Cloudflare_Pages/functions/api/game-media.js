@@ -124,6 +124,102 @@ function extractUrlsFromText(text) {
   return out;
 }
 
+
+function classifyVoteMod(name) {
+  const low = String(name || '').toLowerCase();
+  if (/multi[\s-]*mod|all[\s-]*in[\s-]*one|aio|urm|universal\s*mod|mega\s*mod/.test(low)) {
+    return { category: 'Mod Tổng Hợp', recommended: true, priority: 10, desc: 'Gộp nhiều tiện ích (Walkthrough, chỉnh chỉ số, mở khóa Gallery, tua nhanh) trong một gói cài.' };
+  }
+  if (/uncensor|decensor|de-?censor|mosaic/.test(low)) {
+    return { category: 'Gỡ Che', recommended: true, priority: 10, desc: 'Gỡ lớp che mờ/cắt xén để xem trọn vẹn hình ảnh gốc của game.' };
+  }
+  if (/visual\s*walkthrough|walkthrough|guide|hint/.test(low)) {
+    return { category: 'Hướng Dẫn', recommended: true, priority: 9, desc: 'Hiển thị gợi ý lựa chọn ngay trong hội thoại giúp đi đúng nhánh, tránh bỏ lỡ cảnh ẩn.' };
+  }
+  if (/4k|high\s*fps|60\s*fps|upscale|hd\s*mod|realistic|remaster|graphic/.test(low)) {
+    return { category: 'Đồ Họa / FPS', recommended: true, priority: 8, desc: 'Nâng cấp độ phân giải sắc nét hơn (4K/HD) và tăng độ mượt hoạt ảnh (60FPS).' };
+  }
+  if (/music|sound|audio|voice|ost|bgm/.test(low)) {
+    return { category: 'Âm Thanh / Nhạc', recommended: true, priority: 8, desc: 'Khôi phục nhạc nền gốc hoặc bổ sung hiệu ứng âm thanh / lồng tiếng sống động.' };
+  }
+  if (/gallery|unlocker|unlock|replay|100%\s*save|save\s*game/.test(low)) {
+    return { category: 'Mở Khóa Gallery', recommended: true, priority: 7, desc: 'Mở khóa toàn bộ ảnh CG và cảnh trong Gallery để xem lại ngay không cần cày lại.' };
+  }
+  if (/adjust|balance|cheat|sandbox|console|money|stat|qol/.test(low)) {
+    return { category: 'Tinh Chỉnh / QoL', recommended: true, priority: 7, desc: 'Tinh chỉnh lối chơi, cân bằng chỉ số, tiền bạc hoặc rút gọn các đoạn cày cuốc lặp lại.' };
+  }
+  if (/compressed|lite|port|android/.test(low)) {
+    return { category: 'Bản Nén / Port', recommended: false, priority: 5, desc: 'Phiên bản nén nhẹ dung lượng hoặc tối ưu cho máy cấu hình yếu / điện thoại.' };
+  }
+  return { category: 'Mod Mở Rộng', recommended: false, priority: 4, desc: 'Mod cộng đồng bổ sung nội dung, nhánh phụ hoặc tính năng mở rộng riêng cho game.' };
+}
+
+function extractF95VoteMods(postHtml) {
+  const mods = [];
+  const seen = new Set();
+  const SKIP_RE = /^(fan\s*art|fan\s*sig|off\s*topic|banner|character\s*banner|character\s*intro|wallpaper|discord|patreon|subscribestar|itch\.io|steam|mega|mediafire|pixeldrain|gofile|datanodes|vikingfile|mixdrop|workupload|buzzheavier|uploadhaven|italian|turkish|russian|german|chinese|spanish|french|polish|portuguese|korean|japanese|vietnamese|multi\s*lang)|\btranslation\b/i;
+  const MOD_KW_RE = /(mod|walkthrough|gallery|unlocker|unlock|cheat|4k|fps|music|voice|sound|uncensor|decensor|patch|save|pack|rebalance|overhaul|adjust|compressed)/i;
+
+  const extrasM = String(postHtml || '').match(/Extras\s*:?([\s\S]{0,4500}?)(?:Translations\s*:|This unofficial|<\/div>\s*<div class="js-selectToQuoteEnd"|$)/i);
+  const scopes = extrasM ? [extrasM[1], String(postHtml || '')] : [String(postHtml || '')];
+
+  for (let si = 0; si < scopes.length; si++) {
+    const scope = scopes[si];
+    const linkRe = /<a[^>]+href="(https?:\/\/f95zone\.to\/threads\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+    let m;
+    while ((m = linkRe.exec(scope)) !== null) {
+      const href = m[1].replace(/&amp;/g, '&').trim();
+      const rawName = stripHtml(m[2]).replace(/\*+$/g, '').trim();
+      if (!rawName || rawName.length < 3 || rawName.length > 80) continue;
+      if (SKIP_RE.test(rawName)) continue;
+      if (si === 1 && !MOD_KW_RE.test(rawName)) continue;
+      const key = rawName.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const info = classifyVoteMod(rawName);
+      mods.push({
+        name: rawName,
+        url: href,
+        category: info.category,
+        recommended: info.recommended,
+        priority: info.priority,
+        desc: info.desc
+      });
+    }
+  }
+  return mods.sort((a, b) => b.priority - a.priority).slice(0, 12);
+}
+
+function buildVoteEngineModTips(title, engine, genre, isNsfw) {
+  if (!isNsfw) return [];
+  const joined = `${title || ''} ${engine || ''} ${genre || ''}`.toLowerCase();
+  if (/ren'?py/.test(joined)) {
+    return [
+      { name: "Universal Ren'Py Mod (URM)", category: 'Mod Tổng Hợp', recommended: true, desc: "Bật nhanh Walkthrough gợi ý lựa chọn, chỉnh chỉ số/tiền, tua nhanh và mở khóa Gallery cho game Ren'Py." },
+      { name: "Ren'Py Save Editor", category: 'Chỉnh Save', recommended: false, desc: 'Chỉnh sửa file save trực tiếp trên trình duyệt mà không cần cài vào thư mục game.' }
+    ];
+  }
+  if (/rpg\s*maker|rpgm/.test(joined)) {
+    return [
+      { name: 'MTool / RPG Maker Cheat Menu', category: 'Tinh Chỉnh / QoL', recommended: true, desc: 'Chỉnh vàng, cấp độ, bất tử, tăng tốc chạy và hỗ trợ dịch nhanh cho game RPG Maker MV/MZ.' },
+      { name: 'Uncensor / Decensor Patch', category: 'Gỡ Che', recommended: true, desc: 'Kiểm tra bản vá gỡ che nếu bản gốc tiếng Nhật có lớp che mosaic.' }
+    ];
+  }
+  if (/unity/.test(joined)) {
+    return [
+      { name: 'BepInEx + Uncensor / Camera Mod', category: 'Mod Nền Tảng', recommended: true, desc: 'Bộ khung mod chuẩn cho game Unity 18+, hỗ trợ cài thêm mod góc nhìn và gỡ che.' }
+    ];
+  }
+  if (/ue4|ue5|unreal/.test(joined)) {
+    return [
+      { name: 'UE4SS / Universal Unreal Unlocker', category: 'Mod Nền Tảng', recommended: true, desc: 'Hỗ trợ Free Camera, tinh chỉnh đồ họa và nạp mod pak cho game Unreal Engine.' }
+    ];
+  }
+  return [
+    { name: 'Uncensor Patch & Walkthrough', category: 'Đề Xuất 18+', recommended: true, desc: 'Nên kiểm tra bản vá R18/Gỡ che và bảng hướng dẫn chọn nhánh (Walkthrough) trước khi chơi.' }
+  ];
+}
+
 function extractStorageSize(text) {
   if (!text) return '';
   const clean = stripHtml(text).replace(/\s+/g, ' ');
@@ -533,6 +629,7 @@ export async function onRequestGet({ request, env }) {
   let coverUrl = '';
   const dataSources = [];
   const devLinks = [];
+  let mods = [];
   const seenDevKey = new Set();
   const addDevLink = (url, fallbackLabel) => {
     const obj = classifyDevLink(url, fallbackLabel);
@@ -820,6 +917,8 @@ export async function onRequestGet({ request, env }) {
           pushF95Img(im[0]);
           if (screenshots.length >= 15) break;
         }
+        const f95Mods = extractF95VoteMods(postHtml);
+        if (f95Mods.length) mods = f95Mods;
       } catch (_) {}
     };
 
@@ -864,6 +963,7 @@ export async function onRequestGet({ request, env }) {
         summary, fullSummary: fullSummary || summary, developer, releaseDate, languages, price, platforms: platforms || 'PC', storeUrl, gameVersion, storageSize,
         trailerUrl, coverUrl: coverUrl || screenshots[0] || '',
         devLinks: [...devLinks].sort((a, b) => (a.type === 'discord' ? -1 : b.type === 'discord' ? 1 : 0)).slice(0, 8),
+        mods: mods.length ? mods : buildVoteEngineModTips(title, reqEngine || '', genre, true),
         dataSources
       },
       { headers: { 'Cache-Control': 'no-store' } }
@@ -1208,6 +1308,7 @@ export async function onRequestGet({ request, env }) {
       trailerUrl,
       coverUrl,
       devLinks: [...devLinks].sort((a, b) => (a.type === 'discord' ? -1 : b.type === 'discord' ? 1 : 0)).slice(0, 8),
+      mods: mods.length ? mods : buildVoteEngineModTips(title, engine || reqEngine || '', genre, isNsfw),
       dataSources
     },
     {
