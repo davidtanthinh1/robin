@@ -7137,9 +7137,10 @@
     document.getElementById('lightboxNextBtn').addEventListener('click', () => { if (lbList.length) { lbIdx = (lbIdx + 1) % lbList.length; updateLightboxView(); } });
     document.getElementById('closeArticleModal').addEventListener('click', closeArticleModal);
 
-    if (!IS_LOCKED_PUBLIC) {
+    {
+      // Luon gan su kien cho nut chuyen 18+ (cho ca khach) va cac nut Admin (an voi khach, hoat dong ngay khi Admin mo khoa ma khong can F5)
       const bind = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
-      bind('editModeBtn', 'click', () => { state.editMode = !state.editMode; render(); });
+      bind('editModeBtn', 'click', () => { if (IS_LOCKED_PUBLIC) return; state.editMode = !state.editMode; render(); });
       bind('nsfwModeToggleBtn', 'click', () => {
         state.nsfwMode = !state.nsfwMode;
         state.heroIndex = 0;
