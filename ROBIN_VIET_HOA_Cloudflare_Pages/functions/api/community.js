@@ -211,6 +211,9 @@ export async function onRequestPost({ request, env }) {
 
   if (body.action === 'propose_game' && body.item && body.item.id && body.item.title) {
     const it = body.item;
+    if (user && user.name) {
+      it.proposedBy = { id: user.id, name: user.name, avatar: user.avatar || 'preset:pepe' };
+    }
     const dup = votes.find((x) => String(x.title || '').toLowerCase() === String(it.title || '').toLowerCase());
     if (!dup) {
       votes.unshift(it);

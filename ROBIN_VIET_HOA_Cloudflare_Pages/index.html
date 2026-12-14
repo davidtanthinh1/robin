@@ -2592,9 +2592,116 @@
       }
       return out.slice(0, 40);
     }
+    const ADMIN_SEEN_LOG_KEY = 'robin_admin_seen_log_time_v1';
+    let _adminInboxLogs = [];
+    let _adminInboxInitDone = false;
+    let _adminInboxLastToastId = '';
+
+    function getAdminSeenLogTime() {
+      try { return localStorage.getItem(ADMIN_SEEN_LOG_KEY) || ''; } catch (_) { return ''; }
+    }
+    function markAdminLogsSeen() {
+      const latest = _adminInboxLogs[0] && _adminInboxLogs[0].time ? _adminInboxLogs[0].time : new Date().toISOString();
+      try { localStorage.setItem(ADMIN_SEEN_LOG_KEY, latest); } catch (_) {}
+      updateInboxUI();
+    }
+
+    async function pollAdminNotifications() {
+      if (IS_LOCKED_PUBLIC || !IS_CLOUD_HOSTED) return;
+      const pass = getStoredAdminPass();
+      if (!pass) return;
+      try {
+        const res = await fetch('/api/users?action=admin_dashboard', { headers: { 'X-Admin-Pass': pass } });
+        if (!res.ok) return;
+        const data = await res.json();
+        const logs = Array.isArray(data.logs) ? data.logs : [];
+        const prevTopId = _adminInboxLogs[0] ? _adminInboxLogs[0].id : '';
+        _adminInboxLogs = logs;
+        _adminLogsCache = {
+          users: Array.isArray(data.users) ? data.users : _adminLogsCache.users,
+          logs
+        };
+        if (_adminInboxInitDone && logs[0] && logs[0].id !== prevTopId && logs[0].id !== _adminInboxLastToastId) {
+          _adminInboxLastToastId = logs[0].id;
+          const actLabels = {
+            vote_game: 'vừa Vote game',
+            unvote_game: 'vừa hủy Vote',
+            vote_mod: 'vừa chọn Mod cho',
+            propose_game: 'vừa đề xuất game',
+            comment: 'vừa bình luận ở',
+            download_click: 'vừa bấm tải',
+            bookmark: 'vừa lưu thư viện',
+            register: 'vừa tạo tài khoản mới'
+          };
+          const verb = actLabels[logs[0].action] || 'vừa tương tác';
+          showToast(`🔔 ${logs[0].userName} ${verb}${logs[0].target ? ' ' + logs[0].target : ''}`);
+        }
+        _adminInboxInitDone = true;
+        updateInboxUI();
+      } catch (_) {}
+    }
+
     function updateInboxUI() {
       const badge = document.getElementById('inboxUnreadBadge');
       const box = document.getElementById('inboxListContainer');
+
+      if (!IS_LOCKED_PUBLIC && IS_CLOUD_HOSTED) {
+        const seenTime = getAdminSeenLogTime();
+        const unreadLogs = _adminInboxLogs.filter((lg) => !seenTime || String(lg.time || '') > seenTime);
+        const unreadCnt = unreadLogs.length;
+        if (badge) {
+          if (unreadCnt > 0) {
+            badge.textContent = unreadCnt > 99 ? '99+' : String(unreadCnt);
+            badge.classList.remove('hidden');
+          } else {
+            badge.classList.add('hidden');
+          }
+        }
+        if (!box) return;
+        const actText = {
+          vote_game: 'đã Vote game',
+          unvote_game: 'đã hủy Vote',
+          vote_mod: 'đã chọn Mod',
+          unvote_mod: 'đã bỏ Mod',
+          propose_game: 'đã đề xuất game',
+          comment: 'đã bình luận',
+          download_click: 'đã bấm tải game',
+          bookmark: 'đã lưu thư viện',
+          register: 'đã tạo tài khoản mới',
+          update_profile: 'đã đổi hồ sơ'
+        };
+        if (!_adminInboxLogs.length) {
+          box.innerHTML = `<div class="p-6 text-center space-y-2">
+            <div class="text-xs font-bold text-slate-300">Chưa có thông báo thành viên nào</div>
+            <p class="text-[11px] text-muted leading-relaxed">Mỗi khi khách tạo nick, bình chọn, đề xuất game, chọn Mod hoặc bình luận sẽ báo ngay tại đây.</p>
+            <button type="button" data-open-admin-logs="1" class="px-3 py-1.5 rounded-lg bg-violet-500/20 border border-violet-400/40 text-[11px] font-bold text-violet-200">Mở Nhật ký đầy đủ</button>
+          </div>`;
+          return;
+        }
+        box.innerHTML = _adminInboxLogs.slice(0, 25).map((lg) => {
+          const isUnread = !seenTime || String(lg.time || '') > seenTime;
+          return `
+            <button type="button" data-open-admin-logs="1"
+              class="w-full text-left p-3 hover:bg-[#1b1f27] transition-colors flex items-start gap-2.5 ${isUnread ? 'bg-violet-500/[0.08]' : ''}">
+              <span class="w-8 h-8 rounded-full bg-surface-2 border border-subtle flex items-center justify-center shrink-0 mt-0.5 overflow-hidden">${renderAvatarInnerHtml(lg.userAvatar, 'text-sm')}</span>
+              <div class="min-w-0 flex-1 space-y-0.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold text-white truncate">${escapeHtml(lg.userName)} <span class="font-normal text-slate-400">${actText[lg.action] || lg.action}</span></span>
+                  ${isUnread ? '<span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>' : ''}
+                </div>
+                ${lg.target ? `<div class="text-[11px] font-bold text-amber-300 truncate">📌 ${escapeHtml(lg.target)}</div>` : ''}
+                ${lg.detail ? `<p class="text-[11px] text-slate-300 line-clamp-2 leading-snug">${escapeHtml(lg.detail)}</p>` : ''}
+                <div class="text-[10px] text-slate-500 truncate">${escapeHtml(lg.device || '')} · ${formatVnLogTime(lg.time)}</div>
+              </div>
+            </button>
+          `;
+        }).join('') + `
+          <div class="p-2.5 bg-surface-2/80 text-center">
+            <button type="button" data-open-admin-logs="1" class="text-xs font-extrabold text-violet-300 hover:text-violet-200">Xem toàn bộ Thành viên &amp; Nhật ký →</button>
+          </div>`;
+        return;
+      }
+
       const replies = getInboxReplies();
       const unreadCnt = replies.filter((r) => r.unread).length;
       if (badge) {
@@ -2656,14 +2763,20 @@
           </div>
 
           <form class="space-y-3 bg-surface-2/60 border border-subtle rounded-xl p-4" data-comment-form="${escapeHtml(targetKey)}">
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-              <div class="sm:col-span-5 relative">
-                <i data-lucide="user" class="w-3.5 h-3.5 text-accent absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                <input type="text" name="author" maxlength="32" value="${escapeHtml(savedName)}" placeholder="Tên hiển thị của bạn (VD: Khách, Robin Fan...)"
-                  class="w-full bg-surface border border-subtle focus:border-amber-400/60 focus:outline-none rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder:text-slate-500" />
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                ${state.currentUser && state.currentUser.name ? `
+                  <span class="w-7 h-7 rounded-full bg-surface border border-subtle flex items-center justify-center overflow-hidden shrink-0">${renderAvatarInnerHtml(state.currentUser.avatar, 'text-xs')}</span>
+                  <span class="text-xs font-extrabold text-white">${escapeHtml(state.currentUser.name)}</span>
+                  <button type="button" data-open-user-profile="1" class="text-[10.5px] font-bold text-sky-300 hover:text-sky-200 underline">Hồ sơ</button>
+                ` : `
+                  <button type="button" data-open-user-profile="1" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/40 text-xs font-bold text-amber-300 hover:bg-amber-500/25">
+                    <span>👤 Đặt tên &amp; chọn ảnh trước khi nhận xét</span>
+                  </button>
+                `}
               </div>
               ${isGame ? `
-                <div class="sm:col-span-7 flex flex-wrap items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <input type="hidden" name="rating" value="5" />
                   <span class="text-xs font-bold text-slate-300">Chấm điểm:</span>
                   <div class="inline-flex items-center gap-1" data-star-picker="1">
@@ -2674,11 +2787,7 @@
                   </div>
                   <span data-star-label="1" class="text-[11px] font-bold text-amber-300">5/5 · Xuất sắc</span>
                 </div>
-              ` : `
-                <div class="sm:col-span-7 text-[11px] text-muted">
-                  Bạn có thể đổi tên hiển thị bất cứ lúc nào trước khi gửi.
-                </div>
-              `}
+              ` : ''}
             </div>
             <textarea name="content" rows="3" maxlength="800" required placeholder="${isGame ? 'Chia sẻ cảm nhận về game, chất lượng bản Việt hóa hoặc hỏi cách cài đặt...' : 'Chia sẻ cảm nhận hoặc góp ý về bài viết...'}"
               class="w-full bg-surface border border-subtle focus:border-amber-400/60 focus:outline-none rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 resize-y"></textarea>
@@ -2737,8 +2846,7 @@
                       <span class="text-amber-300 font-bold">↳ Đang phản hồi <strong class="text-white">@${escapeHtml(replyToName)}</strong></span>
                       <button type="button" data-cancel-reply class="text-slate-400 hover:text-white font-semibold">Hủy</button>
                     </div>
-                    <input type="text" name="author" maxlength="32" value="${escapeHtml(savedName)}" placeholder="Tên hiển thị của bạn..."
-                      class="w-full sm:w-64 bg-surface-2 border border-subtle focus:border-amber-400/60 focus:outline-none rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-slate-500" />
+
                     <textarea name="content" rows="2" maxlength="600" required placeholder="Nhập nội dung phản hồi cho @${escapeHtml(replyToName)}..."
                       class="w-full bg-surface-2 border border-subtle focus:border-amber-400/60 focus:outline-none rounded-lg px-3 py-2 text-xs text-white placeholder:text-slate-500 resize-y"></textarea>
                     <div class="flex justify-end">
@@ -2758,7 +2866,7 @@
                   <div class="bg-surface-2/50 border border-subtle rounded-xl p-4 space-y-2">
                     <div class="flex items-center justify-between gap-2">
                       <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="w-8 h-8 rounded-full border flex items-center justify-center text-xs font-black shrink-0 ${tone}">${escapeHtml(initial)}</span>
+                        <span class="w-8 h-8 rounded-full border flex items-center justify-center text-xs font-black shrink-0 overflow-hidden ${tone}">${c.avatar ? renderAvatarInnerHtml(c.avatar, 'text-sm') : escapeHtml(initial)}</span>
                         <div class="min-w-0">
                           <div class="flex flex-wrap items-center gap-2">
                             <span class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHtml(c.author || 'Khách ẩn danh')}</span>
@@ -5378,6 +5486,7 @@
                           ${extraGenresCount > 0 ? `<button type="button" data-toggle-vote-detail="${v.id}" class="px-1.5 py-0.5 rounded bg-white/[0.06] hover:bg-amber-500/20 border border-subtle text-[10px] text-amber-300 font-bold transition-colors">+${extraGenresCount}</button>` : ''}
                           ${v.gameVersion ? `<span class="text-violet-300/90 font-semibold text-[10px]">• ${escapeHtml(v.gameVersion)}</span>` : ''}
                           ${v.steamReview ? `<span class="text-emerald-400 font-semibold text-[10px]">• ★ ${escapeHtml(v.steamReview)}</span>` : ''}
+                          ${v.proposedBy && v.proposedBy.name ? `<span class="inline-flex items-center gap-1 text-[10px] text-slate-300">• Đề xuất: <span class="w-4 h-4 rounded-full bg-surface-2 border border-subtle inline-flex items-center justify-center overflow-hidden">${renderAvatarInnerHtml(v.proposedBy.avatar, 'text-[10px]')}</span><strong class="text-amber-200">${escapeHtml(v.proposedBy.name)}</strong></span>` : ''}
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
                           <button type="button" data-toggle-vote-detail="${v.id}"
@@ -7490,6 +7599,7 @@
             (state.proposeSelectedMods || []).forEach((mn) => { if (mn) mv[mn] = 1; });
             return mv;
           })(),
+          proposedBy: state.currentUser && state.currentUser.name ? { id: state.currentUser.id, name: state.currentUser.name, avatar: state.currentUser.avatar || 'preset:pepe' } : null,
           votes: 1,
           status: 'voting'
         };
@@ -7823,6 +7933,27 @@
       });
 
       syncCloudUserProfile();
+      pollAdminNotifications();
+      setInterval(() => { if (!document.hidden) pollAdminNotifications(); }, 15000);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) pollAdminNotifications(); });
+
+      const inboxMarkBtn = document.getElementById('inboxMarkAllReadBtn');
+      if (inboxMarkBtn) {
+        inboxMarkBtn.addEventListener('click', () => {
+          if (!IS_LOCKED_PUBLIC) markAdminLogsSeen();
+        });
+      }
+      document.addEventListener('click', (ev) => {
+        if (ev.target.closest('[data-open-admin-logs]')) {
+          const dd = document.getElementById('inboxDropdown');
+          if (dd) dd.classList.add('hidden');
+          markAdminLogsSeen();
+          openAdminLogsModal();
+        }
+        if (ev.target.closest('[data-open-user-profile]')) {
+          openUserProfileModal();
+        }
+      });
       bind('closeUiModalBtn', 'click', closeUiModal);
       bind('doneUiModalBtn', 'click', closeUiModal);
       bind('exportHtmlBtn', 'click', exportPublishedHtml);
@@ -8013,18 +8144,24 @@
         const key = replyForm.getAttribute('data-reply-form');
         const parentId = replyForm.getAttribute('data-parent-id');
         const replyTo = replyForm.getAttribute('data-reply-to') || '';
-        const authorInp = replyForm.querySelector('input[name="author"]');
         const contentInp = replyForm.querySelector('textarea[name="content"]');
-        const author = (authorInp && authorInp.value.trim()) || 'Khách ẩn danh';
         const content = (contentInp && contentInp.value.trim()) || '';
         if (!content) return;
+        if (!state.currentUser || !state.currentUser.name) {
+          openUserProfileModal('Đặt tên & chọn ảnh đại diện (1 lần duy nhất) để gửi phản hồi nhé!', () => {
+            replyForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+          });
+          return;
+        }
+        const author = state.currentUser.name;
+        const avatar = state.currentUser.avatar || 'preset:pepe';
         saveGuestName(author);
         const now = new Date();
         const timeStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' · ' + now.toLocaleDateString('vi-VN');
         const id = 'rep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
         const all = loadAllComments();
         if (!Array.isArray(all[key])) all[key] = [];
-        const newReply = { id, parentId, replyTo, targetTitle: resolveCommentTargetLabel(key), author, content, rating: 0, time: timeStr, likes: 0 };
+        const newReply = { id, parentId, replyTo, targetTitle: resolveCommentTargetLabel(key), author, avatar, content, rating: 0, time: timeStr, likes: 0 };
         all[key].unshift(newReply);
         saveAllComments(all);
         addOwnedCommentId(id);
@@ -8039,11 +8176,17 @@
       if (!form) return;
       e.preventDefault();
       const key = form.getAttribute('data-comment-form');
-      const authorInput = form.querySelector('input[name="author"]');
       const contentInput = form.querySelector('textarea[name="content"]');
-      const author = (authorInput && authorInput.value.trim()) || 'Khách ẩn danh';
       const content = (contentInput && contentInput.value.trim()) || '';
       if (!content) return;
+      if (!state.currentUser || !state.currentUser.name) {
+        openUserProfileModal('Đặt tên & chọn ảnh đại diện (1 lần duy nhất) để gửi nhận xét nhé!', () => {
+          form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        });
+        return;
+      }
+      const author = state.currentUser.name;
+      const avatar = state.currentUser.avatar || 'preset:pepe';
       saveGuestName(author);
       const now = new Date();
       const timeStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' · ' + now.toLocaleDateString('vi-VN');
@@ -8058,7 +8201,7 @@
         const tr = getCat('translation'), st = getCat('story'), vi = getCat('visuals'), au = getCat('audio');
         if (tr || st || vi || au) categories = { translation: tr, story: st, visuals: vi, audio: au };
       }
-      all[key].unshift({ id, author, content, rating, categories, time: timeStr, likes: 0 });
+      all[key].unshift({ id, targetTitle: resolveCommentTargetLabel(key), author, avatar, content, rating, categories, time: timeStr, likes: 0 });
       saveAllComments(all);
       addOwnedCommentId(id);
       render();
