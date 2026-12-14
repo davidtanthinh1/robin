@@ -1302,7 +1302,7 @@
     const IS_LOCKED_PUBLIC = !!embedded.published;
 
     const state = {
-      view: 'home', prevView: 'home', selectedGameId: '', selectedArticleId: '', heroIndex: 0, heroAutoPlay: true,
+      view: 'home', prevView: 'home', selectedGameId: '', selectedArticleId: '', heroIndex: 0, heroAutoPlay: true, heroBatch: [], heroBatchSig: '',
       lang: 'vi', editMode: false, nsfwMode: (() => { try { return localStorage.getItem('robin_nsfw_mode') === '1'; } catch (_) { return false; } })(), searchQuery: '',
       homeGenre: 'ALL', homeSort: 'newest', homePage: 1, pageSize: 12,
       libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', voteNsfwFilter: 'all', proposeEngine: 'UE5', proposeSelected: null, proposeNsfw: false, nsfwRevealed: {},
@@ -2153,43 +2153,65 @@
         </div>`;
     }
 
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function getAllHeroCandidates() {
+      const mode = state.ui.heroMode || 'both';
+      const visGames = getVisibleGames().filter((g) => g && (g.cover || (g.screenshots && g.screenshots[0])));
+      const gAll = visGames.map((g) => ({ type: 'game', item: g, key: 'g:' + g.id }));
+      const livePool = (state.nsfwMode ? (state.liveNewsNsfw || []) : (state.liveNewsSfw || [])).filter((n) => n && n.cover);
+      const liveAll = livePool.map((n) => ({ type: 'live_news', item: n, key: 'l:' + n.id }));
+      const robinAll = state.nsfwMode ? [] : state.news.filter((n) => n && n.cover).map((n) => ({ type: 'news', item: n, key: 'n:' + n.id }));
+      const nAll = [...liveAll, ...robinAll];
+
+      if (mode === 'games') return gAll.length ? gAll : nAll;
+      if (mode === 'news') return nAll.length ? nAll : gAll;
+      return [...gAll, ...nAll];
+    }
+
+    function buildRandomHeroBatch(excludeKeys) {
+      const all = getAllHeroCandidates();
+      if (!all.length) return [];
+      const ex = excludeKeys instanceof Set ? excludeKeys : new Set();
+      const fresh = shuffleArray(all.filter((x) => !ex.has(x.key)));
+      const fallback = shuffleArray(all.filter((x) => ex.has(x.key)));
+      const batch = [...fresh, ...fallback].slice(0, 20);
+      return batch;
+    }
+
     function getHeroPool() {
       const mode = state.ui.heroMode || 'both';
       const visGames = getVisibleGames();
-      // Uu tien game featured truoc, sau do bo sung them cac game khac trong kho cho da dang (toi da 12 game)
-      const featGames = visGames.filter((g) => g.featured);
-      const restGames = visGames.filter((g) => !g.featured);
-      const gList = [...featGames, ...restGames].slice(0, 12).map((g) => ({ type: 'game', item: g }));
-
-      // Tron da dang Tin Game theo tung nguon (Vietgame Hot + Steam Trending; hoac 5 nguon 18+)
-      const livePool = (state.nsfwMode ? (state.liveNewsNsfw || []) : (state.liveNewsSfw || [])).filter((n) => n && n.cover);
-      const buckets = {};
-      for (const n of livePool) {
-        const k = n.catKey || 'other';
-        if (!buckets[k]) buckets[k] = [];
-        if (buckets[k].length < 8) buckets[k].push({ type: 'live_news', item: n });
+      const livePool = state.nsfwMode ? (state.liveNewsNsfw || []) : (state.liveNewsSfw || []);
+      const sig = `${mode}|${state.nsfwMode ? 1 : 0}|${visGames.length}|${livePool.length}`;
+      if (!state.heroBatch.length || state.heroBatchSig !== sig) {
+        state.heroBatch = buildRandomHeroBatch(new Set());
+        state.heroBatchSig = sig;
+        state.heroIndex = 0;
       }
-      const bucketKeys = Object.keys(buckets);
-      const diverseLive = [];
-      for (let i = 0; i < 8; i++) {
-        for (const k of bucketKeys) {
-          if (buckets[k][i]) diverseLive.push(buckets[k][i]);
-        }
-      }
-      const robinNews = state.nsfwMode ? [] : state.news.slice(0, 4).map((n) => ({ type: 'news', item: n }));
-      const nList = [...diverseLive, ...robinNews].slice(0, 16);
+      return state.heroBatch;
+    }
 
-      if (mode === 'games') return gList.length ? gList.slice(0, 14) : nList;
-      if (mode === 'news') return nList.length ? nList.slice(0, 16) : gList;
-
-      // 'both': xen ke da dang Game Viet Hoa <-> Tin Game tu nhieu nguon (len toi 18 slide!)
-      const merged = [];
-      const maxLen = Math.max(gList.length, nList.length);
-      for (let i = 0; i < maxLen; i++) {
-        if (gList[i]) merged.push(gList[i]);
-        if (nList[i]) merged.push(nList[i]);
+    function stepHeroSlide(delta) {
+      const pool = getHeroPool();
+      const len = pool.length;
+      if (len <= 1) return;
+      if (delta > 0 && state.heroIndex + 1 >= len) {
+        // Da chay het 20 muc -> tu dong random lai 20 bai khac!
+        const prevKeys = new Set(pool.map((x) => x.key));
+        state.heroBatch = buildRandomHeroBatch(prevKeys);
+        state.heroIndex = 0;
+      } else {
+        state.heroIndex = (state.heroIndex + delta + len) % len;
       }
-      return merged.slice(0, 18);
+      updateHeroOnly();
     }
 
     function renderHeroInner(heroPool, heroIdx, canEdit) {
@@ -2219,18 +2241,10 @@
             </span>
 
             ${total > 1 ? `
-            <div class="flex items-center gap-1.5">
-              <button type="button" data-hero-prev class="w-8 h-8 rounded-full bg-black/70 hover:bg-black/90 border border-white/15 text-white flex items-center justify-center transition-colors">
-                <i data-lucide="chevron-left" class="w-4 h-4"></i>
-              </button>
-              <button id="heroPlayToggle" type="button" class="px-3 py-1.5 rounded-full bg-black/70 hover:bg-black/90 border border-white/15 text-[11px] font-bold text-white flex items-center gap-1.5">
-                <i data-lucide="${state.heroAutoPlay ? 'pause' : 'play'}" class="w-3 h-3"></i>
-                <span>${heroIdx + 1} / ${total}</span>
-              </button>
-              <button type="button" data-hero-next class="w-8 h-8 rounded-full bg-black/70 hover:bg-black/90 border border-white/15 text-white flex items-center justify-center transition-colors">
-                <i data-lucide="chevron-right" class="w-4 h-4"></i>
-              </button>
-            </div>` : ''}
+            <button id="heroPlayToggle" type="button" title="Tạm dừng / Tiếp tục chạy banner ngẫu nhiên" class="px-3 py-1.5 rounded-full bg-black/70 hover:bg-black/90 border border-white/15 text-[11px] font-bold text-white flex items-center gap-1.5 transition-colors">
+              <i data-lucide="${state.heroAutoPlay ? 'pause' : 'play'}" class="w-3 h-3"></i>
+              <span>${heroIdx + 1} / ${total}</span>
+            </button>` : ''}
 
             <!-- Quick Banner Mode Switcher: Cả 2 / Game Việt Hóa / Tin Game -->
             <div class="inline-flex items-center bg-black/75 border border-white/15 rounded-full p-0.5 text-[11px]">
@@ -2239,6 +2253,14 @@
               <button type="button" data-hero-mode="news" class="px-2.5 py-1 rounded-full font-bold transition-colors ${mode === 'news' ? 'bg-sky-500 text-slate-950' : 'text-slate-300 hover:text-white'}">Tin Game</button>
             </div>
           </div>
+
+          ${total > 1 ? `
+          <button type="button" data-hero-prev aria-label="Bài trước" class="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/60 hover:bg-black/90 backdrop-blur-sm border border-white/20 hover:border-amber-400/70 text-white flex items-center justify-center shadow-xl transition-all hover:scale-105">
+            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          </button>
+          <button type="button" data-hero-next aria-label="Bài tiếp theo" class="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-black/60 hover:bg-black/90 backdrop-blur-sm border border-white/20 hover:border-amber-400/70 text-white flex items-center justify-center shadow-xl transition-all hover:scale-105">
+            <i data-lucide="chevron-right" class="w-5 h-5"></i>
+          </button>` : ''}
 
           <!-- Bottom Content -->
           <div class="absolute bottom-5 inset-x-5 sm:inset-x-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4 z-10">
@@ -4623,7 +4645,7 @@
         heroTimer = setInterval(() => {
           if (state.view === 'home' && !state.editMode) {
             const len = getHeroPool().length;
-            if (len > 1) { state.heroIndex = (state.heroIndex + 1) % len; updateHeroOnly(); }
+            if (len > 1) { stepHeroSlide(1); }
           }
         }, ms);
       }
@@ -4673,12 +4695,12 @@
       // Hero prev/next arrows
       if (e.target.closest('[data-hero-prev]')) {
         const len = getHeroPool().length;
-        if (len > 1) { state.heroIndex = (state.heroIndex - 1 + len) % len; updateHeroOnly(); }
+        if (len > 1) { stepHeroSlide(-1); }
         return;
       }
       if (e.target.closest('[data-hero-next]')) {
         const len = getHeroPool().length;
-        if (len > 1) { state.heroIndex = (state.heroIndex + 1) % len; updateHeroOnly(); }
+        if (len > 1) { stepHeroSlide(1); }
         return;
       }
       const hMode = e.target.closest('[data-hero-mode]');
