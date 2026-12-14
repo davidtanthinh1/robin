@@ -2898,6 +2898,79 @@
       } catch (_) {}
     }
 
+    function navigateFromAdminLog(lg) {
+      if (!lg) return;
+      const dd = document.getElementById('inboxDropdown');
+      if (dd) dd.classList.add('hidden');
+      if (typeof markAdminLogsSeen === 'function') markAdminLogsSeen();
+      const act = String(lg.action || '');
+      const rawTarget = String(lg.target || '').trim();
+      const tNorm = normText(rawTarget);
+
+      if (act === 'bug_report') {
+        openAdminLogsModal('bugs');
+        return;
+      }
+      if (act === 'register' || act === 'update_profile') {
+        openAdminLogsModal('users');
+        return;
+      }
+      if (['vote_game', 'unvote_game', 'vote_mod', 'unvote_mod', 'propose_game'].includes(act)) {
+        const vMatch = (state.votes || []).find((v) => v && (
+          (rawTarget && (v.id === rawTarget || normText(v.title) === tNorm)) ||
+          (tNorm && normText(v.title).includes(tNorm))
+        ));
+        if (vMatch && typeof vMatch.isNsfw === 'boolean' && state.nsfwMode !== !!vMatch.isNsfw) {
+          state.nsfwMode = !!vMatch.isNsfw;
+        }
+        navigate('vote');
+        setTimeout(() => {
+          const cards = Array.from(document.querySelectorAll('[data-vote-card], [data-vote-id]'));
+          const hit = vMatch ? cards.find((el) => el.getAttribute('data-vote-id') === vMatch.id || el.getAttribute('data-vote-card') === vMatch.id) : null;
+          if (hit) {
+            hit.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            hit.classList.add('ring-2', 'ring-amber-400');
+            setTimeout(() => hit.classList.remove('ring-2', 'ring-amber-400'), 2200);
+          }
+        }, 120);
+        return;
+      }
+      if (['comment', 'download_click', 'bookmark'].includes(act)) {
+        const cleanTitle = rawTarget.replace(/^(game:|news:)/i, '').trim();
+        const cNorm = normText(cleanTitle);
+        const gMatch = (state.games || []).find((g) => g && (
+          g.id === cleanTitle ||
+          normText(g.title) === cNorm ||
+          (cNorm && normText(g.title).includes(cNorm)) ||
+          (cNorm && cNorm.includes(normText(g.title)))
+        ));
+        if (gMatch) {
+          state.selectedGameId = gMatch.id;
+          state.detailTab = act === 'comment' ? 'reviews' : act === 'download_click' ? 'install' : 'overview';
+          if (isGameNsfw(gMatch) !== !!state.nsfwMode) state.nsfwMode = isGameNsfw(gMatch);
+          navigate('detail');
+          if (act === 'comment') {
+            setTimeout(() => {
+              const sec = document.getElementById('communityCommentsSection');
+              if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 120);
+          }
+          return;
+        }
+        const nMatch = (state.news || []).find((n) => n && (
+          n.id === cleanTitle ||
+          normText(n.title) === cNorm ||
+          (cNorm && normText(n.title).includes(cNorm))
+        ));
+        if (nMatch) {
+          navigate('news');
+          setTimeout(() => openArticleModal(nMatch.id), 100);
+          return;
+        }
+      }
+      openAdminLogsModal('logs');
+    }
+
     function updateInboxUI() {
       const badge = document.getElementById('inboxUnreadBadge');
       const box = document.getElementById('inboxListContainer');
@@ -2936,16 +3009,19 @@
           </div>`;
           return;
         }
-        box.innerHTML = _adminInboxLogs.slice(0, 25).map((lg) => {
+        box.innerHTML = _adminInboxLogs.slice(0, 25).map((lg, idx) => {
           const isUnread = !seenTime || String(lg.time || '') > seenTime;
           return `
-            <button type="button" data-open-admin-logs="1"
-              class="w-full text-left p-3 hover:bg-[#1b1f27] transition-colors flex items-start gap-2.5 ${isUnread ? 'bg-violet-500/[0.08]' : ''}">
+            <button type="button" data-admin-notif-idx="${idx}"
+              class="w-full text-left p-3 hover:bg-[#1b1f27] transition-colors flex items-start gap-2.5 group ${isUnread ? 'bg-violet-500/[0.08]' : ''}">
               <span class="w-8 h-8 rounded-full bg-surface-2 border border-subtle flex items-center justify-center shrink-0 mt-0.5 overflow-hidden">${renderAvatarInnerHtml(lg.userAvatar, 'text-sm')}</span>
               <div class="min-w-0 flex-1 space-y-0.5">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-xs font-extrabold text-white truncate">${escapeHtml(lg.userName)} <span class="font-normal text-slate-400">${actText[lg.action] || lg.action}</span></span>
-                  ${isUnread ? '<span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>' : ''}
+                  <span class="flex items-center gap-1.5 shrink-0">
+                    ${isUnread ? '<span class="w-2 h-2 rounded-full bg-rose-500"></span>' : ''}
+                    <span class="text-[11px] text-slate-500 group-hover:text-amber-300 transition-colors">→</span>
+                  </span>
                 </div>
                 ${lg.target ? `<div class="text-[11px] font-bold text-amber-300 truncate">📌 ${escapeHtml(lg.target)}</div>` : ''}
                 ${lg.detail ? `<p class="text-[11px] text-slate-300 line-clamp-2 leading-snug">${escapeHtml(lg.detail)}</p>` : ''}
@@ -4485,7 +4561,7 @@
               </div>
               <div class="p-3.5 rounded-xl bg-[#1b1f27] border border-[#232730]">
                 <div class="text-[11px] text-muted uppercase font-bold">Thời lượng ước tính</div>
-                <div class="text-sm font-bold text-white mt-1">${escapeHtml(g.playtimeSpec || '15–30 giờ')}</div>
+                <div class="text-sm font-bold text-white mt-1">${escapeHtml(g.playtimeSpec || 'Đang cập nhật')}</div>
               </div>
             </div>
 
@@ -4827,7 +4903,7 @@
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-muted">Thời lượng</span>
-                    <span class="font-bold text-white">${escapeHtml(g.playtimeSpec || '15–30 giờ')}</span>
+                    <span class="font-bold text-white">${escapeHtml(g.playtimeSpec || 'Đang cập nhật')}</span>
                   </div>
                 </div>
 
@@ -6250,7 +6326,7 @@
       document.getElementById('editUpdateNote').value = game.updateNote || '';
       document.getElementById('editSummary').value = game.summary || '';
       document.getElementById('editPlatformSpec').value = game.platformSpec || game.platform || 'PC (Steam)';
-      document.getElementById('editPlaytimeSpec').value = game.playtimeSpec || '15–30 giờ';
+      document.getElementById('editPlaytimeSpec').value = game.playtimeSpec || '';
       document.getElementById('editLanguageSpec').value = game.languageSpec || 'Tiếng Việt (ROBIN VH)';
       const defaultTags = [
         ...(game.genres || []),
@@ -7780,14 +7856,19 @@
           else viInp.value = `${gTitle} — Bản Việt Hóa Full`;
         }
 
-        // 2. Thoi luong choi theo the loai
-        const gLow = normText(gGenre);
-        let playtime = '20–35 giờ';
-        if (gLow.includes('rpg') || gLow.includes('nhap vai') || gLow.includes('the gioi mo') || gLow.includes('open world')) playtime = '40–70 giờ';
-        else if (gLow.includes('visual novel') || gLow.includes('tieu thuyet')) playtime = '20–40 giờ';
-        else if (gLow.includes('kinh di') || gLow.includes('horror')) playtime = '12–20 giờ';
-        else if (gLow.includes('chien thuat') || gLow.includes('strategy')) playtime = '30–60 giờ';
-        setVal('editPlaytimeSpec', playtime);
+        // 2. Thoi luong choi thuc te (chi dien khi co du lieu xac thuc tu VNDB / SteamSpy / RAWG — khong doan mo)
+        const ptEl = document.getElementById('editPlaytimeSpec');
+        if (ptEl) {
+          ptEl.value = metaObj.playtime || '';
+          ptEl.placeholder = metaObj.playtime ? metaObj.playtime : 'Chưa có dữ liệu thực tế — tự điền nếu biết';
+        }
+        if (metaObj.languages) {
+          setVal('editLanguageSpec', `${metaObj.languages} · Việt hóa (ROBIN VH)`);
+        }
+        if (metaObj.platforms) {
+          const srcTag = metaObj.source ? ` (${metaObj.source})` : '';
+          setVal('editPlatformSpec', `${metaObj.platforms}${srcTag}`);
+        }
 
         // 3. Ghi chu cap nhat ngan (hien tren the)
         setVal('editUpdateNote', `Bản Việt hóa ${gVer} hoàn chỉnh 100% bởi ROBIN VIỆT HÓA — đã vá full font tiếng Việt có dấu, kiểm tra QA mượt mà.`);
@@ -7959,15 +8040,19 @@
               releaseDate: d.releaseDate || picked.releaseDate || picked.year || '',
               engine: finalEng,
               genre: d.genre || picked.genre || '',
-              version: d.gameVersion || (document.getElementById('editVersion') ? document.getElementById('editVersion').value : 'v1.0'),
+              version: d.gameVersion || (document.getElementById('editVersion') ? document.getElementById('editVersion').value : ''),
               summary: d.summary || picked.summary || '',
-              fullSummary: d.fullSummary || d.summary || picked.summary || ''
+              fullSummary: d.fullSummary || d.summary || picked.summary || '',
+              playtime: d.playtime || '',
+              languages: d.languages || '',
+              platforms: d.platforms || '',
+              source: picked.source || 'Steam'
             });
           }
           if (stEl) {
             const shotCnt = editorScreenshots.length;
             const hasVid = !!(document.getElementById('editVideoUrl') && document.getElementById('editVideoUrl').value.trim());
-            stEl.textContent = `✓ Đã điền bài viết hoàn chỉnh (${shotCnt} ảnh${hasVid ? ' + video trailer' : ''}) — chỉnh sửa tùy thích!`;
+            const srcList = (d && Array.isArray(d.dataSources) && d.dataSources.length) ? ` từ ${d.dataSources.join(' · ')}` : ''; stEl.textContent = `✓ Đã lấy dữ liệu xác thực${srcList} (${shotCnt} ảnh${hasVid ? ' + video' : ''}) — mục chưa có nguồn gốc để trống để bạn tự kiểm tra!`;
             stEl.className = 'text-[11px] text-emerald-400 font-semibold';
           }
         })
@@ -8857,6 +8942,14 @@
         });
       }
       document.addEventListener('click', (ev) => {
+        const notifJumpBtn = ev.target.closest('[data-admin-notif-idx]');
+        if (notifJumpBtn) {
+          const idx = parseInt(notifJumpBtn.getAttribute('data-admin-notif-idx') || '-1', 10);
+          if (idx >= 0 && _adminInboxLogs[idx]) {
+            navigateFromAdminLog(_adminInboxLogs[idx]);
+            return;
+          }
+        }
         if (ev.target.closest('[data-open-admin-logs]')) {
           const dd = document.getElementById('inboxDropdown');
           if (dd) dd.classList.add('hidden');
@@ -8998,7 +9091,7 @@
           genres: genres.length ? genres : ['RPG'],
           summary: document.getElementById('editSummary').value.trim(),
           platformSpec: document.getElementById('editPlatformSpec').value.trim() || 'PC (Steam)',
-          playtimeSpec: document.getElementById('editPlaytimeSpec').value.trim() || '15–30 giờ',
+          playtimeSpec: document.getElementById('editPlaytimeSpec').value.trim(),
           languageSpec: document.getElementById('editLanguageSpec').value.trim() || 'Tiếng Việt (ROBIN VH)',
           customTags: document.getElementById('editFeatures').value.split(',').map((s) => s.trim()).filter(Boolean),
           installPath: document.getElementById('editInstallPath').value.trim(),

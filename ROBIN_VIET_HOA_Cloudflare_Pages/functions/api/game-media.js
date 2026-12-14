@@ -763,6 +763,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
   let storeUrl = '';
   let gameVersion = '';
   let storageSize = '';
+  let playtime = '';
+  let playtimeSource = '';
   let trailerUrl = '';
   let coverUrl = '';
   const dataSources = [];
@@ -797,8 +799,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
         body: JSON.stringify({
           filters: ['search', '=', title],
           fields: genresOnly
-            ? 'id,title,released,devstatus,description,languages,extlinks.url,extlinks.label,developers.name,developers.extlinks.url,developers.extlinks.label,image.sexual,tags.name,tags.rating,tags.category'
-            : 'id,title,rating,released,devstatus,description,languages,extlinks.url,extlinks.label,developers.name,developers.extlinks.url,developers.extlinks.label,image.url,image.sexual,screenshots.thumbnail,screenshots.url,screenshots.sexual,tags.name,tags.rating,tags.category',
+            ? 'id,title,released,devstatus,length,length_minutes,description,languages,extlinks.url,extlinks.label,developers.name,developers.extlinks.url,developers.extlinks.label,image.sexual,tags.name,tags.rating,tags.category'
+            : 'id,title,rating,released,devstatus,length,length_minutes,description,languages,extlinks.url,extlinks.label,developers.name,developers.extlinks.url,developers.extlinks.label,image.url,image.sexual,screenshots.thumbnail,screenshots.url,screenshots.sexual,tags.name,tags.rating,tags.category',
           results: 5
         })
       });
@@ -835,6 +837,17 @@ export async function onRequestGet({ request, env, waitUntil }) {
         developer = best.developers.map((d) => d.name).filter(Boolean).slice(0, 2).join(', ');
       }
       if (!releaseDate && best.released) releaseDate = String(best.released);
+      if (!playtime) {
+        const lm = Number(best.length_minutes) || 0;
+        if (lm >= 30) {
+          const hrs = lm >= 600 ? Math.round(lm / 60) : Math.round((lm / 60) * 10) / 10;
+          playtime = `~${hrs} giờ (VNDB)`;
+          playtimeSource = 'VNDB';
+        } else if (best.length) {
+          const vTier = { 1: '< 2 giờ', 2: '2–10 giờ', 3: '10–30 giờ', 4: '30–50 giờ', 5: '> 50 giờ' }[Number(best.length)];
+          if (vTier) { playtime = `${vTier} (VNDB)`; playtimeSource = 'VNDB'; }
+        }
+      }
       if (Array.isArray(best.extlinks)) {
         for (const el of best.extlinks) addDevLink(el && el.url, el && el.label);
       }
@@ -1318,6 +1331,26 @@ export async function onRequestGet({ request, env, waitUntil }) {
             steamReview = `${pct}% ${lbl} (${tot.toLocaleString('en-US')} đánh giá Steam)`;
             if (!meta) communityRating = Math.round((pct / 20) * 10) / 10;
           }
+          if (!playtime) {
+            const medMin = Number(spy && spy.median_forever) || 0;
+            const avgMin = Number(spy && spy.average_forever) || 0;
+            const fmtH = (m) => m >= 600 ? Math.round(m / 60) : Math.round((m / 60) * 10) / 10;
+            if (medMin >= 30 && avgMin >= 30) {
+              const medH = fmtH(medMin);
+              const avgH = fmtH(avgMin);
+              if (avgH > medH * 2.5 || Math.abs(avgH - medH) < 1) {
+                playtime = `~${medH} giờ (trung vị SteamSpy)`;
+              } else {
+                const lo = Math.min(medH, avgH);
+                const hi = Math.max(medH, avgH);
+                playtime = `~${lo}–${hi} giờ (SteamSpy)`;
+              }
+              playtimeSource = 'SteamSpy';
+            } else if (medMin >= 30 || avgMin >= 30) {
+              playtime = `~${fmtH(medMin || avgMin)} giờ (SteamSpy)`;
+              playtimeSource = 'SteamSpy';
+            }
+          }
           if (spyTags && typeof spyTags === 'object') {
             const tLow = Object.keys(spyTags).map((k) => k.toLowerCase());
             if (tLow.some((k) => ['hentai', 'nsfw', 'adult only', 'eroge'].includes(k))) {
@@ -1479,6 +1512,10 @@ export async function onRequestGet({ request, env, waitUntil }) {
           }
           if (!meta && g.metacritic) meta = Number(g.metacritic) || 0;
           if (!releaseDate && g.released) releaseDate = String(g.released);
+          if (!playtime && Number(g.playtime) > 0) {
+            playtime = `~${Math.round(Number(g.playtime))} giờ (RAWG)`;
+            playtimeSource = 'RAWG';
+          }
           if (!genre && Array.isArray(g.genres) && g.genres.length) {
             const rawgTags = Array.isArray(g.tags) ? g.tags.slice(0, 12).map((x) => x.name) : [];
             genre = buildMultiGenres(g.genres.map((x) => x.name), null, rawgTags, isNsfw, 9);
@@ -1508,6 +1545,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
       storeUrl,
       gameVersion,
       storageSize,
+      playtime,
+      playtimeSource,
       trailerUrl,
       coverUrl,
       devLinks: [...devLinks].sort((a, b) => (a.type === 'discord' ? -1 : b.type === 'discord' ? 1 : 0)).slice(0, 8),
