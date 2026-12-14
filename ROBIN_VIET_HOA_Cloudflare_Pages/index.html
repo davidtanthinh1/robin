@@ -634,10 +634,22 @@
       if (it.storeUrl) {
         chips.push(`<a href="${escapeHtml(it.storeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-amber-500/20 border border-subtle hover:border-amber-400/50 text-[11px] text-amber-300 font-bold transition-colors">🔗 Trang gốc ↗</a>`);
       }
-      if (!chips.length && !it.summary) return '';
+      const devBtns = Array.isArray(it.devLinks) && it.devLinks.length ? it.devLinks.map((dl) => {
+        const icon = dl.type === 'discord' ? '💬' : dl.type === 'patreon' ? '🧡' : dl.type === 'store' ? '🛒' : dl.type === 'social' ? '𝕏' : '🌐';
+        const cls = dl.type === 'discord'
+          ? 'bg-indigo-500/15 hover:bg-indigo-500/30 border-indigo-400/35 text-indigo-200'
+          : dl.type === 'patreon'
+          ? 'bg-orange-500/15 hover:bg-orange-500/30 border-orange-400/35 text-orange-200'
+          : dl.type === 'store'
+          ? 'bg-emerald-500/15 hover:bg-emerald-500/30 border-emerald-400/35 text-emerald-200'
+          : 'bg-white/[0.06] hover:bg-white/15 border-subtle text-slate-200';
+        return `<a href="${escapeHtml(dl.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold transition-colors ${cls}">${icon} ${escapeHtml(dl.label)} ↗</a>`;
+      }) : [];
+      if (!chips.length && !devBtns.length && !it.summary) return '';
       return `
         <div class="space-y-1.5 pt-1">
           ${chips.length ? `<div class="flex flex-wrap items-center gap-1.5">${chips.join('')}</div>` : ''}
+          ${devBtns.length ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-0.5">Dev &amp; Store:</span>${devBtns.join('')}</div>` : ''}
           ${it.summary ? `<p class="text-xs text-slate-300/90 leading-relaxed line-clamp-2">${escapeHtml(it.summary)}</p>` : ''}
         </div>
       `;
@@ -2352,7 +2364,7 @@
                               </button>
                             ` : ''}
                             <div data-scroll-track="1" class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 scroll-smooth transition-all ${blurred ? 'pointer-events-none select-none' : ''}" style="${blurred ? 'filter: blur(18px) brightness(0.42);' : ''}">
-                              ${sel.screenshots.slice(0, 10).map((imgUrl, idx) => `
+                              ${sel.screenshots.slice(0, 15).map((imgUrl, idx) => `
                                 <button type="button" data-propose-shot="${idx}" class="w-44 sm:w-56 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
                                   <img src="${escapeHtml(imgUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
                                 </button>
@@ -2371,7 +2383,7 @@
                     </div>
                   ` : (sel._loadingMedia ? `
                     <div class="text-[11px] text-muted flex items-center gap-2 py-1">
-                      <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Đang tải 7–10 ảnh visual &amp; gameplay thực tế...
+                      <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Đang tải tối đa 15 ảnh visual &amp; gameplay thực tế...
                     </div>
                   ` : '')}
                 </div>
@@ -2546,7 +2558,7 @@
                             </button>
                           ` : ''}
                           <div data-scroll-track="1" class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 scroll-smooth ${blurred ? 'pointer-events-none select-none' : ''}" style="${blurred ? 'filter: blur(18px) brightness(0.42);' : ''}">
-                            ${v.screenshots.slice(0, 10).map((imgUrl, sIdx) => `
+                            ${v.screenshots.slice(0, 15).map((imgUrl, sIdx) => `
                               <button type="button" data-vote-shot-id="${v.id}" data-vote-shot-idx="${sIdx}" class="w-40 sm:w-52 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
                                 <img src="${escapeHtml(imgUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
                               </button>
@@ -3016,14 +3028,22 @@
             const qs = (picked.appId ? `appId=${encodeURIComponent(picked.appId)}&` : '')
               + `title=${encodeURIComponent(picked.title)}`
               + `&engine=${encodeURIComponent(picked.engine || '')}`
-              + `&source=${encodeURIComponent(picked.source || '')}`;
+              + `&source=${encodeURIComponent(picked.source || '')}`
+              + (picked.storeUrl ? `&storeUrl=${encodeURIComponent(picked.storeUrl)}` : '');
             fetch(`/api/game-media?${qs}`)
               .then((r) => r.ok ? r.json() : null)
               .then((d) => {
                 if (!state.proposeSelected || state.proposeSelected.title !== picked.title) return;
                 state.proposeSelected._loadingMedia = false;
                 if (d) {
-                  if (Array.isArray(d.screenshots) && d.screenshots.length) state.proposeSelected.screenshots = d.screenshots.slice(0, 10);
+                  if (Array.isArray(d.screenshots) && d.screenshots.length) {
+                    const merged = [...(state.proposeSelected.screenshots || [])];
+                    if (merged.length <= 1) state.proposeSelected.screenshots = d.screenshots.slice(0, 15);
+                    else {
+                      for (const u of d.screenshots) { if (u && !merged.includes(u)) merged.push(u); if (merged.length >= 15) break; }
+                      state.proposeSelected.screenshots = merged.slice(0, 15);
+                    }
+                  }
                   if (typeof d.isNsfw === 'boolean') { state.proposeSelected.isNsfw = d.isNsfw; state.proposeNsfw = d.isNsfw; }
                   if (d.engine && VOTE_ENGINES.includes(d.engine) && (!state.proposeSelected.engine || state.proposeSelected.engine === 'Khác')) {
                     state.proposeSelected.engine = d.engine;
@@ -3039,7 +3059,8 @@
                   if (d.price) state.proposeSelected.price = d.price;
                   if (d.platforms) state.proposeSelected.platforms = d.platforms;
                   if (d.storeUrl && !state.proposeSelected.storeUrl) state.proposeSelected.storeUrl = d.storeUrl;
-                  if (d.gameVersion && !state.proposeSelected.gameVersion) state.proposeSelected.gameVersion = d.gameVersion;
+                  if (d.gameVersion && (!state.proposeSelected.gameVersion || d.gameVersion.length > state.proposeSelected.gameVersion.length)) state.proposeSelected.gameVersion = d.gameVersion;
+                  if (Array.isArray(d.devLinks) && d.devLinks.length) state.proposeSelected.devLinks = d.devLinks;
                   if (Array.isArray(d.dataSources) && d.dataSources.length) state.proposeSelected.dataSources = d.dataSources;
                   if (d.genre) {
                     const curG = String(state.proposeSelected.genre || '').trim();
@@ -3406,7 +3427,7 @@
           meta: metaVal || (sel ? sel.meta : 0),
           communityRating: sel ? (sel.communityRating || 0) : 0,
           source: sel ? (sel.source || '') : '',
-          screenshots: (sel && Array.isArray(sel.screenshots)) ? sel.screenshots.slice(0, 10) : [],
+          screenshots: (sel && Array.isArray(sel.screenshots)) ? sel.screenshots.slice(0, 15) : [],
           isNsfw: !!(state.proposeNsfw || (sel && isVoteItemNsfw(sel))),
           steamReview: sel ? sel.steamReview : '',
           summary: (sel && sel.summary) || '',
@@ -3417,6 +3438,7 @@
           platforms: (sel && sel.platforms) || '',
           storeUrl: (sel && sel.storeUrl) || '',
           gameVersion: (sel && sel.gameVersion) || '',
+          devLinks: (sel && Array.isArray(sel.devLinks)) ? sel.devLinks : [],
           dataSources: (sel && Array.isArray(sel.dataSources)) ? sel.dataSources : [],
           votes: 1,
           status: 'voting'

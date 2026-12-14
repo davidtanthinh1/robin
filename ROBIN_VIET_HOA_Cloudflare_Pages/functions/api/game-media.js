@@ -33,6 +33,45 @@ const truncate = (s, max = 230) => {
 };
 
 const VER_RE = /(?:\bv(?:ersion)?\.?\s*|patch\s+|update\s+|\[v?)(\d+\.\d+(?:\.\d+){0,2}[a-z]?)(?:\]|\b)/i;
+const CH_EP_RE = /\b((?:ch(?:apter)?|ep(?:isode)?|season|part|act|vol(?:ume)?)\.?\s*\d+(?:\s*[-–&·]\s*(?:ch(?:apter)?|ep(?:isode)?|part)\.?\s*\d+)?)\b/i;
+
+function extractVersionLabel(txt) {
+  if (!txt) return '';
+  const s = String(txt);
+  const vm = s.match(VER_RE);
+  if (vm) return 'v' + vm[1];
+  const cm = s.match(CH_EP_RE);
+  if (cm) return cm[1].replace(/\bchapter\b/gi, 'Ch.').replace(/\bepisode\b/gi, 'Ep.').replace(/\s+/g, ' ').trim();
+  return '';
+}
+
+function classifyDevLink(url, fallbackLabel) {
+  if (!url || typeof url !== 'string') return null;
+  const u = url.trim();
+  if (!/^https?:\/\//i.test(u)) return null;
+  const low = u.toLowerCase();
+  if (low.includes('discord.gg/') || low.includes('discord.com/invite/')) return { label: 'Discord', url: u, type: 'discord' };
+  if (low.includes('patreon.com/')) return { label: 'Patreon', url: u, type: 'patreon' };
+  if (low.includes('subscribestar.')) return { label: 'SubscribeStar', url: u, type: 'patreon' };
+  if (low.includes('boosty.to/')) return { label: 'Boosty', url: u, type: 'patreon' };
+  if (low.includes('ko-fi.com/')) return { label: 'Ko-Fi', url: u, type: 'patreon' };
+  if (low.includes('buymeacoffee.com/')) return { label: 'Buy Me a Coffee', url: u, type: 'patreon' };
+  if (low.includes('itch.io')) return { label: 'Itch.io', url: u, type: 'store' };
+  if (low.includes('store.steampowered.com/app/')) return { label: 'Steam Store', url: u, type: 'store' };
+  if (low.includes('gog.com/')) return { label: 'GOG', url: u, type: 'store' };
+  if (low.includes('epicgames.com/')) return { label: 'Epic Store', url: u, type: 'store' };
+  if (low.includes('dlsite.com/')) return { label: 'DLsite', url: u, type: 'store' };
+  if (low.includes('x.com/') || low.includes('twitter.com/')) return { label: 'X / Twitter', url: u, type: 'social' };
+  if (low.includes('youtube.com/') || low.includes('youtu.be/')) return { label: 'YouTube', url: u, type: 'social' };
+  if (low.includes('vndb.org/') || low.includes('f95zone.to/') || low.includes('metacritic.com/')) return null;
+  return { label: fallbackLabel || 'Trang chủ Dev', url: u, type: 'web' };
+}
+
+function extractUrlsFromText(text) {
+  if (!text) return [];
+  const matches = String(text).match(/https?:\/\/(?:discord\.gg|discord\.com\/invite|(?:www\.)?patreon\.com|subscribestar\.(?:adult|com)|[a-z0-9-]+\.itch\.io|(?:www\.)?(?:x|twitter)\.com)\/[^\s"'<>\)\]]+/gi);
+  return matches || [];
+}
 
 function fmtDateVi(val) {
   if (!val) return '';
@@ -59,7 +98,9 @@ const LANG_VI = {
   'russian': 'Nga', 'ru': 'Nga',
   'italian': 'Ý', 'it': 'Ý',
   'portuguese - brazil': 'Bồ Đào Nha', 'portuguese - portugal': 'Bồ Đào Nha', 'pt-br': 'Bồ Đào Nha', 'pt': 'Bồ Đào Nha',
-  'thai': 'Thái', 'th': 'Thái'
+  'thai': 'Thái', 'th': 'Thái',
+  'indonesian': 'Indonesia', 'id': 'Indonesia',
+  'spanish': 'Tây Ban Nha', 'chinese': 'Trung', 'portuguese': 'Bồ Đào Nha'
 };
 
 function parseSteamLanguages(rawHtml) {
@@ -389,6 +430,7 @@ export async function onRequestGet({ request, env }) {
   const title = (url.searchParams.get('title') || '').trim();
   const engine = (url.searchParams.get('engine') || '').trim().toLowerCase();
   const source = (url.searchParams.get('source') || '').trim().toLowerCase();
+  const reqStoreUrl = (url.searchParams.get('storeUrl') || '').trim();
 
   const headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
@@ -411,6 +453,18 @@ export async function onRequestGet({ request, env }) {
   let storeUrl = '';
   let gameVersion = '';
   const dataSources = [];
+  const devLinks = [];
+  const seenDevKey = new Set();
+  const addDevLink = (url, fallbackLabel) => {
+    const obj = classifyDevLink(url, fallbackLabel);
+    if (!obj) return;
+    const key = obj.label + '|' + obj.url.replace(/\/+$/, '').toLowerCase();
+    const labelKey = obj.type === 'web' ? key : obj.label;
+    if (seenDevKey.has(key) || seenDevKey.has(labelKey)) return;
+    seenDevKey.add(key);
+    seenDevKey.add(labelKey);
+    devLinks.push(obj);
+  };
   const addSrc = (s) => { if (s && !dataSources.includes(s)) dataSources.push(s); };
 
   const preferVndb = engine.includes('ren') || engine.includes('kirikiri') || source.includes('f95') || source.includes('vndb') || source.includes('itch');
@@ -427,8 +481,8 @@ export async function onRequestGet({ request, env }) {
         body: JSON.stringify({
           filters: ['search', '=', title],
           fields: genresOnly
-            ? 'id,title,released,devstatus,description,languages,developers.name,image.sexual,tags.name,tags.rating,tags.category'
-            : 'id,title,rating,released,devstatus,description,languages,developers.name,image.url,image.sexual,screenshots.url,screenshots.sexual,tags.name,tags.rating,tags.category',
+            ? 'id,title,released,devstatus,description,languages,extlinks.url,extlinks.label,developers.name,developers.extlinks.url,developers.extlinks.label,image.sexual,tags.name,tags.rating,tags.category'
+            : 'id,title,rating,released,devstatus,description,languages,extlinks.url,extlinks.label,developers.name,developers.extlinks.url,developers.extlinks.label,image.url,image.sexual,screenshots.url,screenshots.sexual,tags.name,tags.rating,tags.category',
           results: 5
         })
       });
@@ -454,7 +508,7 @@ export async function onRequestGet({ request, env }) {
           for (const sc of best.screenshots) {
             pushImg(sc.url);
             if (Number(sc.sexual) >= 0.5) isNsfw = true;
-            if (screenshots.length >= 10) break;
+            if (screenshots.length >= 15) break;
           }
         }
       }
@@ -464,14 +518,27 @@ export async function onRequestGet({ request, env }) {
         developer = best.developers.map((d) => d.name).filter(Boolean).slice(0, 2).join(', ');
       }
       if (!releaseDate && best.released) releaseDate = String(best.released);
-      if (!gameVersion && best.id) {
+      if (Array.isArray(best.extlinks)) {
+        for (const el of best.extlinks) addDevLink(el && el.url, el && el.label);
+      }
+      if (Array.isArray(best.developers)) {
+        for (const dev of best.developers) {
+          if (dev && Array.isArray(dev.extlinks)) {
+            for (const el of dev.extlinks) addDevLink(el && el.url, el && el.label);
+          }
+        }
+      }
+      if (best.description) {
+        for (const u of extractUrlsFromText(best.description)) addDevLink(u);
+      }
+      if (best.id) {
         try {
           const rRes = await fetch('https://api.vndb.org/kana/release', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'User-Agent': headers['User-Agent'] },
             body: JSON.stringify({
               filters: ['vn', '=', ['id', '=', best.id]],
-              fields: 'title,released',
+              fields: 'title,released,official,extlinks.url,extlinks.label',
               sort: 'released',
               reverse: true,
               results: 6
@@ -483,16 +550,20 @@ export async function onRequestGet({ request, env }) {
             let foundVer = '';
             let latestDate = '';
             for (const rl of rels) {
+              if (rl.official !== false && Array.isArray(rl.extlinks)) {
+                for (const el of rl.extlinks) addDevLink(el && el.url, el && el.label);
+              }
               if (!latestDate && rl.released && rl.released !== 'TBA') latestDate = fmtDateVi(rl.released);
               if (!foundVer && rl.title) {
-                const vm = String(rl.title).match(VER_RE);
-                if (vm) foundVer = 'v' + vm[1];
+                const vl = extractVersionLabel(rl.title);
+                if (vl) foundVer = vl;
               }
-              if (foundVer && latestDate) break;
             }
-            if (foundVer && latestDate) gameVersion = `${foundVer} · Cập nhật ${latestDate}`;
-            else if (foundVer) gameVersion = foundVer;
-            else if (latestDate) gameVersion = `Cập nhật ${latestDate}`;
+            if (!gameVersion) {
+              if (foundVer && latestDate) gameVersion = `${foundVer} · Cập nhật ${latestDate}`;
+              else if (foundVer) gameVersion = foundVer;
+              else if (latestDate) gameVersion = `Cập nhật ${latestDate}`;
+            }
           }
         } catch (_) {}
       }
@@ -518,12 +589,100 @@ export async function onRequestGet({ request, env }) {
   if (source === 'f95zone live') {
     isNsfw = true;
     addSrc('F95Zone');
-    await fetchFromVndb(true);
+    if (reqStoreUrl) storeUrl = reqStoreUrl;
+
+    const parseF95Thread = async () => {
+      if (!reqStoreUrl || !reqStoreUrl.includes('f95zone.to/threads/') || !env || !env.F95_COOKIE) return;
+      try {
+        const cookieVal = env.F95_COOKIE.includes('=') ? env.F95_COOKIE : `xf_user=${env.F95_COOKIE}`;
+        const tr = await fetch(reqStoreUrl, {
+          headers: {
+            'User-Agent': headers['User-Agent'],
+            'Accept': 'text/html,application/xhtml+xml',
+            'Cookie': cookieVal,
+            'Referer': 'https://f95zone.to/sam/latest_alpha/'
+          },
+          redirect: 'follow'
+        });
+        if (!tr.ok) return;
+        const html = await tr.text();
+        // Lay phan bai viet dau tien (bbWrapper)
+        const postMatch = html.match(/<div class="bbWrapper">([\s\S]*?)<\/div>\s*<div class="js-selectToQuoteEnd"/i)
+          || html.match(/<article[^>]*class="[^"]*message-body[^"]*"[^>]*>([\s\S]*?)<\/article>/i);
+        const postHtml = postMatch ? postMatch[1] : html.slice(0, 35000);
+        const plain = stripHtml(postHtml);
+
+        // Overview / mo ta ngan
+        const ovMatch = postHtml.match(/Overview\s*:?<\/b>([\s\S]{20,700}?)(?:<div class="bbCodeSpoiler|<b[^>]*>Thread Updated|<b[^>]*>Release Date|<b[^>]*>Developer)/i);
+        if (ovMatch) {
+          const ovClean = stripHtml(ovMatch[1]).replace(/^[:\s-]+/, '');
+          if (ovClean.length > 20) summary = truncate(ovClean, 240);
+        }
+
+        // Thread Updated, Release Date, Version, OS, Language
+        const updM = plain.match(/Thread Updated\s*:\s*([0-9]{4}-[0-9]{2}-[0-9]{2})/i);
+        const relM = plain.match(/Release Date\s*:\s*([0-9]{4}-[0-9]{2}-[0-9]{2})/i);
+        const verM = plain.match(/Version\s*:\s*([^\n\r]{1,30}?)(?:\s+(?:OS|Language|Genre|Censored|Installation)|$)/i);
+        const osM = plain.match(/\bOS\s*:\s*([^\n\r]{2,60}?)(?:\s+(?:Language|Genre|Censored|Installation|Version)|$)/i);
+        const langM = plain.match(/Language\s*:\s*([^\n\r]{2,100}?)(?:\s+(?:Genre|OS|Censored|Installation|Version)|$)/i);
+
+        if (relM) releaseDate = fmtDateVi(relM[1]);
+        const updVi = updM ? fmtDateVi(updM[1]) : '';
+        const verClean = verM ? verM[1].trim() : '';
+        const verLabel = verClean ? (/^v/i.test(verClean) ? verClean : (/^\d/.test(verClean) ? `v${verClean}` : verClean)) : '';
+        if (verLabel && updVi) gameVersion = `${verLabel} · Cập nhật ${updVi}`;
+        else if (verLabel) gameVersion = verLabel;
+        else if (updVi) gameVersion = `Cập nhật ${updVi}`;
+
+        if (osM) platforms = osM[1].split(/[,/]+/).map((x) => x.trim()).filter(Boolean).join(' · ');
+        if (langM) languages = parseSteamLanguages(langM[1]);
+
+        // Developer & tat ca link Dev (Patreon, Itch.io, Ko-Fi, Buy Me a Coffee, Discord, SubscribeStar...)
+        const devLineM = postHtml.match(/Developer\s*:?\s*<\/b>([\s\S]{1,1600}?)(?:<br|<b[^>]*>Censored|<b[^>]*>Version|<b[^>]*>OS)/i);
+        if (devLineM) {
+          const devHtml = devLineM[1];
+          const linkRe = /<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+          let lm;
+          while ((lm = linkRe.exec(devHtml)) !== null) {
+            const href = lm[1].replace(/&amp;/g, '&');
+            const lbl = stripHtml(lm[2]);
+            if (!developer && lbl && !/patreon|itch|ko-fi|coffee|discord|subscribestar|boosty|twitter|x\.com/i.test(lbl)) {
+              developer = lbl;
+            }
+            addDevLink(href, lbl);
+          }
+        }
+        // Quet them link Discord/Patreon/Itch/Ko-Fi/SubscribeStar trong toan bo bai dau
+        const allHrefRe = /href="(https?:\/\/[^"]+)"/gi;
+        let am;
+        while ((am = allHrefRe.exec(postHtml)) !== null) {
+          const u = am[1].replace(/&amp;/g, '&');
+          if (/discord\.gg|discord\.com\/invite|patreon\.com|itch\.io|ko-fi\.com|buymeacoffee\.com|subscribestar\.|boosty\.to|x\.com\/|twitter\.com\//i.test(u)) {
+            addDevLink(u);
+          }
+        }
+
+        // Lay them anh gameplay tu bai viet (toi da 15 anh)
+        const seenImg = new Set();
+        const imgRe = /https?:\/\/attachments\.f95zone\.to\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/gi;
+        let im;
+        while ((im = imgRe.exec(postHtml)) !== null) {
+          const u = im[0].replace('/thumb/', '/');
+          if (!seenImg.has(u)) {
+            seenImg.add(u);
+            screenshots.push(toProxy(u));
+            if (screenshots.length >= 15) break;
+          }
+        }
+      } catch (_) {}
+    };
+
+    await Promise.all([parseF95Thread(), fetchFromVndb(true)]);
     return Response.json(
       {
-        appId: '', screenshots: [], meta: 0, genre, engine: '', isNsfw: true,
+        appId: '', screenshots: screenshots.slice(0, 15), meta: 0, genre, engine: '', isNsfw: true,
         steamReview: '', communityRating: 0,
-        summary, developer, releaseDate, languages, price, platforms: platforms || 'PC', storeUrl, gameVersion, dataSources
+        summary, developer, releaseDate, languages, price, platforms: platforms || 'PC', storeUrl, gameVersion, devLinks: devLinks.slice(0, 8), dataSources
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
@@ -576,6 +735,10 @@ export async function onRequestGet({ request, env }) {
           data = entry.data;
           addSrc('Steam');
           storeUrl = `https://store.steampowered.com/app/${appId}`;
+          addDevLink(storeUrl, 'Steam Store');
+          if (data.website) addDevLink(data.website, 'Trang chủ Dev');
+          if (data.support_info && data.support_info.url) addDevLink(data.support_info.url, 'Hỗ trợ Dev');
+          for (const u of extractUrlsFromText((data.about_the_game || '') + ' ' + (data.detailed_description || ''))) addDevLink(u);
           const seen = new Set();
           const pushImg = (u) => {
             if (!u || typeof u !== 'string' || seen.has(u)) return;
@@ -586,7 +749,7 @@ export async function onRequestGet({ request, env }) {
           if (Array.isArray(data.screenshots)) {
             for (const sc of data.screenshots) {
               pushImg(sc.path_thumbnail || sc.path_full);
-              if (screenshots.length >= 10) break;
+              if (screenshots.length >= 15) break;
             }
           }
           if (data.metacritic && data.metacritic.score) {
@@ -762,7 +925,7 @@ export async function onRequestGet({ request, env }) {
           if (Array.isArray(g.short_screenshots)) {
             for (const sc of g.short_screenshots) {
               pushImg(sc.image);
-              if (screenshots.length >= 10) break;
+              if (screenshots.length >= 15) break;
             }
           }
           if (!meta && g.metacritic) meta = Number(g.metacritic) || 0;
@@ -779,7 +942,7 @@ export async function onRequestGet({ request, env }) {
   return Response.json(
     {
       appId: appId || '',
-      screenshots: screenshots.slice(0, 10),
+      screenshots: screenshots.slice(0, 15),
       meta,
       genre,
       engine: detectedEngine,
@@ -794,6 +957,7 @@ export async function onRequestGet({ request, env }) {
       platforms,
       storeUrl,
       gameVersion,
+      devLinks: devLinks.slice(0, 8),
       dataSources
     },
     {

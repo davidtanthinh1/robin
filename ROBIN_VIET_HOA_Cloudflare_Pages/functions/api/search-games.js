@@ -205,7 +205,7 @@ export async function onRequestGet({ request, env }) {
         if (Array.isArray(g.screenshots)) {
           for (const sc of g.screenshots) {
             if (sc.url && !screens.includes(sc.url)) screens.push(sc.url);
-            if (screens.length >= 10) break;
+            if (screens.length >= 15) break;
           }
         }
         const dev = (Array.isArray(g.developers) && g.developers[0] && g.developers[0].name) ? g.developers[0].name : '';
@@ -288,7 +288,7 @@ export async function onRequestGet({ request, env }) {
             for (const sc of g.screens) {
               const full = normF95Img(sc);
               if (full && !screens.includes(full)) screens.push(full);
-              if (screens.length >= 10) break;
+              if (screens.length >= 15) break;
             }
           }
           f95Items.push({
@@ -329,7 +329,7 @@ export async function onRequestGet({ request, env }) {
           if (Array.isArray(g.short_screenshots)) {
             for (const sc of g.short_screenshots) {
               if (sc.image && !screens.includes(sc.image)) screens.push(sc.image);
-              if (screens.length >= 10) break;
+              if (screens.length >= 15) break;
             }
           }
           rawgItems.push({
