@@ -253,6 +253,19 @@
       padding-bottom: max(6px, env(safe-area-inset-bottom, 6px));
     }
     .mob-nav-active { color: var(--accent) !important; background-color: rgba(245, 158, 11, 0.12) !important; }
+    #floatingScrollTopBtn {
+      position: fixed;
+      right: 22px;
+      bottom: 24px;
+      z-index: 45;
+      transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+    }
+    @media (max-width: 1023px) {
+      #floatingScrollTopBtn {
+        right: 14px;
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+      }
+    }
   
     .discord-emote-inline { display: inline-flex; align-items: center; vertical-align: -0.35em; width: 28px; height: 28px; margin: 0 2px; transition: transform .15s ease; }
     .discord-emote-inline:hover { transform: scale(1.22); }
@@ -464,6 +477,12 @@
       </button>
     </div>
   </nav>
+
+  <!-- Floating Scroll-to-Top Button -->
+  <button id="floatingScrollTopBtn" type="button" title="Cuộn lên đầu trang" aria-label="Cuộn lên đầu trang"
+    class="opacity-0 pointer-events-none translate-y-3 w-11 h-11 rounded-full bg-[#14171c]/92 hover:bg-amber-500 text-amber-400 hover:text-slate-950 border border-amber-400/45 shadow-[0_8px_24px_rgba(0,0,0,0.55)] backdrop-blur-md flex items-center justify-center cursor-pointer">
+    <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+  </button>
 
   <footer class="mt-16 border-t border-subtle bg-surface">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 md:grid-cols-12 gap-8 text-sm">
@@ -9051,6 +9070,30 @@
       pushCloudAction({ action: 'add_comment', key, comment: all[key][0] });
       showToast('Đã gửi bình luận!');
     });
+
+    (function initFloatingScrollTopBtn() {
+      const btn = document.getElementById('floatingScrollTopBtn');
+      if (!btn || btn.dataset.bound) return;
+      btn.dataset.bound = '1';
+      let ticking = false;
+      const syncVis = () => {
+        ticking = false;
+        const show = window.scrollY > 300;
+        btn.classList.toggle('opacity-100', show);
+        btn.classList.toggle('pointer-events-auto', show);
+        btn.classList.toggle('translate-y-0', show);
+        btn.classList.toggle('opacity-0', !show);
+        btn.classList.toggle('pointer-events-none', !show);
+        btn.classList.toggle('translate-y-3', !show);
+      };
+      window.addEventListener('scroll', () => {
+        if (!ticking) { ticking = true; requestAnimationFrame(syncVis); }
+      }, { passive: true });
+      btn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      syncVis();
+    })();
 
     document.addEventListener('keydown', (e) => {
       if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
