@@ -958,12 +958,8 @@
         }
       }
       const modVotesMap = (it && it.modVotes && typeof it.modVotes === 'object') ? it.modVotes : {};
-      const sortedMods = [...modList].sort((a, b) => {
-        const va = Number(modVotesMap[a.name] || 0);
-        const vb = Number(modVotesMap[b.name] || 0);
-        if (vb !== va) return vb - va;
-        return (b.priority || 0) - (a.priority || 0);
-      });
+      // Giu thu tu mod CO DINH theo priority goc de khong bi nhay vi tri khi nguoi dung bam chon/bo chon
+      const sortedMods = [...modList].sort((a, b) => (b.priority || 0) - (a.priority || 0));
       const totalReqs = Object.values(modVotesMap).reduce((s, n) => s + (Number(n) || 0), 0);
       return { list: sortedMods, isFallback: isFallbackMod, totalReqs, modVotesMap };
     }
@@ -6103,8 +6099,10 @@
       if (toggleVoteDetailBtn) {
         const vid = toggleVoteDetailBtn.getAttribute('data-toggle-vote-detail');
         if (vid) {
+          const sy = window.scrollY;
           state.voteOpenDetail[vid] = !state.voteOpenDetail[vid];
           render();
+          window.scrollTo(0, sy);
         }
         return;
       }
@@ -6113,8 +6111,10 @@
       if (toggleVoteModsBtn) {
         const vid = toggleVoteModsBtn.getAttribute('data-toggle-vote-mods');
         if (vid) {
+          const sy = window.scrollY;
           state.voteOpenMods[vid] = !state.voteOpenMods[vid];
           render();
+          window.scrollTo(0, sy);
         }
         return;
       }
@@ -6129,6 +6129,7 @@
         const mName = voteModBtn.getAttribute('data-mod-name');
         const item = state.votes.find((x) => x.id === vid);
         if (item && mName) {
+          const sy = window.scrollY;
           if (!item.modVotes || typeof item.modVotes !== 'object') item.modVotes = {};
           const key = `${vid}::${mName}`;
           if (state.userModVotes[key]) {
@@ -6143,6 +6144,7 @@
           }
           try { localStorage.setItem('robin_user_mod_votes', JSON.stringify(state.userModVotes)); } catch (_) {}
           persistState(); render();
+          window.scrollTo(0, sy);
           pushCloudAction({ action: 'sync_votes', votes: state.votes });
         }
         return;
