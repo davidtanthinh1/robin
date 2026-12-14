@@ -1274,6 +1274,25 @@
       return { list: sortedMods, isFallback: isFallbackMod, totalReqs, modVotesMap };
     }
 
+    function isUpcomingGame(it) {
+      if (!it) return false;
+      const raw = `${it.releaseDate || ''} ${it.year || ''}`.trim();
+      if (!raw) return false;
+      if (/sắp ra mắt|coming soon|to be announced|\btba\b|\btbd\b|upcoming/i.test(raw)) return true;
+      const now = new Date();
+      const curYear = now.getFullYear();
+      const ym = raw.match(/\b(20\d{2})\b/);
+      if (ym && Number(ym[1]) > curYear) return true;
+      const parsed = Date.parse(String(it.releaseDate || '').replace(/^Sắp ra mắt\s*\((.*)\)$/i, '$1').trim());
+      if (!isNaN(parsed) && parsed > (now.getTime() + 24 * 60 * 60 * 1000)) return true;
+      return false;
+    }
+
+    function upcomingBadgeHtml(it) {
+      if (!isUpcomingGame(it)) return '';
+      return '<span class="px-1.5 py-0.5 rounded-md bg-violet-500/20 border border-violet-400/45 text-violet-200 text-[10px] font-black tracking-wide uppercase">UPCOMING</span>';
+    }
+
     function renderVoteMetaInfo(it, opts = {}) {
       if (!it) return '';
       const onlyMeta = !!(opts && opts.onlyMeta);
@@ -5967,6 +5986,7 @@
                   <div class="space-y-1 min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="text-sm font-black text-white">${escapeHtml(sel.title)}</span>
+                      ${upcomingBadgeHtml(sel)}
                       ${sel.series ? `<span class="px-2 py-0.5 rounded bg-white/5 border border-subtle text-[10px] font-semibold text-slate-300">Series: ${escapeHtml(sel.series)}</span>` : ''}
                       ${metaBadgeHtml(sel.meta, sel.communityRating, sel.source)}
                     </div>
@@ -6170,6 +6190,7 @@
                       <div class="min-w-0 flex-1 space-y-1.5">
                         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
                           <h3 class="text-sm sm:text-base font-extrabold text-white leading-tight">${escapeHtml(v.title)}</h3>
+                          ${upcomingBadgeHtml(v)}
                           <span class="px-2 py-0.5 rounded-md border text-[10px] font-bold ${sm.cls}">${sm.label}</span>
                           <span class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[10px] font-bold">${escapeHtml(v.engine || 'Khác')}</span>
                           ${nsfw ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-rose-300 text-[10px] font-extrabold">🔞 18+</span>` : ''}
@@ -8256,6 +8277,7 @@
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs sm:text-sm font-extrabold text-white">${escapeHtml(item.title)}</span>
               ${item.year ? `<span class="text-[10px] text-muted">(${item.year})</span>` : ''}
+              ${upcomingBadgeHtml(item)}
               ${item.developer ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-[10px] text-sky-200 font-semibold">🏢 ${escapeHtml(item.developer)}</span>` : ''}
               ${item.series && item.series !== item.developer ? `<span class="px-1.5 py-0.5 rounded bg-surface-2 border border-subtle text-[10px] text-slate-300">${escapeHtml(item.series)}</span>` : ''}
               ${item.source ? `<span class="px-1.5 py-0.5 rounded bg-white/5 border border-subtle text-[10px] text-amber-300 font-semibold">${escapeHtml(item.source)}</span>` : ''}
