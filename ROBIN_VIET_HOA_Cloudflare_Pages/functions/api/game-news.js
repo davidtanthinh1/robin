@@ -303,6 +303,152 @@ export async function onRequestGet({ request, env }) {
       } catch (_) {}
     })());
 
+    // 3. DLsite R18 (Maniax / Ecchi-Eng — Game RPG Maker, Unity, Doujin 18+ Nhat Ban nhanh so 1)
+    tasks.push((async () => {
+      try {
+        const dlFeeds = [
+          'https://www.dlsite.com/ecchi-eng/new/=/rss',
+          'https://www.dlsite.com/maniax/new/=/rss'
+        ];
+        let xml = '';
+        for (const fUrl of dlFeeds) {
+          const r = await fetchWithTimeout(fUrl, {
+            headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
+          }, 4000).catch(() => null);
+          if (r && r.ok) {
+            const txt = await r.text();
+            if (txt && txt.includes('<item')) { xml = txt; break; }
+          }
+        }
+        if (!xml) return;
+        const itemRe = /<item[^>]*>([\s\S]*?)<\/item>/gi;
+        let m;
+        let cnt = 0;
+        while ((m = itemRe.exec(xml)) !== null && cnt < 10) {
+          const block = m[1];
+          const getTag = (tag) => {
+            const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+            return tm ? tm[1] : '';
+          };
+          const title = stripHtml(getTag('title'));
+          const link = stripHtml(getTag('link'));
+          if (!title || !link) continue;
+          const pubDate = getTag('dc:date') || getTag('pubDate');
+          const descRaw = getTag('description') || getTag('content:encoded');
+          let cover = '';
+          const imgM = descRaw.match(/<img[^>]+src="([^"]+)"/i) || block.match(/https?:\/\/img\.dlsite\.jp\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i);
+          if (imgM) cover = imgM[1] || imgM[0];
+          if (cover.startsWith('//')) cover = 'https:' + cover;
+          const cleanTitle = title.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || title;
+          items.push({
+            id: 'dlsite-' + cnt + '-' + Math.abs(title.split('').reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0)),
+            title,
+            gameTitle: cleanTitle,
+            url: link,
+            cover: cover ? toProxy(cover) : '',
+            date: fmtDateVi(pubDate) || 'Mới phát hành',
+            ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
+            excerpt: stripHtml(descRaw).slice(0, 180) || 'Tựa game Doujin / RPG Maker / Unity 18+ mới phát hành trên DLsite R18.',
+            source: 'DLsite R18',
+            catKey: 'dlsite_18',
+            badge: 'DLsite Mới',
+            isNsfw: true,
+            isGameRelease: true
+          });
+          cnt++;
+        }
+      } catch (_) {}
+    })());
+
+    // 4. Steam 18+ (New Releases loc tag 12095 Sexual Content / Adult Only — Shiravune, Kagura, Mango Party...)
+    tasks.push((async () => {
+      try {
+        const r = await fetchWithTimeout(
+          'https://store.steampowered.com/search/results/?query&start=0&count=14&dynamic_data=&sort_by=Released_DESC&category1=998&tags=12095&infinite=1&cc=VN&l=vietnamese',
+          { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
+          4000
+        );
+        if (!r || !r.ok) return;
+        const d = await r.json();
+        const htmlStr = (d && d.results_html) || '';
+        const blockRe = /<a[^>]+data-ds-appid="(\d+)(?:,\d+)*"[^>]*>[\s\S]*?<\/a>/gi;
+        let m;
+        let cnt = 0;
+        while ((m = blockRe.exec(htmlStr)) !== null && cnt < 10) {
+          const aid = m[1];
+          const block = m[0];
+          const tm = block.match(/<span class="title">([\s\S]*?)<\/span>/i);
+          if (!tm) continue;
+          const tName = stripHtml(tm[1]);
+          if (!tName) continue;
+          const rm = block.match(/<div class="col search_released[^>]*>([\s\S]*?)<\/div>/i);
+          const relRaw = rm ? stripHtml(rm[1]) : 'Mới ra mắt';
+          const revM = block.match(/data-tooltip-html="([^"]+)"/i);
+          const pctM = revM && revM[1].match(/(\d+)%/);
+          items.push({
+            id: 'steam18-' + aid,
+            title: tName,
+            gameTitle: tName,
+            url: `https://store.steampowered.com/app/${aid}/`,
+            cover: toProxy(`https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${aid}/header.jpg`),
+            date: relRaw || 'Mới ra mắt',
+            ts: Date.now() - cnt * 2000,
+            excerpt: `Game 18+ mới phát hành trên Steam${pctM ? ` · ${pctM[1]}% đánh giá tích cực` : ''}. Hỗ trợ tải trực tiếp trên Steam Store.`,
+            source: 'Steam 18+',
+            catKey: 'steam_18',
+            badge: pctM ? `${pctM[1]}% Tích cực` : 'Steam 18+',
+            isNsfw: true,
+            isGameRelease: true
+          });
+          cnt++;
+        }
+      } catch (_) {}
+    })());
+
+    // 5. Itch.io NSFW Newest RSS (Game Ren'Py / Indie 18+ chinh chu tu Dev)
+    tasks.push((async () => {
+      try {
+        const r = await fetchWithTimeout('https://itch.io/games/newest/nsfw.xml', {
+          headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
+        }, 4000);
+        if (!r || !r.ok) return;
+        const xml = await r.text();
+        const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+        let m;
+        let cnt = 0;
+        while ((m = itemRe.exec(xml)) !== null && cnt < 8) {
+          const block = m[1];
+          const getTag = (tag) => {
+            const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+            return tm ? tm[1] : '';
+          };
+          const rawTitle = stripHtml(getTag('title'));
+          const link = stripHtml(getTag('link'));
+          if (!rawTitle || !link) continue;
+          const pubDate = getTag('pubDate');
+          const descRaw = getTag('description');
+          const imgM = descRaw.match(/<img[^>]+src="([^"]+)"/i);
+          const cleanTitle = rawTitle.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || rawTitle;
+          items.push({
+            id: 'itch18-' + cnt + '-' + Math.abs(rawTitle.split('').reduce((a, b) => ((a << 5) - a + b.charCodeAt(0)) | 0, 0)),
+            title: rawTitle,
+            gameTitle: cleanTitle,
+            url: link,
+            cover: imgM ? toProxy(imgM[1]) : '',
+            date: fmtDateVi(pubDate) || 'Mới đăng',
+            ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
+            excerpt: stripHtml(descRaw).slice(0, 170) || 'Game Indie / Ren\'Py 18+ mới đăng chính chủ từ nhà phát triển trên Itch.io.',
+            source: 'Itch.io 18+',
+            catKey: 'itch_18',
+            badge: 'Itch.io Mới',
+            isNsfw: true,
+            isGameRelease: true
+          });
+          cnt++;
+        }
+      } catch (_) {}
+    })());
+
     await Promise.allSettled(tasks);
   }
 
@@ -310,7 +456,7 @@ export async function onRequestGet({ request, env }) {
     {
       mode,
       updatedAt: new Date().toISOString(),
-      items: items.slice(0, 32)
+      items: items.slice(0, 48)
     },
     {
       headers: {
