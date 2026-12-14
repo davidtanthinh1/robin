@@ -5792,6 +5792,7 @@
         const rawTitle = qvBtn.getAttribute('data-quick-vote-title') || '';
         const gTitle = rawTitle
           .replace(/^(?:đánh giá|review|tin game|trải nghiệm|cảm nhận|hướng dẫn)\s*[:\-–]?\s*/i, '')
+          .replace(/^(?:(?:ren'?py|unity|rpgm|rpg\s*maker|unreal\s*engine|ue4|ue5|html|flash|godot|qsp|java|wolf\s*rpg|kirikiri|tyrano|others?|vn|visual\s*novel|completed|on\s*hold|abandoned|siterip|collection|mod)\s*[-–—:|]\s*)+/i, '')
           .replace(/(?:\s*\[[^\]]+\])+\s*$/g, '')
           .replace(/\s*\((?:v?\d[^)]*|pc|ps5|xbox|switch)\)\s*$/i, '')
           .trim() || rawTitle;
@@ -7682,20 +7683,35 @@
       // Hien dropdown ket qua ngay lap tuc
       renderVoteDropdown(pTitle, liveItems);
 
-      // Tim ket qua khop nhat de tu dong chon (auto-select) luon
+      // Chi tu dong chon khi KHOP CHINH XAC (AppID / URL / ten game trung >= 75% tu) — TUYET DOI KHONG nhay sang game khac!
       const qNorm = normText(pTitle);
+      const qWords = qNorm.split(/\s+/).filter((w) => w.length >= 2);
+      const isStrongTitleMatch = (candTitle) => {
+        const cn = normText(candTitle);
+        if (!cn || !qNorm) return false;
+        if (cn === qNorm) return true;
+        if (qWords.length >= 2) {
+          const cWords = cn.split(/\s+/).filter((w) => w.length >= 2);
+          const overlap = qWords.filter((w) => cWords.includes(w)).length;
+          return overlap >= Math.ceil(qWords.length * 0.75) && overlap >= Math.ceil(cWords.length * 0.6);
+        }
+        return qNorm.length >= 5 && (cn.startsWith(qNorm) || qNorm.startsWith(cn));
+      };
+
       const pool = [...liveItems, ...VOTE_GAME_CATALOG];
       let best = null;
       if (pAppId) {
         best = pool.find((x) => String(x.appId || '') === pAppId) || null;
       }
       if (!best && pUrl) {
-        best = pool.find((x) => x.storeUrl && x.storeUrl.replace(/\/+$/, '') === pUrl.replace(/\/+$/, '')) || null;
+        const cleanU = pUrl.replace(/\/+$/, '');
+        best = pool.find((x) => x.storeUrl && x.storeUrl.replace(/\/+$/, '') === cleanU) || null;
       }
       if (!best && qNorm) {
         best = pool.find((x) => normText(x.title) === qNorm)
-          || liveItems.find((x) => normText(x.title).startsWith(qNorm) || qNorm.startsWith(normText(x.title)))
-          || (liveItems.length && (is18 || pAppId || /f95zone|vndb|dlsite|itch\.io|steampowered/i.test(pUrl)) ? liveItems[0] : null);
+          || liveItems.find((x) => isStrongTitleMatch(x.title))
+          || VOTE_GAME_CATALOG.find((x) => isStrongTitleMatch(x.title))
+          || null;
       }
 
       if (best) {
@@ -7716,7 +7732,7 @@
         selectProposeItem({
           title: pTitle,
           series: '',
-          engine: /f95zone|vndb|itch/i.test(srcGuess) ? "Ren'Py" : 'PC',
+          engine: /unreal|ue5/i.test(pSrc + ' ' + pTitle) ? 'UE5' : (/unity/i.test(pSrc + ' ' + pTitle) ? 'Unity' : (/rpgm|rpg maker/i.test(pSrc + ' ' + pTitle) ? 'RPG Maker' : (/f95zone|vndb|itch/i.test(srcGuess) ? "Ren'Py" : 'PC'))),
           genre: is18 ? 'Visual Novel · 18+' : 'PC Game',
           meta: 0,
           source: srcGuess,

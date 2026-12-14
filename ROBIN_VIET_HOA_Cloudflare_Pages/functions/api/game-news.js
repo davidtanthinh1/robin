@@ -1435,13 +1435,15 @@ export async function onRequestGet({ request, env }) {
             }
           }
 
-          // Helper tach Ten game + [Version] + [Dev] tu tieu de thread F95Zone
+          // Helper tach Ten game + [Version] + [Dev] tu tieu de thread F95Zone (loai bo prefix Engine/Status nhu "Unreal Engine - Completed - ")
           const parseF95Title = (raw) => {
             const brackets = [];
-            const clean = String(raw || '').replace(/\[([^\]]+)\]/g, (_, b) => {
+            let clean = String(raw || '').replace(/\[([^\]]+)\]/g, (_, b) => {
               brackets.push(b.trim());
               return ' ';
             }).replace(/\s+/g, ' ').trim();
+            const prefStripRe = /^(?:(?:ren'?py|unity|rpgm|rpg\s*maker|unreal\s*engine|ue4|ue5|html|flash|godot|qsp|java|rag\s*s?|wolf\s*rpg|kirikiri|tyrano|others?|vn|visual\s*novel|completed|on\s*hold|abandoned|siterip|collection|mod|web|android)\s*[-–—:|]\s*)+/i;
+            clean = clean.replace(prefStripRe, '').trim();
             let ver = '';
             let dev = '';
             for (const b of brackets) {
