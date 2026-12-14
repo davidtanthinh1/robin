@@ -955,10 +955,48 @@
           if (mode === 'nsfw') state.liveNewsNsfw = list;
           else state.liveNewsSfw = list;
           state.liveNewsLoaded[mode] = true;
+          state.liveNewsPage[mode] = 1;
+          state.liveNewsHasMore[mode] = d && d.hasMore !== false && list.length > 0;
         }
       } catch (_) {}
       state.liveNewsLoading = false;
       if (state.view === 'news' || state.view === 'home') render();
+    }
+
+    async function loadMoreLiveGameNews() {
+      const mode = state.nsfwMode ? 'nsfw' : 'sfw';
+      if (state.liveNewsLoadingMore || state.liveNewsLoading || !state.liveNewsHasMore[mode]) return;
+      const nextPage = (state.liveNewsPage[mode] || 1) + 1;
+      state.liveNewsLoadingMore = true;
+      if (state.view === 'news') render();
+      try {
+        const r = await fetch(`/api/game-news?mode=${encodeURIComponent(mode)}&page=${nextPage}`);
+        if (r && r.ok) {
+          const d = await r.json();
+          const incoming = Array.isArray(d && d.items) ? d.items : [];
+          const curList = mode === 'nsfw' ? (state.liveNewsNsfw || []) : (state.liveNewsSfw || []);
+          const seenKeys = new Set(curList.map((x) => (x.url || x.id || '').toLowerCase()));
+          const fresh = incoming.filter((x) => {
+            const k = (x.url || x.id || '').toLowerCase();
+            if (!k || seenKeys.has(k)) return false;
+            seenKeys.add(k);
+            return true;
+          });
+          if (fresh.length) {
+            if (mode === 'nsfw') state.liveNewsNsfw = [...curList, ...fresh];
+            else state.liveNewsSfw = [...curList, ...fresh];
+            state.liveNewsPage[mode] = nextPage;
+            state.liveNewsHasMore[mode] = d.hasMore !== false;
+          } else {
+            state.liveNewsHasMore[mode] = false;
+            showToast('Đã hiển thị hết các tin cũ hơn.');
+          }
+        }
+      } catch (_) {
+        showToast('Không thể tải thêm tin cũ hơn lúc này.');
+      }
+      state.liveNewsLoadingMore = false;
+      if (state.view === 'news') render();
     }
 
     function findLiveNewsById(id) {
@@ -1222,6 +1260,7 @@
       news: Array.isArray(embedded.news) ? embedded.news : createDefaultNews(),
       liveNewsSfw: [], liveNewsNsfw: [], liveNewsLoaded: { sfw: false, nsfw: false }, liveNewsLoading: false,
       selectedLiveNewsId: '', liveArticleCache: {}, liveArticleLoading: false,
+      liveNewsPage: { sfw: 1, nsfw: 1 }, liveNewsHasMore: { sfw: true, nsfw: true }, liveNewsLoadingMore: false,
       votes: Array.isArray(embedded.votes) ? embedded.votes : createDefaultVotes(),
       userVotedIds: []
     };
@@ -3167,7 +3206,20 @@
                     </div>
                   </div>
                 </article>`).join('')}
-            </div>`}
+            </div>
+            ${activeCat !== 'robin' ? `
+              <div class="pt-4 flex flex-col items-center gap-2">
+                ${state.liveNewsHasMore[modeKey] ? `
+                  <button type="button" data-load-more-news ${state.liveNewsLoadingMore ? 'disabled' : ''} class="px-6 py-3 rounded-2xl bg-surface hover:bg-surface-2 border border-amber-400/40 hover:border-amber-400 text-xs sm:text-sm font-extrabold text-amber-300 inline-flex items-center gap-2 shadow-lg transition disabled:opacity-60">
+                    <i data-lucide="${state.liveNewsLoadingMore ? 'loader-2' : 'chevrons-down'}" class="w-4 h-4 ${state.liveNewsLoadingMore ? 'animate-spin' : ''}"></i>
+                    <span>${state.liveNewsLoadingMore ? 'Đang tải thêm bài viết cũ hơn...' : `Xem thêm bài viết cũ hơn (Trang ${(state.liveNewsPage[modeKey] || 1) + 1})`}</span>
+                  </button>
+                  <span class="text-[11px] text-muted">Đang hiển thị ${filtered.length} bài viết · Bấm để tải thêm tin cũ hơn</span>
+                ` : `
+                  <div class="px-4 py-2 rounded-xl bg-surface border border-subtle text-xs text-muted">Đã hiển thị tất cả ${filtered.length} bài viết hiện có</div>
+                `}
+              </div>
+            ` : ''}`}
         </div>
       `;
     }
@@ -3346,7 +3398,7 @@
                     <span class="text-[11px] text-muted">Bấm vào ảnh để phóng to</span>
                   </div>
                   <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    ${shots.slice(0, 9).map((src, i) => `
+                    ${shots.slice(0, 15).map((src, i) => `
                       <button type="button" data-live-shot="${i}" class="group relative aspect-video rounded-xl overflow-hidden border border-subtle hover:border-amber-400 bg-black">
                         <img src="${toFastSrc(src)}" alt="" decoding="async" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                       </button>
@@ -4917,6 +4969,8 @@
         }
         return;
       }
+
+      if (e.target.closest('[data-load-more-news]')) { loadMoreLiveGameNews(); return; }
 
       const refreshNewsBtn = e.target.closest('[data-refresh-live-news]');
       if (refreshNewsBtn) {

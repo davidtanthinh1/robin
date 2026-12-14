@@ -298,10 +298,26 @@ async function handleDetailRequest(url, env) {
         const entry = json && json[steamAppId];
         if (entry && entry.success && entry.data) {
           const d = entry.data;
-          const descRaw = d.detailed_description || d.about_the_game || d.short_description || '';
+          let descRaw = d.detailed_description || d.about_the_game || d.short_description || '';
+          if (stripHtml(descRaw).length < 120) {
+            try {
+              const rEn = await fetchWithTimeout(
+                `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(steamAppId)}&cc=US&l=english`,
+                { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
+                4500
+              );
+              if (rEn && rEn.ok) {
+                const jEn = await rEn.json();
+                const dEn = jEn && jEn[steamAppId] && jEn[steamAppId].data;
+                if (dEn && (dEn.detailed_description || dEn.about_the_game)) {
+                  descRaw = dEn.detailed_description || dEn.about_the_game || descRaw;
+                }
+              }
+            } catch (_) {}
+          }
           const cleaned = sanitizeReaderHtml(descRaw, targetUrl);
           const shots = Array.isArray(d.screenshots)
-            ? d.screenshots.slice(0, 10).map((s) => toProxy(s.path_full || s.path_thumbnail)).filter(Boolean)
+            ? d.screenshots.slice(0, 15).map((s) => toProxy(s.path_full || s.path_thumbnail)).filter(Boolean)
             : [];
           const priceStr = d.is_free
             ? 'Miễn phí'
@@ -444,8 +460,8 @@ async function handleDetailRequest(url, env) {
         const vn = d && Array.isArray(d.results) && d.results[0];
         if (vn) {
           const devs = Array.isArray(vn.developers) ? vn.developers.map((x) => x.name).filter(Boolean).join(', ') : 'VNDB';
-          const shots = Array.isArray(vn.screenshots) ? vn.screenshots.slice(0, 10).map((s) => toProxy(s.url)).filter(Boolean) : [];
-          const tags = Array.isArray(vn.tags) ? vn.tags.slice(0, 10).map((t) => t.name).filter(Boolean) : [];
+          const shots = Array.isArray(vn.screenshots) ? vn.screenshots.slice(0, 15).map((s) => toProxy(s.url)).filter(Boolean) : [];
+          const tags = Array.isArray(vn.tags) ? vn.tags.slice(0, 15).map((t) => t.name).filter(Boolean) : [];
           const star5 = vn.rating ? Math.min(5, Math.round((Number(vn.rating) / 20) * 10) / 10) : null;
           return Response.json({
             kind: 'vndb',
@@ -469,14 +485,16 @@ async function handleDetailRequest(url, env) {
     } catch (_) {}
   }
 
-  // 4. GENERIC READER (F95Zone, DLsite, Itch.io, v.v.)
+  // 4. GAME CATALOG DETAIL CHO F95ZONE, DLSITE R18, ITCH.IO 18+ (Day du mo ta, tags & toi da 15 anh screenshots)
   try {
     const hdrs = { 'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml' };
     if (parsedHost.includes('f95zone.to') && env && env.F95_COOKIE) {
       const ck = String(env.F95_COOKIE).trim();
       hdrs.Cookie = ck.includes('=') ? ck : `xf_user=${ck}`;
+    } else if (parsedHost.includes('dlsite.com')) {
+      hdrs.Cookie = 'adultchecked=1; locale=en_US';
     }
-    const r = await fetchWithTimeout(targetUrl, { headers: hdrs }, 6000);
+    const r = await fetchWithTimeout(targetUrl, { headers: hdrs }, 6500);
     if (r && r.ok) {
       const html = await r.text();
       const ogTitleM = html.match(/<meta[^>]+property="og:title"[^>]+content="([^"]+)"/i)
@@ -485,19 +503,78 @@ async function handleDetailRequest(url, env) {
         || html.match(/<meta[^>]+name="description"[^>]+content="([^"]+)"/i);
       const ogImgM = html.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i);
 
+      let bodyRaw = '';
+      let extraShots = [];
+      let tags = [];
+      let devName = parsedHost.replace(/^www\./, '');
+      let priceStr = '';
+
+      if (parsedHost.includes('f95zone.to')) {
+        const bbM = html.match(/<div class="bbWrapper">([\s\S]*?)<\/div>\s*<div class="js-selectToQuoteEnd">/i)
+          || html.match(/<div class="bbWrapper">([\s\S]*?)<\/div>/i);
+        if (bbM) bodyRaw = bbM[1];
+        // Thu thap tat ca anh attachments HD tu F95Zone
+        const shotSet = new Set();
+        for (const am of (bodyRaw || html).matchAll(/https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/gi)) {
+          const full = normF95Url(am[0]);
+          if (full && !/avatar|icon|logo|smilie/i.test(full)) shotSet.add(toProxy(full));
+        }
+        extraShots = [...shotSet].slice(0, 15);
+        tags = [...html.matchAll(/<a[^>]+class="[^"]*tagItem[^"]*"[^>]*>([\s\S]*?)<\/a>/gi)]
+          .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 14);
+        const devM = (bodyRaw || '').match(/Developer\s*:?\s*<\/b>\s*([^<\n]{2,60})/i)
+          || (bodyRaw || '').match(/Developer\s*:\s*([^<\n]{2,60})/i);
+        if (devM) devName = stripHtml(devM[1]);
+      } else if (parsedHost.includes('dlsite.com')) {
+        const dlM = html.match(/<div[^>]+class="[^"]*work_parts_container[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<!--/i)
+          || html.match(/<div[^>]+itemprop="description"[^>]*>([\s\S]*?)<\/div>/i);
+        if (dlM) bodyRaw = dlM[1];
+        const shotSet = new Set();
+        for (const sm of html.matchAll(/(?:https?:)?\/\/img\.dlsite\.jp\/modpub\/images2\/work\/[^"'\s<>]+_img_(?:main|smp\d+)\.(?:jpg|jpeg|png|webp)/gi)) {
+          const u = sm[0].startsWith('//') ? 'https:' + sm[0] : sm[0];
+          shotSet.add(toProxy(u));
+        }
+        extraShots = [...shotSet].slice(0, 15);
+        const makerM = html.match(/<span[^>]+class="[^"]*maker_name[^"]*"[^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i);
+        if (makerM) devName = stripHtml(makerM[1]);
+        tags = [...html.matchAll(/<div[^>]+class="[^"]*main_genre[^"]*"[^>]*>([\s\S]*?)<\/div>/gi)]
+          .flatMap((x) => [...x[1].matchAll(/<a[^>]*>([\s\S]*?)<\/a>/gi)].map((a) => stripHtml(a[1])))
+          .filter(Boolean).slice(0, 14);
+        const priceM = html.match(/<strong[^>]+class="[^"]*price[^"]*"[^>]*>([\s\S]*?)<\/strong>/i);
+        if (priceM) priceStr = stripHtml(priceM[1]);
+      } else if (parsedHost.includes('itch.io')) {
+        const itM = html.match(/<div[^>]+class="[^"]*formatted_description[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+        if (itM) bodyRaw = itM[1];
+        const shotSet = new Set();
+        for (const sm of html.matchAll(/https?:\/\/img\.itch\.zone\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/gi)) {
+          if (!/315x250|favicon|avatar/i.test(sm[0])) shotSet.add(toProxy(sm[0]));
+        }
+        extraShots = [...shotSet].slice(0, 15);
+        const authM = html.match(/<td>Author<\/td>\s*<td><a[^>]*>([\s\S]*?)<\/a>/i);
+        if (authM) devName = stripHtml(authM[1]);
+        tags = [...html.matchAll(/<a[^>]+href="https?:\/\/itch\.io\/games\/tag-[^"]+"[^>]*>([\s\S]*?)<\/a>/gi)]
+          .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 14);
+      }
+
+      const cleaned = bodyRaw ? sanitizeReaderHtml(bodyRaw, targetUrl) : { html: '', images: [] };
+      const allShots = [...new Set([...extraShots, ...cleaned.images])].slice(0, 15);
       const coverUrl = ogImgM ? decodeEntities(ogImgM[1]) : '';
       return Response.json({
-        kind: 'summary_only',
+        kind: 'game_catalog',
         sourceLabel: parsedHost.replace(/^www\./, ''),
         title: stripHtml(ogTitleM ? ogTitleM[1] : ''),
-        cover: coverUrl ? toProxy(coverUrl.startsWith('//') ? 'https:' + coverUrl : coverUrl) : '',
+        cover: coverUrl ? toProxy(coverUrl.startsWith('//') ? 'https:' + coverUrl : coverUrl) : (allShots[0] || ''),
         excerpt: ogDescM ? decodeEntities(ogDescM[1]) : '',
-        author: parsedHost.replace(/^www\./, ''),
+        author: devName,
         date: '',
         sourceUrl: targetUrl,
-        bodyHtml: '',
-        images: [],
-        meta: {}
+        bodyHtml: cleaned.html || (ogDescM ? `<p>${decodeEntities(ogDescM[1])}</p>` : ''),
+        images: allShots,
+        meta: {
+          developers: devName,
+          genres: tags,
+          price: priceStr
+        }
       }, { headers: { 'Cache-Control': 'public, max-age=300' } });
     }
   } catch (_) {}
@@ -512,6 +589,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   const mode = (url.searchParams.get('mode') || 'sfw').toLowerCase() === 'nsfw' ? 'nsfw' : 'sfw';
+  const page = Math.max(1, Math.min(20, parseInt(url.searchParams.get('page') || '1', 10) || 1));
   const items = [];
 
   if (mode === 'sfw') {
@@ -526,7 +604,7 @@ export async function onRequestGet({ request, env }) {
         if (!vgMap.has(normUrl)) vgMap.set(normUrl, item);
       };
 
-      const vgSubTasks = [
+      const vgSubTasks = page === 1 ? [
         // 1a. RSS chinh thuc moi cua Vietgame.asia (/feed.xml)
         (async () => {
           try {
@@ -588,6 +666,24 @@ export async function onRequestGet({ request, env }) {
             for (const it of parsed.slice(0, 8)) addVg(it);
           } catch (_) {}
         })())
+      ] : [
+        // Trang 2+: keo bai cu hon theo tung chuyen muc cua Vietgame.asia
+        ...[
+          { url: `https://vietgame.asia/tin-game/page/${page}/`, label: 'Tin Game', take: 16 },
+          { url: `https://vietgame.asia/danh-gia-game/page/${page}/`, label: 'Đánh Giá Game', take: 8 },
+          { url: `https://vietgame.asia/gioi-thieu-game/page/${page}/`, label: 'Giới Thiệu Game', take: 6 },
+          { url: `https://vietgame.asia/huong-dan-game/page/${page}/`, label: 'Hướng Dẫn Game', take: 6 }
+        ].map((sec) => (async () => {
+          try {
+            const r = await fetchWithTimeout(sec.url, {
+              headers: { 'User-Agent': UA, 'Accept': 'text/html' }
+            }, 5000);
+            if (!r || !r.ok) return;
+            const html = await r.text();
+            const parsed = parseVietgameCardsFromHtml(html, sec.label);
+            for (const it of parsed.slice(0, sec.take)) addVg(it);
+          } catch (_) {}
+        })())
       ];
 
       await Promise.allSettled(vgSubTasks);
@@ -603,8 +699,8 @@ export async function onRequestGet({ request, env }) {
       const DLC_SKIP_RE = /(\b(dlc|soundtrack|ost|artbook|season pass|expansion|starter pack|supporter pack|cosmetic pack|upgrade pack)\b| - .*expansion$)/i;
 
       const steamTasks = [
-        // 2a. Steam Featured Categories (Sap ra mat, Moi ra mat, Ban chay)
-        (async () => {
+        // 2a. Steam Featured Categories (chi lay o trang 1)
+        ...(page === 1 ? [(async () => {
           try {
             const r = await fetchWithTimeout('https://store.steampowered.com/api/featuredcategories/?cc=VN&l=vietnamese', {
               headers: { 'User-Agent': UA, 'Accept': 'application/json' }
@@ -644,12 +740,13 @@ export async function onRequestGet({ request, env }) {
               }
             }
           } catch (_) {}
-        })(),
-        // 2b. Steam Popular New Releases (loc chi game chinh category1=998, bo danh gia thap < 65%)
+        })()] : []),
+        // 2b. Steam Popular New Releases (phan trang start=(page-1)*25, chi game chinh category1=998)
         (async () => {
           try {
+            const steamStart = (page - 1) * 25;
             const r = await fetchWithTimeout(
-              'https://store.steampowered.com/search/results/?query&start=0&count=25&dynamic_data=&sort_by=Released_DESC&filter=popularnew&category1=998&infinite=1&cc=VN&l=vietnamese',
+              `https://store.steampowered.com/search/results/?query&start=${steamStart}&count=25&dynamic_data=&sort_by=Released_DESC&filter=popularnew&category1=998&infinite=1&cc=VN&l=vietnamese`,
               { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
               4500
             );
@@ -676,6 +773,10 @@ export async function onRequestGet({ request, env }) {
               const relRaw = rm ? stripHtml(rm[1]) : 'Mới ra mắt';
               const priceM = block.match(/<div class="discount_final_price">([\s\S]*?)<\/div>/i);
               const priceTxt = priceM ? stripHtml(priceM[1]) : '';
+              const imgTagM = block.match(/<img[^>]+src="([^"]+)"/i);
+              const steamCover = imgTagM
+                ? decodeEntities(imgTagM[1]).replace(/capsule_sm_120(?:_alt_assets_\d+)?/i, 'capsule_616x353').replace(/\?.*$/, '')
+                : `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${aid}/header.jpg`;
               seenIds.add(aid);
               steamItems.push({
                 id: 'steam-' + aid,
@@ -683,7 +784,7 @@ export async function onRequestGet({ request, env }) {
                 title: tName,
                 gameTitle: tName,
                 url: `https://store.steampowered.com/app/${aid}/`,
-                cover: toProxy(`https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${aid}/header.jpg`),
+                cover: toProxy(steamCover),
                 date: relRaw || 'Mới ra mắt',
                 ts: Date.now() - (400000 + idx * 1000),
                 excerpt: `Game PC mới nổi bật trên Steam${pct ? ` · ${pct}% đánh giá tích cực` : ''}${priceTxt ? ` · ${priceTxt}` : ''}. Bấm để xem chi tiết, ảnh & cấu hình ngay trên web.`,
@@ -713,7 +814,7 @@ export async function onRequestGet({ request, env }) {
       tasks.push((async () => {
         try {
           const cookieVal = String(env.F95_COOKIE).includes('=') ? String(env.F95_COOKIE).trim() : `xf_user=${String(env.F95_COOKIE).trim()}`;
-          const r = await fetchWithTimeout('https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&sort=date&rows=28', {
+          const r = await fetchWithTimeout(`https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&sort=date&rows=28&page=${page}`, {
             headers: {
               'User-Agent': UA,
               'Accept': 'application/json',
@@ -763,6 +864,7 @@ export async function onRequestGet({ request, env }) {
             fields: 'id,title,released,rating,votecount,image.url,image.sexual,developers.name,description',
             sort: 'released',
             reverse: true,
+            page,
             results: 35
           })
         }, 4500);
@@ -797,8 +899,8 @@ export async function onRequestGet({ request, env }) {
       } catch (_) {}
     })());
 
-    // 3. DLsite R18 (RSS + fallback HTML trang moi phat hanh)
-    tasks.push((async () => {
+    // 3. DLsite R18 (RSS + fallback HTML trang moi phat hanh — trang 1)
+    if (page === 1) tasks.push((async () => {
       try {
         const dlFeeds = [
           'https://www.dlsite.com/maniax/new/=/rss',
@@ -899,7 +1001,7 @@ export async function onRequestGet({ request, env }) {
     tasks.push((async () => {
       try {
         const r = await fetchWithTimeout(
-          'https://store.steampowered.com/search/results/?query&start=0&count=24&dynamic_data=&sort_by=Released_DESC&category1=998&tags=12095&infinite=1&cc=VN&l=vietnamese',
+          `https://store.steampowered.com/search/results/?query&start=${(page - 1) * 24}&count=24&dynamic_data=&sort_by=Released_DESC&category1=998&tags=12095&infinite=1&cc=VN&l=vietnamese`,
           { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
           4500
         );
@@ -920,19 +1022,25 @@ export async function onRequestGet({ request, env }) {
           const relRaw = rm ? stripHtml(rm[1]) : 'Mới ra mắt';
           const revM = block.match(/data-tooltip-html="([^"]+)"/i);
           const pctM = revM && revM[1].match(/(\d+)%/);
+          const priceM = block.match(/<div class="discount_final_price">([\s\S]*?)<\/div>/i);
+          const priceTxt = priceM ? stripHtml(priceM[1]) : '';
+          const imgTagM = block.match(/<img[^>]+src="([^"]+)"/i);
+          const steamCover = imgTagM
+            ? decodeEntities(imgTagM[1]).replace(/capsule_sm_120(?:_alt_assets_\d+)?/i, 'capsule_616x353').replace(/\?.*$/, '')
+            : `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${aid}/header.jpg`;
           items.push({
             id: 'steam18-' + aid,
             appId: aid,
             title: tName,
             gameTitle: tName,
             url: `https://store.steampowered.com/app/${aid}/`,
-            cover: toProxy(`https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${aid}/header.jpg`),
+            cover: toProxy(steamCover),
             date: relRaw || 'Mới ra mắt',
             ts: Date.now() - cnt * 2000,
-            excerpt: `Game 18+ mới phát hành trên Steam${pctM ? ` · ${pctM[1]}% đánh giá tích cực` : ''}. Bấm để xem chi tiết & ảnh ngay trên web.`,
+            excerpt: `Game 18+ mới phát hành trên Steam${priceTxt ? ` · Giá VN: ${priceTxt}` : ''}${pctM ? ` · ${pctM[1]}% đánh giá tích cực` : ''}. Bấm để xem đầy đủ mô tả, bộ ảnh HD & cấu hình PC ngay tại web.`,
             source: 'Steam 18+',
             catKey: 'steam_18',
-            badge: pctM ? `${pctM[1]}% Tích cực` : 'Steam 18+',
+            badge: pctM ? `${pctM[1]}% Tích cực` : (priceTxt || 'Steam 18+'),
             isNsfw: true,
             isGameRelease: true
           });
@@ -941,8 +1049,8 @@ export async function onRequestGet({ request, env }) {
       } catch (_) {}
     })());
 
-    // 5. Itch.io NSFW Newest RSS
-    tasks.push((async () => {
+    // 5. Itch.io NSFW Newest RSS (trang 1)
+    if (page === 1) tasks.push((async () => {
       try {
         const r = await fetchWithTimeout('https://itch.io/games/newest/nsfw.xml', {
           headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
@@ -991,6 +1099,8 @@ export async function onRequestGet({ request, env }) {
   return Response.json(
     {
       mode,
+      page,
+      hasMore: items.length > 0 && page < 20,
       updatedAt: new Date().toISOString(),
       items: items.slice(0, 96)
     },

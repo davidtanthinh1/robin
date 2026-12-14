@@ -92,5 +92,37 @@ export async function onRequestGet({ request }) {
     } catch (_) {}
   }
 
+  // Fallback dac biet cho Steam game moi (2025-2026) co hash thu muc tren CDN:
+  // Goi Steam appdetails?filters=basic de lay dung header_image that
+  const steamAppM = parsed.pathname.match(/\/steam\/apps\/(\d+)\//i);
+  if (steamAppM && parsed.hostname.endsWith('steamstatic.com')) {
+    try {
+      const aid = steamAppM[1];
+      const r = await fetch(`https://store.steampowered.com/api/appdetails?appids=${aid}&filters=basic`, {
+        headers: { 'User-Agent': fetchHeaders['User-Agent'], 'Accept': 'application/json' }
+      });
+      if (r && r.ok) {
+        const d = await r.json();
+        const realImg = d && d[aid] && d[aid].success && d[aid].data && (d[aid].data.header_image || d[aid].data.capsule_image);
+        if (realImg) {
+          const up2 = await fetch(realImg, { headers: fetchHeaders, redirect: 'follow' });
+          if (up2 && up2.ok) {
+            const ct2 = up2.headers.get('content-type') || 'image/jpeg';
+            if (ct2.startsWith('image/')) {
+              return new Response(up2.body, {
+                status: 200,
+                headers: {
+                  'Content-Type': ct2,
+                  'Cache-Control': 'public, max-age=86400',
+                  'Access-Control-Allow-Origin': '*'
+                }
+              });
+            }
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
   return new Response('Fetch failed', { status: 502 });
 }
