@@ -117,6 +117,54 @@ export async function onRequestGet({ request, env }) {
   const csItems = [];
 
   const tasks = [];
+  const vndbItems = [];
+
+  // 2b. VNDB Kana API (50.000+ Visual Novel / Ren'Py / Indie — khong bao gio lan ban dich fan, kem anh + diem danh gia)
+  tasks.push((async () => {
+    try {
+      const r = await fetch('https://api.vndb.org/kana/vn', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': headers['User-Agent']
+        },
+        body: JSON.stringify({
+          filters: ['search', '=', q],
+          fields: 'title,rating,released,image.url,screenshots.url,developers.name',
+          results: 10
+        })
+      });
+      if (!r.ok) return;
+      const d = await r.json();
+      const rows = (d && Array.isArray(d.results)) ? d.results : [];
+      for (const g of rows) {
+        const screens = [];
+        if (g.image && g.image.url) screens.push(g.image.url);
+        if (Array.isArray(g.screenshots)) {
+          for (const sc of g.screenshots) {
+            if (sc.url && !screens.includes(sc.url)) screens.push(sc.url);
+            if (screens.length >= 10) break;
+          }
+        }
+        const dev = (Array.isArray(g.developers) && g.developers[0] && g.developers[0].name) ? g.developers[0].name : '';
+        const star5 = g.rating ? Math.round((Number(g.rating) / 20) * 10) / 10 : 0;
+        vndbItems.push({
+          title: g.title || '',
+          thumb: (g.image && g.image.url) ? g.image.url : '',
+          screenshots: screens,
+          series: dev,
+          engine: "Ren'Py",
+          genre: 'Visual Novel',
+          meta: 0,
+          communityRating: star5,
+          steamReview: star5 > 0 ? `★ ${star5}/5 VNDB` : 'VNDB Catalog',
+          year: g.released ? String(g.released).slice(0, 4) : '',
+          source: 'VNDB Live'
+        });
+      }
+    } catch (_) {}
+  })());
+
 
   // 1. Steam Store Search
   tasks.push((async () => {
@@ -293,7 +341,7 @@ export async function onRequestGet({ request, env }) {
 
   await Promise.allSettled(tasks);
 
-  for (const list of [f95Items, steamItems, rawgItems, itchItems, csItems]) {
+  for (const list of [vndbItems, f95Items, steamItems, rawgItems, itchItems, csItems]) {
     for (const it of list) addItem(it);
   }
 

@@ -6,7 +6,8 @@ const ALLOWED_HOSTS = [
   'f95zone.to',
   'itch.zone',
   'rawg.io',
-  'cheapshark.com'
+  'cheapshark.com',
+  'vndb.org'
 ];
 
 function isAllowedHost(hostname) {
