@@ -1,0 +1,133 @@
+// Cloudflare Pages Function: /api/site-data
+// Dong bo Runtime toan bo Kho Game, Tin Game tu viet & Giao dien/Donate cho khach truy cap bang Cloudflare KV (ROBIN_KV)
+// Chi Admin co mat khau (ADMIN_PASS trong Cloudflare Environment Variables) moi duoc ghi du lieu.
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+  'Pragma': 'no-cache'
+};
+
+function jsonResp(data, status = 200) {
+  return Response.json(data, { status, headers: NO_STORE_HEADERS });
+}
+
+function getExpectedPass(env) {
+  const configured = env && env.ADMIN_PASS ? String(env.ADMIN_PASS).trim() : '';
+  return {
+    pass: configured || 'robin2026',
+    usingDefaultPass: !configured
+  };
+}
+
+export async function onRequestGet({ request, env }) {
+  if (!env || !env.ROBIN_KV) {
+    return jsonResp({ mode: 'local', updatedAt: null });
+  }
+  const url = new URL(request.url);
+  const metaOnly = url.searchParams.get('meta') === '1';
+
+  const metaRaw = await env.ROBIN_KV.get('site_meta', 'json').catch(() => null);
+  const meta = (metaRaw && typeof metaRaw === 'object') ? metaRaw : null;
+
+  if (metaOnly) {
+    return jsonResp({
+      mode: 'cloud',
+      updatedAt: meta ? (meta.updatedAt || null) : null,
+      gameCount: meta ? (Number(meta.gameCount) || 0) : 0,
+      newsCount: meta ? (Number(meta.newsCount) || 0) : 0
+    });
+  }
+
+  if (!meta || !meta.updatedAt) {
+    return jsonResp({ mode: 'cloud', updatedAt: null, games: null, news: null, ui: null });
+  }
+
+  const [gamesRaw, newsRaw, uiRaw] = await Promise.all([
+    env.ROBIN_KV.get('site_games', 'json').catch(() => null),
+    env.ROBIN_KV.get('site_news', 'json').catch(() => null),
+    env.ROBIN_KV.get('site_ui', 'json').catch(() => null)
+  ]);
+
+  return jsonResp({
+    mode: 'cloud',
+    updatedAt: meta.updatedAt,
+    games: Array.isArray(gamesRaw) ? gamesRaw : null,
+    news: Array.isArray(newsRaw) ? newsRaw : null,
+    ui: (uiRaw && typeof uiRaw === 'object') ? uiRaw : null
+  });
+}
+
+export async function onRequestPost({ request, env }) {
+  let body = {};
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResp({ ok: false, error: 'Dữ liệu JSON không hợp lệ.' }, 400);
+  }
+
+  const { pass: expectedPass, usingDefaultPass } = getExpectedPass(env);
+  const providedPass = String(request.headers.get('X-Admin-Pass') || body.password || '').trim();
+
+  if (!providedPass || providedPass !== expectedPass) {
+    return jsonResp({ ok: false, error: 'Sai mật khẩu quản trị!' }, 401);
+  }
+
+  if (body.action === 'verify_admin') {
+    return jsonResp({
+      ok: true,
+      mode: (env && env.ROBIN_KV) ? 'cloud' : 'local',
+      usingDefaultPass
+    });
+  }
+
+  if (!env || !env.ROBIN_KV) {
+    return jsonResp({
+      ok: false,
+      mode: 'local',
+      error: 'Chưa gắn ROBIN_KV trong Cloudflare Pages Settings -> Functions -> KV namespace bindings.'
+    }, 503);
+  }
+
+  if (body.action === 'publish_all') {
+    const games = Array.isArray(body.games) ? body.games : [];
+    const news = Array.isArray(body.news) ? body.news : [];
+    const ui = (body.ui && typeof body.ui === 'object') ? body.ui : {};
+    const updatedAt = new Date().toISOString();
+
+    const gamesJson = JSON.stringify(games);
+    const newsJson = JSON.stringify(news);
+    const uiJson = JSON.stringify(ui);
+
+    // Kiem tra gioi han 24MB/key cua Cloudflare KV
+    if (gamesJson.length > 24 * 1024 * 1024) {
+      return jsonResp({
+        ok: false,
+        error: 'Dung lượng danh sách Game vượt quá 24MB (nên dùng link ảnh URL thay vì ảnh Base64 quá nặng).'
+      }, 413);
+    }
+
+    const meta = {
+      updatedAt,
+      gameCount: games.length,
+      newsCount: news.length
+    };
+
+    await Promise.all([
+      env.ROBIN_KV.put('site_games', gamesJson),
+      env.ROBIN_KV.put('site_news', newsJson),
+      env.ROBIN_KV.put('site_ui', uiJson),
+      env.ROBIN_KV.put('site_meta', JSON.stringify(meta))
+    ]);
+
+    return jsonResp({
+      ok: true,
+      mode: 'cloud',
+      updatedAt,
+      gameCount: games.length,
+      newsCount: news.length,
+      usingDefaultPass
+    });
+  }
+
+  return jsonResp({ ok: false, error: 'Hành động không hợp lệ.' }, 400);
+}
