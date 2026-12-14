@@ -6305,6 +6305,24 @@
       };
       const initIsNsfw = !!(_nsfwCb && _nsfwCb.checked);
       window.renderEditorGenresBox(game.genres || [], initIsNsfw);
+      const _gBox = document.getElementById('editGenresBox');
+      if (_gBox && !_gBox.dataset.cbHighlightBound) {
+        _gBox.dataset.cbHighlightBound = '1';
+        _gBox.addEventListener('change', (ev) => {
+          const cb = ev.target.closest('.edit-genre-cb');
+          if (!cb) return;
+          const lbl = cb.closest('label');
+          if (!lbl) return;
+          const isNsfwNow = !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked);
+          lbl.classList.remove('border-amber-400/60', 'bg-amber-500/10', 'border-rose-400/60', 'bg-rose-500/10', 'border-subtle');
+          if (cb.checked) {
+            if (isNsfwNow) lbl.classList.add('border-rose-400/60', 'bg-rose-500/10');
+            else lbl.classList.add('border-amber-400/60', 'bg-amber-500/10');
+          } else {
+            lbl.classList.add('border-subtle');
+          }
+        });
+      }
       if (_nsfwCb && !_nsfwCb.dataset.genreBound) {
         _nsfwCb.dataset.genreBound = '1';
         _nsfwCb.addEventListener('change', () => {
@@ -7553,24 +7571,71 @@
 
     function applyGenresToEditor(genreStr, engineVal, sourceVal) {
       const tags = splitGenreTags(genreStr || '');
-      const joined = normText(tags.join(' ') + ' ' + (genreStr || ''));
+      const normTags = tags.map((t) => normText(t)).filter(Boolean);
+      const joined = ' ' + normText(tags.join(' , ') + ' , ' + (genreStr || '')) + ' ';
+      const hasKw = (kws) => kws.some((kw) => {
+        const nk = normText(kw);
+        if (!nk) return false;
+        return normTags.some((t) => t === nk || t.includes(nk)) || joined.includes(nk);
+      });
+
+      const nsfwCb = document.getElementById('editIsNsfw');
+      const isNsfwFlag = !!(nsfwCb && nsfwCb.checked);
       const matchedKeys = [];
-      const rules = [
-        ['RPG', ['rpg', 'nhap vai', 'jrpg', 'arpg', 'crpg']],
-        ['Hành Động', ['hanh dong', 'action', 'hack', 'slash', 'souls', 'shooter', 'ban sung', 'doi khang', 'fighting']],
-        ['Phiêu Lưu', ['phieu luu', 'adventure', 'the gioi mo', 'open world', 'kham pha']],
-        ['Kinh Dị', ['kinh di', 'horror', 'sinh ton', 'survival']],
-        ['Chiến Thuật', ['chien thuat', 'strategy', 'tactical', 'turn-based', 'theo luot']],
-        ['Visual Novel', ['visual novel', 'tieu thuyet', 'dating', 'hen ho', 'otome', 'galgame', 'anime']],
-        ['Mô Phỏng', ['mo phong', 'simulation', 'sim', 'quan ly', 'xay dung', 'farming']]
-      ];
-      rules.forEach(([key, kws]) => {
-        if (kws.some((k) => joined.includes(k))) matchedKeys.push(key);
-      });
-      if (!matchedKeys.length) matchedKeys.push('Phiêu Lưu');
-      document.querySelectorAll('#editGenresBox input[type="checkbox"]').forEach((cb) => {
-        cb.checked = matchedKeys.includes(cb.value);
-      });
+      const addKey = (k) => { if (k && !matchedKeys.includes(k)) matchedKeys.push(k); };
+
+      if (isNsfwFlag) {
+        F95_GENRES_LIST.forEach((item) => {
+          const candidates = [item.key, item.vi, item.en].filter(Boolean);
+          if (hasKw(candidates)) addKey(item.key);
+        });
+      } else {
+        const sfwRules = [
+          ['Phiêu Lưu', ['phieu luu', 'adventure', 'kham pha', 'exploration']],
+          ['Hành Động', ['hanh dong', 'action', 'beat em up', 'fighting', 'doi khang']],
+          ['RPG', ['nhap vai', 'role-playing', 'role playing', 'crpg', 'rpg']],
+          ['JRPG', ['jrpg']],
+          ['Nhập Vai Hành Động', ['nhap vai hanh dong', 'action rpg', 'arpg']],
+          ['Thế Giới Mở', ['the gioi mo', 'open world', 'sandbox']],
+          ['Kinh Dị', ['kinh di', 'horror', 'survival horror']],
+          ['Kinh Dị Tâm Lý', ['kinh di tam ly', 'psychological horror']],
+          ['Sinh Tồn', ['sinh ton', 'survival']],
+          ['Chiến Thuật', ['chien thuat', 'strategy', 'tactical', 'rts', '4x']],
+          ['Theo Lượt', ['theo luot', 'turn-based', 'turn based']],
+          ['Visual Novel', ['visual novel', 'tieu thuyet truc quan', 'otome', 'galgame', 'kinetic novel']],
+          ['FMV / Điện Ảnh', ['fmv', 'dien anh tuong tac', 'interactive movie', 'full motion video']],
+          ['Mô Phỏng', ['mo phong', 'simulation', 'dating sim', 'life sim']],
+          ['Bắn Súng', ['ban sung', 'shooter', 'fps', 'tps']],
+          ['Chặt Chém', ['chat chem', 'hack and slash', 'hack & slash', 'musou', 'character action']],
+          ['Souls-like', ['souls-like', 'soulslike']],
+          ['Metroidvania', ['metroidvania']],
+          ['Roguelike', ['roguelike', 'roguelite']],
+          ['Trinh Thám', ['trinh tham', 'detective', 'mystery', 'bi an', 'investigation']],
+          ['Giải Đố', ['giai do', 'puzzle']],
+          ['Cốt Truyện Sâu', ['cot truyen sau', 'story rich', 'narrative', 'choices matter', 'nhieu ket thuc']],
+          ['Lãng Mạn', ['lang man', 'romance', 'dating', 'hen ho']],
+          ['Hài Hước', ['hai huoc', 'comedy', 'funny']],
+          ['Khoa Học Viễn Tưởng', ['khoa hoc vien tuong', 'sci-fi', 'scifi', 'science fiction']],
+          ['Giả Tưởng', ['gia tuong', 'fantasy', 'dark fantasy']],
+          ['Cyberpunk', ['cyberpunk']],
+          ['Kiếm Hiệp', ['kiem hiep', 'tien hiep', 'wuxia', 'xianxia', 'vo hiep', 'martial arts']],
+          ['Nông Trại', ['nong trai', 'doi thuong', 'slice of life', 'farming', 'cozy', 'wholesome']],
+          ['Xây Dựng', ['xay dung', 'quan ly', 'city builder', 'base building', 'management', 'colony sim']],
+          ['Indie', ['indie']]
+        ];
+        sfwRules.forEach(([key, kws]) => {
+          if (hasKw(kws)) addKey(key);
+        });
+      }
+
+      if (!matchedKeys.length) addKey(isNsfwFlag ? 'Visual Novel' : 'Phiêu Lưu');
+      if (typeof window.renderEditorGenresBox === 'function') {
+        window.renderEditorGenresBox(matchedKeys, isNsfwFlag);
+      } else {
+        document.querySelectorAll('#editGenresBox input[type="checkbox"]').forEach((cb) => {
+          cb.checked = matchedKeys.includes(cb.value);
+        });
+      }
       const featureList = [
         ...tags,
         ...(engineVal && engineVal !== 'Khác' ? [engineVal] : []),
