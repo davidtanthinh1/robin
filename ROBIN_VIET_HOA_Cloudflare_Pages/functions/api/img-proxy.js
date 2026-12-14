@@ -1,14 +1,19 @@
 // Cloudflare Pages Function: /api/img-proxy?url=<encoded_image_url>
-// Proxy anh game qua Cloudflare Edge + tu dong doi mirror Steam CDN neu bi chan/loi
+// Proxy anh game & tin game qua Cloudflare Edge + tu dong doi mirror Steam CDN neu bi chan/loi
 const ALLOWED_HOSTS = [
   'steamstatic.com',
   'steampowered.com',
   'f95zone.to',
   'itch.zone',
+  'itch.io',
   'rawg.io',
   'cheapshark.com',
   'vndb.org',
-  'metacritic.com'
+  'metacritic.com',
+  'vietgame.asia',
+  'dlsite.jp',
+  'dlsite.com',
+  'ytimg.com'
 ];
 
 function isAllowedHost(hostname) {
@@ -41,6 +46,10 @@ export async function onRequestGet({ request }) {
   };
   if (parsed.hostname.endsWith('f95zone.to')) {
     fetchHeaders['Referer'] = 'https://f95zone.to/';
+  } else if (parsed.hostname.endsWith('vietgame.asia')) {
+    fetchHeaders['Referer'] = 'https://vietgame.asia/';
+  } else if (parsed.hostname.endsWith('dlsite.jp') || parsed.hostname.endsWith('dlsite.com')) {
+    fetchHeaders['Referer'] = 'https://www.dlsite.com/';
   }
 
   // Tao danh sach mirror neu la Steam CDN

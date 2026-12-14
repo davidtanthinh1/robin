@@ -3254,22 +3254,71 @@
                 ` : bodyHtml ? `
                   <div class="robin-reader-body">${bodyHtml}</div>
                 ` : `
-                  <div class="space-y-4">
-                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-bold text-emerald-300">
-                      <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-                      <span>Tóm tắt chọn lọc · Nguồn: ${escapeHtml((cached && cached.sourceLabel) || item.source || 'Trang gốc')}</span>
+                  <div class="space-y-6">
+                    <!-- Thanh thong tin nhanh bai viet -->
+                    <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+                        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                        <span>Điểm tin chọn lọc · ${escapeHtml((cached && cached.sourceLabel) || item.source || 'Trang gốc')}</span>
+                      </span>
+                      ${meta.readMinutes ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.04] border border-subtle text-slate-300"><i data-lucide="clock" class="w-3 h-3 text-amber-400"></i> ~${meta.readMinutes} phút đọc</span>` : ''}
+                      ${meta.photoCount > 0 ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.04] border border-subtle text-slate-300"><i data-lucide="image" class="w-3 h-3 text-sky-400"></i> ${meta.photoCount} ảnh trong bài gốc</span>` : ''}
+                      ${Array.isArray(meta.youtubeIds) && meta.youtubeIds.length ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-300"><i data-lucide="play-circle" class="w-3 h-3"></i> Có Trailer</span>` : ''}
                     </div>
-                    <p class="text-sm sm:text-base text-slate-200 leading-relaxed">${escapeHtml(excerpt || 'Bấm nút bên dưới để đọc nội dung đầy đủ từ trang gốc.')}</p>
+
+                    <!-- Phan mo dau / tom tat chinh -->
+                    <div class="space-y-3 text-[15px] text-slate-200 leading-relaxed">
+                      ${Array.isArray(meta.leadParagraphs) && meta.leadParagraphs.length
+                        ? meta.leadParagraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')
+                        : `<p>${escapeHtml(excerpt || 'Bấm nút bên dưới để đọc nội dung đầy đủ từ trang gốc.')}</p>`}
+                    </div>
+
+                    <!-- Muc luc cac y chinh trong bai goc (khong copy toan van) -->
+                    ${Array.isArray(meta.outline) && meta.outline.length ? `
+                      <div class="rounded-2xl bg-surface-2/75 border border-subtle p-4 sm:p-5 space-y-3">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-2">
+                          <i data-lucide="list-checks" class="w-4 h-4"></i>
+                          <span>Các ý chính trong bài viết</span>
+                        </div>
+                        <ul class="space-y-2.5">
+                          ${meta.outline.map((h, idx) => `
+                            <li class="flex items-start gap-3 text-sm text-slate-200">
+                              <span class="w-6 h-6 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-black inline-flex items-center justify-center shrink-0 mt-0.5">${String(idx + 1).padStart(2, '0')}</span>
+                              <span class="leading-snug font-semibold">${escapeHtml(h)}</span>
+                            </li>
+                          `).join('')}
+                        </ul>
+                      </div>
+                    ` : ''}
+
+                    <!-- Trailer YouTube cong khai neu bai co nhung -->
+                    ${Array.isArray(meta.youtubeIds) && meta.youtubeIds.length ? `
+                      <div class="space-y-2.5">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
+                          <i data-lucide="youtube" class="w-4 h-4"></i>
+                          <span>Trailer / Video liên quan</span>
+                        </div>
+                        ${meta.youtubeIds.map((yid) => `
+                          <div class="robin-reader-video">
+                            <iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(yid)}" title="YouTube Trailer" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+                          </div>
+                        `).join('')}
+                      </div>
+                    ` : ''}
+
                     ${cached && cached.error ? `<p class="text-xs text-amber-300/90">${escapeHtml(cached.error)}</p>` : ''}
-                    <div class="pt-2 flex flex-wrap items-center gap-3">
-                      <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="btn-accent inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold shadow-lg">
-                        <span>Đọc bài đầy đủ tại ${escapeHtml((cached && cached.sourceLabel) || item.source || 'trang gốc')}</span>
+
+                    <!-- Nut doc toan van & hanh dong -->
+                    <div class="rounded-2xl bg-gradient-to-r from-amber-500/10 via-sky-500/5 to-transparent border border-amber-400/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div class="space-y-1">
+                        <div class="text-sm font-extrabold text-white">Muốn xem toàn bộ bài viết &amp; hình ảnh chi tiết?</div>
+                        <p class="text-xs text-slate-400">Mở trực tiếp bài gốc tại ${escapeHtml((cached && cached.sourceLabel) || item.source || 'trang nguồn')} để ủng hộ tác giả, sau đó quay lại bình luận cùng cộng đồng ROBIN bên dưới.</p>
+                      </div>
+                      <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="btn-accent inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold shadow-lg shrink-0">
+                        <span>Đọc toàn văn</span>
                         <i data-lucide="external-link" class="w-4 h-4"></i>
                       </a>
                     </div>
-                    <p class="text-[11px] text-muted pt-2 border-t border-[#1e232e]">
-                      ROBIN VIỆT HÓA chỉ hiển thị tóm tắt để tôn trọng bản quyền tác giả. Bạn có thể bấm nút trên để đọc toàn văn tại trang gốc, hoặc bình luận trao đổi ngay bên dưới.
-                    </p>
                   </div>
                 `}
               </div>

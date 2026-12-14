@@ -334,12 +334,51 @@ async function handleDetailRequest(url, env) {
         const authorM = html.match(/class="[^"]*article-header__bylines[^"]*"[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i)
           || html.match(/<meta[^>]+name="author"[^>]+content="([^"]+)"/i);
 
-        // Chi lay metadata & tom tat ngan (og:description) de ton trong ban quyen Vietgame.asia
+        // Che do tom tat giau thong tin nhung ton trong ban quyen (khong copy toan van bai bao):
+        // Lay metadata, 2 doan mo dau ngan, muc luc cac y chinh (h2/h3), thoi luong doc, so anh & trailer YouTube cong khai
         const artM = html.match(/<article[^>]*class="[^"]*\barticle\b[^"]*"[^>]*>([\s\S]*?)<\/article>/i);
         const artScope = artM ? artM[1] : html;
+        const cleanScope = artScope
+          .replace(/<header[^>]*class="[^"]*article-header[^"]*"[^>]*>[\s\S]*?<\/header>/gi, '')
+          .replace(/<div[^>]*class="[^"]*ad-banner[^"]*"[^>]*>[\s\S]*?<\/div>/gi, '')
+          .replace(/<aside[^>]*class="[^"]*ad-slot[^"]*"[^>]*>[\s\S]*?<\/aside>/gi, '')
+          .replace(/<section[^>]*class="[^"]*author-card[^"]*"[^>]*>[\s\S]*?<\/section>/gi, '');
+
         const coverRaw = ogImgM ? normVietgameImg(ogImgM[1]) : '';
         const tags = [...artScope.matchAll(/<a[^>]+href="\/tag\/[^"]+"[^>]*>([\s\S]*?)<\/a>/gi)]
           .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 8);
+
+        // Muc luc cac y chinh tu H2/H3
+        const outline = [...cleanScope.matchAll(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/gi)]
+          .map((x) => stripHtml(x[1]).replace(/^[+•\-–—\s]+/, '').trim())
+          .filter((t) => t.length >= 4 && !/^(bài viết liên quan|tin liên quan|bình luận|chia sẻ)$/i.test(t))
+          .slice(0, 8);
+
+        // 1-2 doan mo dau ngan (gioi han <= 460 ky tu)
+        const allPs = [...cleanScope.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
+          .map((x) => stripHtml(x[1]).trim())
+          .filter((p) => p.length >= 35 && !/^ảnh[:\s]/i.test(p));
+        const leadParagraphs = [];
+        let leadChars = 0;
+        for (const p of allPs) {
+          if (leadParagraphs.length >= 2) break;
+          if (leadChars + p.length > 480 && leadParagraphs.length > 0) break;
+          leadParagraphs.push(p.length > 360 ? p.slice(0, 357) + '...' : p);
+          leadChars += p.length;
+        }
+
+        // Uoc tinh thoi luong doc & so anh minh hoa trong bai goc
+        const wordCount = stripHtml(cleanScope).split(/\s+/).filter(Boolean).length;
+        const readMinutes = Math.max(1, Math.round(wordCount / 220));
+        const photoCount = (cleanScope.match(/<figure[^>]*class="[^"]*article-image/gi) || []).length
+          || Math.max(0, (cleanScope.match(/<img\b/gi) || []).length - 1);
+
+        // Trailer YouTube cong khai (neu co nhung trong bai)
+        const ytSet = new Set();
+        for (const ym of cleanScope.matchAll(/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/gi)) {
+          ytSet.add(ym[1]);
+        }
+        const youtubeIds = [...ytSet].slice(0, 2);
 
         return Response.json({
           kind: 'summary_only',
@@ -352,7 +391,14 @@ async function handleDetailRequest(url, env) {
           sourceUrl: targetUrl,
           bodyHtml: '',
           images: [],
-          meta: { tags }
+          meta: {
+            tags,
+            outline,
+            leadParagraphs,
+            readMinutes,
+            photoCount,
+            youtubeIds
+          }
         }, { headers: { 'Cache-Control': 'public, max-age=600' } });
       }
     } catch (_) {}
