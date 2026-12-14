@@ -1727,19 +1727,19 @@
             </button>
             ${canEdit ? `<button type="button" data-edit-game="${g.id}" class="absolute bottom-2.5 right-2.5 px-2 py-1 rounded-md bg-amber-400 text-slate-950 font-bold text-[10px] shadow-lg flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i>Sửa</button>` : ''}
           </div>
-          <div class="p-3 flex flex-col flex-1 justify-between gap-2 bg-surface">
+          <div class="p-4 flex flex-col flex-1 justify-between gap-2.5 bg-surface">
             <div>
-              <h3 class="text-[13px] font-bold text-white leading-snug line-clamp-1 group-hover:text-amber-300 transition-colors">${escapeHtml(g.title)}</h3>
-              <div class="text-[11px] text-muted line-clamp-1 mt-0.5">${escapeHtml(g.developer || 'ROBIN VIỆT HÓA')}</div>
+              <h3 class="text-[15px] font-extrabold text-white leading-snug line-clamp-2 group-hover:text-amber-300 transition-colors">${escapeHtml(g.title)}</h3>
+              <div class="text-xs text-muted line-clamp-1 mt-1">${escapeHtml(g.developer || 'ROBIN VIỆT HÓA')}</div>
             </div>
-            <div class="space-y-1 pt-1 border-t border-[#1e222b] text-[11px]">
+            <div class="space-y-1.5 pt-2 border-t border-[#1e222b] text-xs">
               <div class="flex items-center justify-between gap-2">
-                <div class="truncate">${ratingHtml}</div>
-                <div class="font-bold text-slate-200 shrink-0">${escapeHtml(g.version || 'v1.0')}</div>
+                <div class="shrink-0">${ratingHtml}</div>
+                <div class="font-bold text-slate-200 truncate text-right" title="${escapeHtml(g.version || 'v1.0')}">${escapeHtml(String(g.version || 'v1.0').split('·')[0].trim())}</div>
               </div>
-              <div class="flex items-center justify-between gap-2 text-[10.5px] text-muted">
+              <div class="flex items-center justify-between gap-2 text-[11.5px] text-muted">
                 <span class="truncate">${escapeHtml(g.releaseFull || g.releaseDate || '2026')}</span>
-                <span class="shrink-0 text-slate-400 font-medium">${escapeHtml(g.engine || 'PC')}</span>
+                <span class="shrink-0 text-slate-300 font-semibold">${escapeHtml(g.engine || 'PC')}</span>
               </div>
             </div>
           </div>
@@ -2040,8 +2040,8 @@
                 <span>Xem tất cả (${state.games.length})</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
               </button>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-              ${state.games.slice(0, 10).map((g) => renderGameCard(g)).join('')}
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+              ${state.games.slice(0, 12).map((g) => renderGameCard(g)).join('')}
             </div>
           </section>
         </div>`;
@@ -2170,7 +2170,7 @@
                 </div>
               ` : (state.browseViewMode === 'list'
                 ? `<div class="space-y-3">${list.map((g) => renderGameListRow(g)).join('')}</div>`
-                : `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">${list.map((g) => renderGameCard(g)).join('')}</div>`
+                : `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">${list.map((g) => renderGameCard(g)).join('')}</div>`
               )}
             </div>
           </div>
@@ -2245,12 +2245,12 @@
               </button>
             </div>
           ` : `
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
               ${filtered.map(({ game: g, meta }) => {
                 const rStats = getGameRatingStats(g.id);
                 return `
                   <div class="gsl-game-card overflow-hidden flex flex-col">
-                    <div class="relative aspect-[3/4] bg-black overflow-hidden cursor-pointer" data-open-game="${g.id}">
+                    <div class="relative aspect-video bg-black overflow-hidden cursor-pointer" data-open-game="${g.id}">
                       ${g.cover ? `<img src="${toFastSrc(g.cover)}" alt="${escapeHtml(g.title)}" loading="lazy" class="card-img w-full h-full object-cover" />` : ''}
                       <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/85 to-transparent"></div>
                       <div class="absolute top-2.5 left-2.5"><span class="gsl-badge-active">ĐÃ VIỆT HÓA</span></div>
