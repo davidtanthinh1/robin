@@ -716,8 +716,25 @@ function detectEngineFromSteam(data, spyTags, cmdApp, title) {
   return '';
 }
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   const url = new URL(request.url);
+  const skipCache = url.searchParams.get('refresh') === '1';
+  const cache = (typeof caches !== 'undefined' && caches.default) ? caches.default : null;
+  const cacheKey = new Request(url.toString(), { method: 'GET' });
+  if (cache && !skipCache) {
+    const cached = await cache.match(cacheKey).catch(() => null);
+    if (cached) return cached;
+  }
+  const sendCachedJson = (payload) => {
+    const resp = Response.json(payload, {
+      headers: { 'Cache-Control': 'public, max-age=1800, s-maxage=43200' }
+    });
+    if (cache && payload && Array.isArray(payload.screenshots) && payload.screenshots.length) {
+      const pPut = cache.put(cacheKey, resp.clone()).catch(() => {});
+      if (typeof waitUntil === 'function') waitUntil(pPut);
+    }
+    return resp;
+  };
   let appId = (url.searchParams.get('appId') || '').trim();
   const title = (url.searchParams.get('title') || '').trim();
   const engine = (url.searchParams.get('engine') || '').trim().toLowerCase();
@@ -781,7 +798,7 @@ export async function onRequestGet({ request, env }) {
           filters: ['search', '=', title],
           fields: genresOnly
             ? 'id,title,released,devstatus,description,languages,extlinks.url,extlinks.label,developers.name,developers.extlinks.url,developers.extlinks.label,image.sexual,tags.name,tags.rating,tags.category'
-            : 'id,title,rating,released,devstatus,description,languages,extlinks.url,extlinks.label,developers.name,developers.extlinks.url,developers.extlinks.label,image.url,image.sexual,screenshots.url,screenshots.sexual,tags.name,tags.rating,tags.category',
+            : 'id,title,rating,released,devstatus,description,languages,extlinks.url,extlinks.label,developers.name,developers.extlinks.url,developers.extlinks.label,image.url,image.sexual,screenshots.thumbnail,screenshots.url,screenshots.sexual,tags.name,tags.rating,tags.category',
           results: 5
         })
       });
@@ -805,7 +822,7 @@ export async function onRequestGet({ request, env }) {
         }
         if (Array.isArray(best.screenshots)) {
           for (const sc of best.screenshots) {
-            pushImg(sc.url);
+            pushImg(sc.thumbnail || sc.url);
             if (Number(sc.sexual) >= 0.5) isNsfw = true;
             if (screenshots.length >= 15) break;
           }
@@ -1077,13 +1094,19 @@ export async function onRequestGet({ request, env }) {
       } catch (_) {}
     };
 
-    await parseF95Thread();
+    await Promise.all([
+      parseF95Thread(),
+      fetchFromVndb(false)
+    ]);
+    if (f95RawTags.length || collectedVnTags.length) {
+      genre = buildF95Genres(f95RawTags, collectedVnTags, 12);
+    }
     if (!storageSize) {
       const itchLink = devLinks.find((l) => l && l.type === 'itch' && l.url && /itch\.io/i.test(l.url));
       if (itchLink) {
         try {
           const ctrl = new AbortController();
-          const tm = setTimeout(() => ctrl.abort(), 1800);
+          const tm = setTimeout(() => ctrl.abort(), 900);
           const ir = await fetch(itchLink.url, { headers: { 'User-Agent': UA, 'Accept': 'text/html' }, signal: ctrl.signal });
           clearTimeout(tm);
           if (ir && ir.ok) {
@@ -1109,9 +1132,7 @@ export async function onRequestGet({ request, env }) {
       if (f95Views > 0) statParts.push(`${fmtCompactNum(f95Views)} xem`);
       if (statParts.length) steamReview = `${statParts.join(' · ')} F95`;
     }
-    // Neu F95Zone khong lay du anh (VD: cookie het han), lay them anh tu VNDB de khong bi trong anh!
-    await fetchFromVndb(screenshots.length >= 6);
-    return Response.json(
+    return sendCachedJson(
       {
         appId: '', screenshots: screenshots.slice(0, 15), meta: 0, genre, engine: '', isNsfw: true,
         steamReview, communityRating,
@@ -1467,7 +1488,7 @@ export async function onRequestGet({ request, env }) {
     }
   } catch (_) {}
 
-  return Response.json(
+  return sendCachedJson(
     {
       appId: appId || '',
       screenshots: screenshots.slice(0, 15),
