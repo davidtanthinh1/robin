@@ -792,39 +792,41 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-muted mb-1">Engine</label>
-            <select id="editEngine" class="w-full bg-surface-2 border border-subtle rounded-lg px-2 py-2 text-xs text-white">
-              <option value="UE5">UE5</option>
-              <option value="UE4">UE4</option>
-              <option value="UE3">UE3</option>
-              <option value="Unreal Engine">Unreal Engine</option>
-              <option value="Unity">Unity</option>
-              <option value="Godot">Godot</option>
-              <option value="GameMaker">GameMaker</option>
-              <option value="RE Engine">RE Engine</option>
-              <option value="Anvil">Anvil</option>
-              <option value="Frostbite">Frostbite</option>
-              <option value="Creation Engine">Creation Engine</option>
-              <option value="REDengine">REDengine</option>
-              <option value="RAGE">RAGE</option>
-              <option value="Source / Source 2">Source / Source 2</option>
-              <option value="CryEngine">CryEngine</option>
-              <option value="Decima">Decima</option>
-              <option value="Snowdrop">Snowdrop</option>
-              <option value="id Tech">id Tech</option>
-              <option value="Dragon Engine">Dragon Engine</option>
-              <option value="MT Framework">MT Framework</option>
-              <option value="Katana Engine">Katana Engine</option>
-              <option value="Falcom Engine">Falcom Engine</option>
-              <option value="Luminous">Luminous</option>
-              <option value="PhyreEngine">PhyreEngine</option>
-              <option value="Ren'Py">Ren'Py</option>
-              <option value="RPG Maker">RPG Maker</option>
-              <option value="Wolf RPG">Wolf RPG</option>
-              <option value="KiriKiri">KiriKiri</option>
-              <option value="Tyrano">Tyrano</option>
-              <option value="HTML5 / JS">HTML5 / JS</option>
-              <option value="Khác">Khác</option>
-            </select>
+            <input id="editEngine" type="text" list="editEngineList" placeholder="Chọn hoặc tự gõ Engine..." autocomplete="off" class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" />
+            <datalist id="editEngineList">
+              <option value="UE5"></option>
+              <option value="UE4"></option>
+              <option value="UE3"></option>
+              <option value="Unreal Engine"></option>
+              <option value="Unity"></option>
+              <option value="Godot"></option>
+              <option value="GameMaker"></option>
+              <option value="RE Engine"></option>
+              <option value="Anvil"></option>
+              <option value="Frostbite"></option>
+              <option value="Creation Engine"></option>
+              <option value="REDengine"></option>
+              <option value="RAGE"></option>
+              <option value="Source / Source 2"></option>
+              <option value="CryEngine"></option>
+              <option value="Decima"></option>
+              <option value="Snowdrop"></option>
+              <option value="id Tech"></option>
+              <option value="Dragon Engine"></option>
+              <option value="MT Framework"></option>
+              <option value="Katana Engine"></option>
+              <option value="Falcom Engine"></option>
+              <option value="Luminous"></option>
+              <option value="PhyreEngine"></option>
+              <option value="GFD Engine"></option>
+              <option value="Ren'Py"></option>
+              <option value="RPG Maker"></option>
+              <option value="Wolf RPG"></option>
+              <option value="KiriKiri"></option>
+              <option value="Tyrano"></option>
+              <option value="HTML5 / JS"></option>
+              <option value="Khác"></option>
+            </datalist>
           </div>
           <div><label class="block text-xs font-semibold text-muted mb-1">Điểm số</label><input id="editScore" type="text" placeholder="90 / 4.9 / 97%" class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
           <div><label class="block text-xs font-semibold text-muted mb-1">Dung lượng</label><input id="editSize" type="text" placeholder="-- MB" class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
@@ -6366,7 +6368,7 @@
       document.getElementById('editVersion').value = game.version || 'v1.0';
       document.getElementById('editStatus').value = game.status || 'free';
       const _bgInp = document.getElementById('editBadgeText'); if (_bgInp) _bgInp.value = game.badgeText || '';
-      document.getElementById('editEngine').value = mapEngineToEditorSelect(game.engine) || 'Khác';
+      document.getElementById('editEngine').value = (game.engine || '').trim() || 'Khác';
       document.getElementById('editScore').value = game.score || '';
       const _stSel = document.getElementById('editScoreType');
       if (_stSel) _stSel.value = game.scoreType || 'auto';
@@ -7720,7 +7722,7 @@
       if (s.includes('kirikiri') || s.includes('krkr')) return 'KiriKiri';
       if (s.includes('tyrano')) return 'Tyrano';
       if (s.includes('html5') || s.includes('nw.js')) return 'HTML5 / JS';
-      return 'Khác';
+      return String(rawEng || '').trim() || 'Khác';
     }
 
     function applyGenresToEditor(genreStr, engineVal, sourceVal) {
@@ -9161,7 +9163,7 @@
           version: document.getElementById('editVersion').value.trim() || 'v1.0',
           status: document.getElementById('editStatus').value,
           badgeText: document.getElementById('editBadgeText') ? document.getElementById('editBadgeText').value.trim() : '',
-          engine: document.getElementById('editEngine').value,
+          engine: document.getElementById('editEngine').value.trim() || 'Khác',
           score: document.getElementById('editScore').value.trim(),
           scoreType: document.getElementById('editScoreType') ? document.getElementById('editScoreType').value : 'auto',
           ratingLabel: document.getElementById('editRatingLabel') ? document.getElementById('editRatingLabel').value.trim() : '',
