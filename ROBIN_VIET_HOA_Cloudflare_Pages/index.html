@@ -134,9 +134,11 @@
       <div class="flex items-center gap-2 flex-1 justify-end max-w-xl">
         <div class="relative flex-1 max-w-[230px] hidden sm:block">
           <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input id="globalSearchInput" type="text" placeholder="Tìm game..."
-            class="w-full bg-surface border border-subtle focus:border-amber-400/60 focus:outline-none rounded-xl pl-8 pr-8 py-1.5 text-xs text-white placeholder:text-slate-500 transition-colors" />
+          <input id="globalSearchInput" type="text" autocomplete="off" placeholder="Tìm game Việt hóa (có/không dấu)..."
+            class="w-full bg-surface border border-subtle focus:border-amber-400/60 focus:outline-none rounded-xl pl-8 pr-12 py-1.5 text-xs text-white placeholder:text-slate-500 transition-colors" />
+          <button id="globalSearchClearBtn" type="button" title="Xóa tìm kiếm" class="hidden absolute right-7 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1">✕</button>
           <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-slate-500 border border-subtle rounded px-1">/</span>
+          <div id="globalSearchDropdown" class="hidden absolute left-0 right-0 sm:w-[380px] sm:left-auto sm:right-0 top-full mt-2 bg-[#121622] border border-amber-400/30 rounded-2xl shadow-2xl overflow-hidden z-[90] max-h-[70vh] overflow-y-auto"></div>
         </div>
 
         <button id="editModeBtn" data-admin-only="true" type="button"
@@ -3228,13 +3230,171 @@
       showToast('Theme: ' + THEME_PRESETS[k].name);
     });
     document.getElementById('scrollTopBtn').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+        const stripVn = (s) => String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+      .toLowerCase();
+
+    function matchGameSearch(g, rawQ) {
+      const q = stripVn(rawQ).trim();
+      if (!q) return true;
+      const hay = stripVn([
+        g.title, g.subtitle, g.engine, g.version,
+        (g.genres || []).join(' '),
+        (g.customTags || []).join(' '),
+        g.summary
+      ].join(' '));
+      return q.split(/\s+/).every((tok) => hay.includes(tok));
+    }
+
+    function renderGlobalSearchDropdown(raw) {
+      const dd = document.getElementById('globalSearchDropdown');
+      const clr = document.getElementById('globalSearchClearBtn');
+      const q = (raw || '').trim();
+      if (clr) clr.classList.toggle('hidden', !q);
+      if (!dd) return;
+      if (!q) { dd.classList.add('hidden'); dd.innerHTML = ''; return; }
+
+      const matchedGames = state.games.filter((g) => matchGameSearch(g, q)).slice(0, 8);
+      const qNorm = stripVn(q);
+      const matchedNews = state.news.filter((n) => stripVn((n.title || '') + ' ' + (n.summary || '')).includes(qNorm)).slice(0, 3);
+
+      let html = '';
+      if (matchedGames.length) {
+        html += `<div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-white/[0.03] border-b border-subtle">Kho Game Việt Hóa (${matchedGames.length})</div>`;
+        html += matchedGames.map((g) => `
+          <button type="button" data-gs-game="${g.id}" class="w-full text-left px-3 py-2.5 hover:bg-white/10 transition-colors flex items-center gap-3 border-b border-subtle/60">
+            <img src="${toFastSrc(g.cover || (g.gallery && g.gallery[0]) || '')}" alt="" class="w-14 h-9 rounded-lg object-cover shrink-0 bg-black border border-subtle" />
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-bold text-white truncate">${escapeHtml(g.title)}</div>
+              <div class="text-[11px] text-secondary truncate flex items-center gap-1.5 mt-0.5">
+                <span class="text-amber-300 font-semibold">${escapeHtml(g.version || 'v1.0')}</span>
+                <span>·</span>
+                <span>${escapeHtml(g.engine || 'PC')}</span>
+                ${g.genres && g.genres[0] ? `<span>· ${escapeHtml(g.genres[0])}</span>` : ''}
+              </div>
+            </div>
+            <span class="text-[10px] px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 font-bold shrink-0">Xem</span>
+          </button>
+        `).join('');
+      }
+      if (matchedNews.length) {
+        html += `<div class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-300 bg-white/[0.03] border-b border-subtle">Tin Game (${matchedNews.length})</div>`;
+        html += matchedNews.map((n) => `
+          <button type="button" data-gs-news="${n.id}" class="w-full text-left px-3 py-2 hover:bg-white/10 transition-colors flex items-center justify-between gap-2 border-b border-subtle/60">
+            <span class="text-xs text-slate-200 truncate">${escapeHtml(n.title)}</span>
+            <span class="text-[10px] text-sky-400 shrink-0">Đọc →</span>
+          </button>
+        `).join('');
+      }
+      if (!matchedGames.length && !matchedNews.length) {
+        html = `
+          <div class="p-4 text-center space-y-2.5">
+            <div class="text-xs text-slate-300">Chưa có bản Việt hóa cho <strong class="text-white">"${escapeHtml(q)}"</strong> trong kho.</div>
+            <button type="button" data-gs-vote="${escapeHtml(q)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition-colors">
+              ✨ Sang Vote Game để đề xuất ngay →
+            </button>
+          </div>
+        `;
+      } else {
+        html += `
+          <button type="button" data-gs-all="1" class="w-full py-2 text-center text-[11px] font-bold text-amber-300 hover:bg-white/5 transition-colors">
+            Xem tất cả kết quả trong Xưởng Việt Hóa →
+          </button>
+        `;
+      }
+      dd.innerHTML = html;
+      dd.classList.remove('hidden');
+    }
+
     const onSearchInput = (e) => {
       state.searchQuery = e.target.value;
+      const gInp = document.getElementById('globalSearchInput');
+      const mInp = document.getElementById('mobileSearchInput');
+      if (gInp && gInp !== e.target) gInp.value = state.searchQuery;
+      if (mInp && mInp !== e.target) mInp.value = state.searchQuery;
       state.homePage = 1;
-      if (state.view === 'detail' || state.view === 'news' || state.view === 'vote') state.view = 'library';
-      render();
+      if (e.target.id === 'globalSearchInput') {
+        renderGlobalSearchDropdown(state.searchQuery);
+        if (state.view === 'library') render();
+      } else {
+        if (state.view !== 'home') state.view = 'library';
+        render();
+      }
     };
-    document.getElementById('globalSearchInput').addEventListener('input', onSearchInput);
+    const gSearchEl = document.getElementById('globalSearchInput');
+    gSearchEl.addEventListener('input', onSearchInput);
+    gSearchEl.addEventListener('focus', () => { if (gSearchEl.value.trim()) renderGlobalSearchDropdown(gSearchEl.value); });
+    gSearchEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const q = gSearchEl.value.trim();
+        if (!q) return;
+        const hits = state.games.filter((g) => matchGameSearch(g, q));
+        document.getElementById('globalSearchDropdown').classList.add('hidden');
+        if (hits.length === 1) {
+          openGameDetail(hits[0].id);
+        } else {
+          state.view = 'library';
+          render();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      } else if (e.key === 'Escape') {
+        document.getElementById('globalSearchDropdown').classList.add('hidden');
+        gSearchEl.blur();
+      }
+    });
+    document.getElementById('globalSearchClearBtn').addEventListener('click', () => {
+      state.searchQuery = '';
+      gSearchEl.value = '';
+      const mInp = document.getElementById('mobileSearchInput');
+      if (mInp) mInp.value = '';
+      renderGlobalSearchDropdown('');
+      if (state.view === 'library' || state.view === 'home') render();
+      gSearchEl.focus();
+    });
+    document.getElementById('globalSearchDropdown').addEventListener('click', (e) => {
+      const gBtn = e.target.closest('[data-gs-game]');
+      if (gBtn) {
+        document.getElementById('globalSearchDropdown').classList.add('hidden');
+        openGameDetail(gBtn.getAttribute('data-gs-game'));
+        return;
+      }
+      const nBtn = e.target.closest('[data-gs-news]');
+      if (nBtn) {
+        document.getElementById('globalSearchDropdown').classList.add('hidden');
+        state.selectedArticleId = nBtn.getAttribute('data-gs-news');
+        state.view = 'news';
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const vBtn = e.target.closest('[data-gs-vote]');
+      if (vBtn) {
+        const kw = vBtn.getAttribute('data-gs-vote') || '';
+        document.getElementById('globalSearchDropdown').classList.add('hidden');
+        state.view = 'vote';
+        render();
+        setTimeout(() => {
+          const vInp = document.getElementById('proposeGameName');
+          if (vInp) { vInp.value = kw; vInp.focus(); vInp.dispatchEvent(new Event('input', { bubbles: true })); }
+        }, 60);
+        return;
+      }
+      if (e.target.closest('[data-gs-all]')) {
+        document.getElementById('globalSearchDropdown').classList.add('hidden');
+        state.view = 'library';
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+    document.addEventListener('click', (e) => {
+      const dd = document.getElementById('globalSearchDropdown');
+      if (dd && !dd.classList.contains('hidden') && !e.target.closest('#globalSearchInput') && !e.target.closest('#globalSearchDropdown')) {
+        dd.classList.add('hidden');
+      }
+    });
     document.getElementById('mobileSearchInput').addEventListener('input', onSearchInput);
     document.getElementById('closeLightboxBtn').addEventListener('click', closeLightbox);
     document.getElementById('lightboxPrevBtn').addEventListener('click', () => { if (lbList.length) { lbIdx = (lbIdx - 1 + lbList.length) % lbList.length; updateLightboxView(); } });
