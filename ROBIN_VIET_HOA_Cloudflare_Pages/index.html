@@ -512,8 +512,36 @@
             <button id="pasteCoverBtn" type="button" class="px-3 py-2 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-bold shrink-0">📋 Dán ảnh</button>
             <label class="btn-accent px-3.5 py-2 rounded-lg text-xs cursor-pointer shrink-0 text-center">Chọn ảnh từ máy<input id="editCoverFile" type="file" accept="image/*" class="hidden" /></label>
           </div>
-          <input id="editVideoUrl" type="text" placeholder="Link Video MP4 / WebM / YouTube (tùy chọn để phát trên trang chi tiết)" class="w-full bg-surface border border-subtle rounded-lg px-3 py-2 text-xs text-white" />
+          <div class="pt-1 border-t border-subtle/60 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <label class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Video Trailer (YouTube / MP4 / WebM / Steam)</label>
+              <span class="text-[10.5px] text-sky-400">Hỗ trợ copy-paste link video, mã nhúng hoặc chọn file video</span>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+              <div class="relative flex-1">
+                <input id="editVideoUrl" type="text" placeholder="Dán link YouTube, MP4, WebM, Steam Trailer (Ctrl+V)..." class="w-full bg-surface border border-subtle rounded-lg pl-3 pr-8 py-2 text-xs text-white" />
+                <button id="clearVideoBtn" type="button" title="Xóa video trailer" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-400 text-xs font-bold px-1">✕</button>
+              </div>
+              <button id="pasteVideoBtn" type="button" class="px-3 py-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-xs font-bold shrink-0">📋 Dán video</button>
+              <label class="px-3 py-2 rounded-lg bg-surface hover:bg-[#232833] border border-strong text-slate-200 text-xs font-bold cursor-pointer shrink-0 text-center">Chọn video<input id="editVideoFile" type="file" accept="video/mp4,video/webm,video/*" class="hidden" /></label>
+            </div>
+          </div>
           <div id="editCoverPreviewWrap" class="hidden"><img id="editCoverPreview" src="" alt="Preview" class="h-28 w-auto rounded-lg border border-subtle object-cover" /></div>
+        </div>
+
+        <!-- SCREENSHOTS GALLERY MANAGER -->
+        <div id="editShotsZone" class="bg-surface-2 border border-subtle rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-300">Thư Viện Ảnh Xem Trước (<span id="editShotsCount">0</span> ảnh)</label>
+            <span class="text-[11px] text-emerald-400 font-medium">Bấm vào ô dưới rồi Ctrl+V ảnh từ mạng để thêm liên tiếp!</span>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+            <input id="addShotUrlInput" type="text" placeholder="Dán link ảnh hoặc bấm Ctrl+V ảnh vừa copy để thêm vào thư viện..." class="flex-1 bg-surface border border-subtle rounded-lg px-3 py-2 text-xs text-white" />
+            <button id="addShotUrlBtn" type="button" class="px-3 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-200 text-xs font-bold shrink-0">+ Thêm</button>
+            <button id="pasteShotBtn" type="button" class="px-3 py-2 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-bold shrink-0">📋 Dán ảnh</button>
+            <label class="btn-accent px-3 py-2 rounded-lg text-xs cursor-pointer shrink-0 text-center">Chọn nhiều ảnh<input id="addShotFiles" type="file" accept="image/*" multiple class="hidden" /></label>
+          </div>
+          <div id="editShotsGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2 max-h-44 overflow-y-auto pr-1"></div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2054,7 +2082,7 @@
 
     function toEmbedUrl(url) {
       if (!url) return '';
-      const m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{11})/);
+      const m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([\w-]{11})/);
       if (m) return `https://www.youtube.com/embed/${m[1]}`;
       return url;
     }
@@ -3184,7 +3212,9 @@
 
       const wrap = document.getElementById('editCoverPreviewWrap');
       const img = document.getElementById('editCoverPreview');
-      if (game.cover) { img.src = game.cover; wrap.classList.remove('hidden'); } else { wrap.classList.add('hidden'); }
+      if (game.cover) { img.src = toFastSrc(game.cover); wrap.classList.remove('hidden'); } else { wrap.classList.add('hidden'); }
+      editorScreenshots = Array.isArray(game.screenshots) ? [...game.screenshots] : [];
+      renderEditorShots();
 
       document.getElementById('editGenresBox').innerHTML = GENRES_LIST.filter((x) => x.key !== 'ALL').map((gn) => `
         <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-2 border border-subtle text-xs text-slate-200 cursor-pointer">
@@ -4408,6 +4438,7 @@
           ...base, id,
           cover: document.getElementById('editCoverUrl').value.trim(),
           videoUrl: document.getElementById('editVideoUrl').value.trim(),
+          screenshots: [...editorScreenshots],
           title: document.getElementById('editTitle').value.trim() || 'Game Mới',
           viTitle: document.getElementById('editViTitle').value.trim(),
           developer: document.getElementById('editDeveloper').value.trim(),
@@ -4620,6 +4651,150 @@
       });
     }
 
+
+    let editorScreenshots = [];
+    function renderEditorShots() {
+      const grid = document.getElementById('editShotsGrid');
+      const cnt = document.getElementById('editShotsCount');
+      if (cnt) cnt.textContent = String(editorScreenshots.length);
+      if (!grid) return;
+      if (!editorScreenshots.length) {
+        grid.innerHTML = `<div class="col-span-full text-[11px] text-muted py-3 text-center border border-dashed border-subtle rounded-lg">Chưa có ảnh xem trước. Copy ảnh trên mạng rồi bấm Ctrl+V hoặc chọn nhiều ảnh từ máy để thêm!</div>`;
+        return;
+      }
+      grid.innerHTML = editorScreenshots.map((src, i) => `
+        <div class="relative aspect-video rounded-lg overflow-hidden bg-black border border-subtle group">
+          <img src="${toFastSrc(src)}" alt="" class="w-full h-full object-cover" />
+          <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-bold text-white">${i + 1}</span>
+          <button type="button" data-del-ed-shot="${i}" title="Xóa ảnh này" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600/90 hover:bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">✕</button>
+        </div>
+      `).join('');
+    }
+    function addEditorShot(val) {
+      const v = (val || '').trim();
+      if (!v) return;
+      editorScreenshots.push(v);
+      renderEditorShots();
+    }
+    function extractVideoCandidate(rawText, htmlText) {
+      const h = htmlText || '';
+      const iframeM = h.match(/<(?:iframe|video|source)[^>]+src=["']([^"']+)["']/i);
+      if (iframeM && iframeM[1]) return iframeM[1].trim();
+      const t = (rawText || '').trim();
+      const urlM = t.match(/https?:\/\/[^\s"'<>]+/i);
+      if (urlM) return urlM[0];
+      if (/^data:video\//i.test(t)) return t;
+      return '';
+    }
+
+    const clearVidBtn = document.getElementById('clearVideoBtn');
+    if (clearVidBtn) clearVidBtn.addEventListener('click', () => { const el = document.getElementById('editVideoUrl'); if (el) el.value = ''; });
+
+    const pasteVidBtn = document.getElementById('pasteVideoBtn');
+    if (pasteVidBtn) {
+      pasteVidBtn.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const txt = await navigator.clipboard.readText();
+            const cand = extractVideoCandidate(txt, txt);
+            if (cand) {
+              document.getElementById('editVideoUrl').value = cand;
+              showToast('Đã dán link Video Trailer!');
+              return;
+            }
+          }
+          showToast('Hãy copy link YouTube / MP4 / WebM rồi bấm Ctrl+V trực tiếp vào ô Video nhé!');
+        } catch (_) {
+          showToast('Trình duyệt chặn đọc clipboard tự động — bạn cứ bấm Ctrl+V vào ô Video nhé!');
+        }
+      });
+    }
+
+    const editVidFile = document.getElementById('editVideoFile');
+    if (editVidFile) {
+      editVidFile.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        if (f.size > 18 * 1024 * 1024) {
+          showToast('Video > 18MB khá nặng — nên up lên YouTube hoặc R2 rồi dán link sẽ tải siêu nhanh!');
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          document.getElementById('editVideoUrl').value = reader.result || '';
+          showToast('Đã chọn file Video thành công!');
+        };
+        reader.readAsDataURL(f);
+        e.target.value = '';
+      });
+    }
+
+    const addShotBtn = document.getElementById('addShotUrlBtn');
+    if (addShotBtn) {
+      addShotBtn.addEventListener('click', () => {
+        const inp = document.getElementById('addShotUrlInput');
+        if (inp && inp.value.trim()) {
+          addEditorShot(inp.value.trim());
+          inp.value = '';
+          showToast('Đã thêm ảnh vào thư viện!');
+        }
+      });
+    }
+
+    const pasteShotBtn = document.getElementById('pasteShotBtn');
+    if (pasteShotBtn) {
+      pasteShotBtn.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.read) {
+            const items = await navigator.clipboard.read();
+            for (const item of items) {
+              const imgType = item.types.find((tp) => tp.startsWith('image/'));
+              if (imgType) {
+                const blob = await item.getType(imgType);
+                const dataUrl = await compressImageFile(blob, 1280, 0.84);
+                addEditorShot(dataUrl);
+                showToast('Đã dán ảnh vào thư viện!');
+                return;
+              }
+            }
+          }
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const txt = (await navigator.clipboard.readText() || '').trim();
+            if (/^(https?:\/\/|data:image\/)/i.test(txt)) {
+              addEditorShot(txt);
+              showToast('Đã dán link ảnh vào thư viện!');
+              return;
+            }
+          }
+          showToast('Bấm vào ô Thư viện ảnh rồi nhấn Ctrl+V sau khi copy ảnh nhé!');
+        } catch (_) {
+          showToast('Bấm vào ô Thư viện ảnh rồi nhấn Ctrl+V để dán trực tiếp nhé!');
+        }
+      });
+    }
+
+    const addShotFilesEl = document.getElementById('addShotFiles');
+    if (addShotFilesEl) {
+      addShotFilesEl.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        for (const f of files) {
+          try {
+            const dataUrl = await compressImageFile(f, 1280, 0.84);
+            addEditorShot(dataUrl);
+          } catch (_) {}
+        }
+        if (files.length) showToast(`Đã thêm ${files.length} ảnh vào thư viện!`);
+        e.target.value = '';
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      const delShot = e.target.closest('[data-del-ed-shot]');
+      if (delShot) {
+        const idx = Number(delShot.getAttribute('data-del-ed-shot'));
+        if (!isNaN(idx)) { editorScreenshots.splice(idx, 1); renderEditorShots(); }
+      }
+    });
+
     document.addEventListener('paste', async (e) => {
       const modal = document.getElementById('gameEditorModal');
       if (!modal || modal.classList.contains('hidden')) return;
@@ -4627,6 +4802,22 @@
       const cd = e.clipboardData;
       if (!cd) return;
       const items = cd.items ? Array.from(cd.items) : [];
+      // 1. Pasted video file directly from clipboard
+      const vidItem = items.find((it) => it.type && it.type.startsWith('video/'));
+      if (vidItem) {
+        e.preventDefault();
+        const vf = vidItem.getAsFile();
+        if (vf) {
+          const reader = new FileReader();
+          reader.onload = () => {
+            document.getElementById('editVideoUrl').value = reader.result || '';
+            showToast('Đã dán Video trực tiếp từ clipboard!');
+          };
+          reader.readAsDataURL(vf);
+        }
+        return;
+      }
+      // 2. Pasted image blob directly from clipboard (goes to Screenshots if focused in addShotUrlInput, else Cover!)
       const imgItem = items.find((it) => it.type && it.type.startsWith('image/'));
       if (imgItem) {
         e.preventDefault();
@@ -4634,23 +4825,45 @@
         if (file) {
           try {
             const dataUrl = await compressImageFile(file, 1280, 0.85);
-            applyCoverPreviewValue(dataUrl);
-            showToast('Đã dán ảnh bìa trực tiếp từ clipboard!');
+            if (activeTag === 'addShotUrlInput') {
+              addEditorShot(dataUrl);
+              showToast('Đã dán thêm 1 ảnh vào Thư viện!');
+            } else {
+              applyCoverPreviewValue(dataUrl);
+              showToast('Đã dán ảnh bìa trực tiếp từ clipboard!');
+            }
           } catch (_) {
             showToast('Không xử lý được ảnh vừa dán.');
           }
         }
         return;
       }
-      if (activeTag === 'editCoverUrl') {
+      // 3. Pasted URL / HTML embed into Video box
+      if (activeTag === 'editVideoUrl') {
+        const cand = extractVideoCandidate(cd.getData('text/plain'), cd.getData('text/html'));
+        if (cand) {
+          e.preventDefault();
+          document.getElementById('editVideoUrl').value = cand;
+          showToast('Đã dán link Video Trailer!');
+        }
+        return;
+      }
+      // 4. Pasted image URL / HTML <img> into Cover or Screenshots box
+      if (activeTag === 'editCoverUrl' || activeTag === 'addShotUrlInput') {
         const htmlTxt = cd.getData('text/html') || '';
         const imgM = htmlTxt.match(/<img[^>]+src=["']([^"']+)["']/i);
         const plainTxt = (cd.getData('text/plain') || '').trim();
         const urlCandidate = (imgM && imgM[1]) || (/^(https?:\/\/|data:image\/)/i.test(plainTxt) ? plainTxt : '');
         if (urlCandidate) {
           e.preventDefault();
-          applyCoverPreviewValue(urlCandidate);
-          showToast('Đã dán ảnh bìa từ mạng!');
+          if (activeTag === 'addShotUrlInput') {
+            addEditorShot(urlCandidate);
+            document.getElementById('addShotUrlInput').value = '';
+            showToast('Đã dán ảnh vào Thư viện!');
+          } else {
+            applyCoverPreviewValue(urlCandidate);
+            showToast('Đã dán ảnh bìa từ mạng!');
+          }
         }
       }
     });
