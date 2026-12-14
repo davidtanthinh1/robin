@@ -605,8 +605,10 @@ export async function onRequestGet({ request, env }) {
     // 1. VIETGAME.ASIA — Chon loc tin hay & bo ich (feed.xml + Danh Gia + Gioi Thieu + Huong Dan + Lich Phat Hanh)
     tasks.push((async () => {
       const vgMap = new Map();
+      const minTs = Date.now() - 365 * 24 * 60 * 60 * 1000; // Chi lay bai trong vong 1 nam gan nhat
       const addVg = (item) => {
         if (!item || !item.url || !item.title) return;
+        if (item.ts && item.ts < minTs) return;
         const normUrl = item.url.replace(/\/+$/, '').toLowerCase();
         if (!vgMap.has(normUrl)) vgMap.set(normUrl, item);
       };
@@ -656,11 +658,10 @@ export async function onRequestGet({ request, env }) {
             }
           } catch (_) {}
         })(),
-        // 1b. Chuyen muc Danh Gia Game, Huong Dan Game, Gioi Thieu Game, Lich Phat Hanh
+        // 1b. Cac chuyen muc cap nhat lien tuc cua Vietgame.asia (bo chuyen muc cu tu 2020)
         ...[
+          { url: 'https://vietgame.asia/tin-game/', label: 'Tin Game' },
           { url: 'https://vietgame.asia/danh-gia-game/', label: 'Đánh Giá Game' },
-          { url: 'https://vietgame.asia/huong-dan-game/', label: 'Hướng Dẫn Game' },
-          { url: 'https://vietgame.asia/gioi-thieu-game/', label: 'Giới Thiệu Game' },
           { url: 'https://vietgame.asia/lich-phat-hanh-game/', label: 'Lịch Phát Hành Game' }
         ].map((sec) => (async () => {
           try {
@@ -676,10 +677,8 @@ export async function onRequestGet({ request, env }) {
       ] : [
         // Trang 2+: keo bai cu hon theo tung chuyen muc cua Vietgame.asia
         ...[
-          { url: `https://vietgame.asia/tin-game/page/${page}/`, label: 'Tin Game', take: 16 },
-          { url: `https://vietgame.asia/danh-gia-game/page/${page}/`, label: 'Đánh Giá Game', take: 8 },
-          { url: `https://vietgame.asia/gioi-thieu-game/page/${page}/`, label: 'Giới Thiệu Game', take: 6 },
-          { url: `https://vietgame.asia/huong-dan-game/page/${page}/`, label: 'Hướng Dẫn Game', take: 6 }
+          { url: `https://vietgame.asia/tin-game/page/${page}/`, label: 'Tin Game', take: 22 },
+          { url: `https://vietgame.asia/danh-gia-game/page/${page}/`, label: 'Đánh Giá Game', take: 10 }
         ].map((sec) => (async () => {
           try {
             const r = await fetchWithTimeout(sec.url, {
