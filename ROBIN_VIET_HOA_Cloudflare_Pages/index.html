@@ -1480,7 +1480,7 @@
       view: 'home', prevView: 'home', selectedGameId: '', selectedArticleId: '', heroIndex: 0, heroAutoPlay: true, heroBatch: [], heroBatchSig: '',
       lang: 'vi', editMode: false, nsfwMode: (() => { try { return localStorage.getItem('robin_nsfw_mode') === '1'; } catch (_) { return false; } })(), searchQuery: '',
       homeGenre: 'ALL', homeSort: 'newest', homePage: 1, pageSize: 12,
-      libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', voteNsfwFilter: 'all', voteSchedule: null, voteSchedPanelOpen: false, proposeEngine: 'UE5', proposeSelected: null, proposeNsfw: false, nsfwRevealed: {},
+      libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', voteNsfwFilter: 'all', voteSchedule: null, voteSchedPanelOpen: false, proposeEngine: 'UE5', proposeSelected: null, proposeInput: '', proposeNsfw: false, nsfwRevealed: {},
       detailTab: 'overview', detailMediaIdx: 0, detailShowVideo: false,
       homeFeedTab: 'articles',
       browseViewMode: 'grid', browseHideSaved: false, browseHasVideoOnly: false, browseStatuses: [], browseEngines: [],
@@ -3728,7 +3728,7 @@
                       <div data-open-live-news="${escapeHtml(tr.id)}" class="text-xs font-extrabold text-white group-hover:text-amber-300 line-clamp-1 cursor-pointer">${escapeHtml(tr.title)}</div>
                       <div class="flex items-center gap-2">
                         <button type="button" data-open-live-news="${escapeHtml(tr.id)}" class="text-[10px] font-bold text-amber-300 hover:underline">Đọc ngay →</button>
-                        ${tr.gameTitle ? `<button type="button" data-quick-vote-title="${escapeHtml(tr.gameTitle)}" class="text-[10px] font-bold text-emerald-300 hover:underline">+ Đề xuất</button>` : ''}
+                        ${(tr.gameTitle || tr.title) ? `<button type="button" data-quick-vote-title="${escapeHtml(tr.gameTitle || tr.title)}" data-quick-vote-nsfw="${tr.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(tr.url || '')}" data-quick-vote-src="${escapeHtml(tr.source || tr.catKey || '')}" data-quick-vote-appid="${escapeHtml(tr.appId || '')}" class="text-[10px] font-bold text-emerald-300 hover:underline">+ Đề xuất</button>` : ''}
                       </div>
                     </div>
                   </div>
@@ -3778,7 +3778,7 @@
                         <button type="button" data-open-live-news="${escapeHtml(art.id)}" class="text-xs font-extrabold text-amber-300 hover:text-amber-200 inline-flex items-center gap-1"><span>Đọc tại web</span><i data-lucide="arrow-right" class="w-3 h-3"></i></button>
                         <a href="${escapeHtml(art.url)}" target="_blank" rel="noopener noreferrer" title="Mở trang gốc" class="text-slate-500 hover:text-sky-300 p-1 rounded transition"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>
                       </div>
-                      ${art.isGameRelease && art.gameTitle ? `<button type="button" data-quick-vote-title="${escapeHtml(art.gameTitle)}" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold transition">+ Đề xuất Vote</button>` : ''}
+                      ${(art.gameTitle || art.title) ? `<button type="button" data-quick-vote-title="${escapeHtml(art.gameTitle || art.title)}" data-quick-vote-nsfw="${art.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(art.url || '')}" data-quick-vote-src="${escapeHtml(art.source || art.catKey || '')}" data-quick-vote-appid="${escapeHtml(art.appId || '')}" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold transition">+ Đề xuất Vote</button>` : ''}
                     </div>
                   </div>
                 </article>`).join('')}
@@ -3833,8 +3833,8 @@
                   <i data-lucide="arrow-left" class="w-4 h-4"></i> <span>Quay lại Tin Game</span>
                 </button>
                 <div class="flex flex-wrap items-center gap-2">
-                  ${item.isGameRelease && item.gameTitle ? `
-                    <button type="button" data-quick-vote-title="${escapeHtml(item.gameTitle)}" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
+                  ${(item.gameTitle || item.title) ? `
+                    <button type="button" data-quick-vote-title="${escapeHtml(item.gameTitle || item.title)}" data-quick-vote-nsfw="${item.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(item.url || '')}" data-quick-vote-src="${escapeHtml(item.source || item.catKey || '')}" data-quick-vote-appid="${escapeHtml(item.appId || '')}" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
                       <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> <span>+ Đề xuất Việt hóa</span>
                     </button>` : ''}
                   <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-surface-2 hover:bg-slate-800 border border-strong text-xs font-bold text-sky-300 flex items-center gap-1.5">
@@ -4510,7 +4510,7 @@
 
             <div class="relative">
               <i data-lucide="search" class="w-4 h-4 text-accent absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-              <input id="proposeGameName" type="text" autocomplete="off" required value="${sel ? escapeHtml(sel.title) : ''}"
+              <input id="proposeGameName" type="text" autocomplete="off" required value="${escapeHtml(sel ? sel.title : (state.proposeInput || ''))}"
                 placeholder="Gõ tên game, series hoặc tên Dev / Studio (Capcom, Atlus, Caribdis, Falcom, Persona...)"
                 class="w-full bg-surface-2 border border-strong focus:border-amber-400 focus:outline-none rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder:text-slate-500" />
               <div id="voteSuggestDropdown" class="hidden absolute left-0 right-0 top-full mt-2 z-40 bg-[#111520] border border-amber-400/40 rounded-2xl shadow-2xl overflow-hidden max-h-80 overflow-y-auto divide-y divide-white/5"></div>
@@ -5463,90 +5463,12 @@
       if (pickSuggest) {
         const idx = Number(pickSuggest.getAttribute('data-pick-catalog-idx'));
         const item = _liveVoteList[idx] || VOTE_GAME_CATALOG[idx];
-        if (item) {
-          const picked = Object.assign({}, item, {
-            screenshots: Array.isArray(item.screenshots) ? [...item.screenshots] : (item.thumb ? [item.thumb] : []),
-            _loadingMedia: IS_CLOUD_HOSTED
-          });
-          state.proposeSelected = picked;
-          state.proposeEngine = VOTE_ENGINES.includes(item.engine) ? item.engine : 'Khác';
-          state.proposeNsfw = isVoteItemNsfw(item);
-          delete state.nsfwRevealed['__propose__'];
-          render();
-          if (IS_CLOUD_HOSTED) {
-            const qs = (picked.appId ? `appId=${encodeURIComponent(picked.appId)}&` : '')
-              + `title=${encodeURIComponent(picked.title)}`
-              + `&engine=${encodeURIComponent(picked.engine || '')}`
-              + `&source=${encodeURIComponent(picked.source || '')}`
-              + (picked.storeUrl ? `&storeUrl=${encodeURIComponent(picked.storeUrl)}` : '');
-            fetch(`/api/game-media?${qs}`)
-              .then((r) => r.ok ? r.json() : null)
-              .then((d) => {
-                if (!state.proposeSelected || state.proposeSelected.title !== picked.title) return;
-                state.proposeSelected._loadingMedia = false;
-                if (d) {
-                  if (Array.isArray(d.screenshots) && d.screenshots.length) {
-                    const merged = [...(state.proposeSelected.screenshots || [])];
-                    if (merged.length <= 1 || d.screenshots.length > merged.length) {
-                      const next = [...d.screenshots];
-                      for (const u of merged) { if (u && !next.includes(u) && next.length < 15) next.push(u); }
-                      state.proposeSelected.screenshots = next.slice(0, 15);
-                    } else {
-                      for (const u of d.screenshots) { if (u && !merged.includes(u)) merged.push(u); if (merged.length >= 15) break; }
-                      state.proposeSelected.screenshots = merged.slice(0, 15);
-                    }
-                  }
-                  if (typeof d.isNsfw === 'boolean') { state.proposeSelected.isNsfw = d.isNsfw; state.proposeNsfw = d.isNsfw; }
-                  if (d.engine && VOTE_ENGINES.includes(d.engine) && (!state.proposeSelected.engine || state.proposeSelected.engine === 'Khác')) {
-                    state.proposeSelected.engine = d.engine;
-                    state.proposeEngine = d.engine;
-                  }
-                  if (d.meta && !state.proposeSelected.meta) state.proposeSelected.meta = d.meta;
-                  if (d.steamReview) state.proposeSelected.steamReview = d.steamReview;
-                  if (d.communityRating && !state.proposeSelected.meta && !state.proposeSelected.communityRating) state.proposeSelected.communityRating = d.communityRating;
-                  if (d.summary) state.proposeSelected.summary = d.summary;
-                  if (d.developer) state.proposeSelected.developer = d.developer;
-                  if (d.releaseDate) state.proposeSelected.releaseDate = d.releaseDate;
-                  if (d.languages) state.proposeSelected.languages = d.languages;
-                  if (d.price) state.proposeSelected.price = d.price;
-                  if (d.platforms) state.proposeSelected.platforms = d.platforms;
-                  if (d.storeUrl && !state.proposeSelected.storeUrl) state.proposeSelected.storeUrl = d.storeUrl;
-                  if (d.gameVersion && (!state.proposeSelected.gameVersion || d.gameVersion.length > state.proposeSelected.gameVersion.length)) state.proposeSelected.gameVersion = d.gameVersion;
-                  if (d.storageSize) state.proposeSelected.storageSize = d.storageSize;
-                  if (Array.isArray(d.devLinks) && d.devLinks.length) {
-                    state.proposeSelected.devLinks = d.devLinks;
-                    const disc = d.devLinks.find((x) => x && x.type === 'discord');
-                    const dInp = document.getElementById('proposeGameDiscord');
-                    if (disc && disc.url && dInp && !dInp.value.trim()) dInp.value = disc.url;
-                  }
-                  if (Array.isArray(d.dataSources) && d.dataSources.length) state.proposeSelected.dataSources = d.dataSources;
-                  if (Array.isArray(d.mods) && d.mods.length) state.proposeSelected.mods = d.mods;
-                  if (!state.proposeSelectedMods.length) state.proposeSelectedMods = d.mods.filter((m) => m && m.recommended).slice(0, 3).map((m) => m.name);
-                  if (d.genre) {
-                    const curG = String(state.proposeSelected.genre || '').trim();
-                    const isGeneric = !curG || /^(steam game|pc game|game steam|visual novel|visual novel\s*·\s*18\+)$/i.test(curG);
-                    const curCount = splitGenreTags(curG).length;
-                    const newCount = splitGenreTags(d.genre).length;
-                    if (isGeneric || newCount > curCount) {
-                      state.proposeSelected.genre = d.genre;
-                    }
-                  }
-                }
-                render();
-              })
-              .catch(() => {
-                if (state.proposeSelected && state.proposeSelected.title === picked.title) {
-                  state.proposeSelected._loadingMedia = false;
-                  render();
-                }
-              });
-          }
-        }
+        if (item) selectProposeItem(item);
         return;
       }
 
       if (e.target.closest('#clearProposeSelBtn')) {
-        state.proposeSelected = null; state.proposeNsfw = false; delete state.nsfwRevealed['__propose__'];
+        state.proposeSelected = null; state.proposeInput = ''; state.proposeSelectedMods = []; state.proposeNsfw = false; delete state.nsfwRevealed['__propose__'];
         render();
         const inp = document.getElementById('proposeGameName');
         if (inp) inp.focus();
@@ -5868,12 +5790,23 @@
       const qvBtn = e.target.closest('[data-quick-vote-title]');
       if (qvBtn) {
         const rawTitle = qvBtn.getAttribute('data-quick-vote-title') || '';
-        const gTitle = rawTitle.replace(/(?:\s*\[[^\]]+\])+\s*$/g, '').replace(/\s*\(v?\d[^)]*\)\s*$/i, '').trim() || rawTitle;
+        const gTitle = rawTitle
+          .replace(/^(?:đánh giá|review|tin game|trải nghiệm|cảm nhận|hướng dẫn)\s*[:\-–]?\s*/i, '')
+          .replace(/(?:\s*\[[^\]]+\])+\s*$/g, '')
+          .replace(/\s*\((?:v?\d[^)]*|pc|ps5|xbox|switch)\)\s*$/i, '')
+          .trim() || rawTitle;
+        const is18Flag = qvBtn.getAttribute('data-quick-vote-nsfw') === '1' || state.nsfwMode;
+        const srcVal = qvBtn.getAttribute('data-quick-vote-src') || '';
+        const urlVal = qvBtn.getAttribute('data-quick-vote-url') || '';
+        const appIdVal = qvBtn.getAttribute('data-quick-vote-appid') || '';
         const targetUrl = new URL(window.location.href);
         targetUrl.search = '';
         targetUrl.searchParams.set('view', 'vote');
         if (gTitle) targetUrl.searchParams.set('propose', gTitle);
-        if (state.nsfwMode) targetUrl.searchParams.set('nsfw', '1');
+        if (is18Flag) targetUrl.searchParams.set('nsfw', '1');
+        if (srcVal) targetUrl.searchParams.set('src', srcVal);
+        if (urlVal) targetUrl.searchParams.set('url', urlVal);
+        if (appIdVal) targetUrl.searchParams.set('appid', appIdVal);
         const a = document.createElement('a');
         a.href = targetUrl.toString();
         a.target = '_blank';
@@ -6243,6 +6176,7 @@
       if (!e.target || e.target.id !== 'editorAutoSearch') return;
       const dd = document.getElementById('editorAutoDropdown');
       if (!dd) return;
+      state.proposeInput = e.target.value;
       const raw = e.target.value.trim();
       if (raw.length < 1) { dd.classList.add('hidden'); dd.innerHTML = ''; return; }
       renderEditorAutoDropdown(raw, []);
@@ -6800,7 +6734,7 @@
             state.userVotedIds.push(existing.id);
             try { localStorage.setItem('robin_user_votes', JSON.stringify(state.userVotedIds)); } catch (_) {}
           }
-          state.proposeSelected = null; state.proposeNsfw = false; delete state.nsfwRevealed['__propose__'];
+          state.proposeSelected = null; state.proposeInput = ''; state.proposeSelectedMods = []; state.proposeNsfw = false; delete state.nsfwRevealed['__propose__'];
           persistState(); render();
           showToast(`"${existing.title}" đã có trong danh sách — đã cộng +1 phiếu bầu cho bạn!`);
           return;
@@ -6854,7 +6788,7 @@
         });
         try { localStorage.setItem('robin_user_mod_votes', JSON.stringify(state.userModVotes)); } catch (_) {}
         state.proposeSelectedMods = [];
-        state.proposeSelected = null; state.proposeNsfw = false; delete state.nsfwRevealed['__propose__'];
+        state.proposeSelected = null; state.proposeInput = ''; state.proposeSelectedMods = []; state.proposeNsfw = false; delete state.nsfwRevealed['__propose__'];
         persistState(); render();
         pushCloudAction({ action: 'sync_votes', votes: state.votes });
         showToast(`Đã đề xuất & bình chọn cho "${title}"!`);
@@ -7641,27 +7575,182 @@
       }
     });
 
+
+    function selectProposeItem(item) {
+      if (!item) return;
+      state.proposeInput = item.title || '';
+      state.proposeSelectedMods = [];
+      const picked = Object.assign({}, item, {
+            screenshots: Array.isArray(item.screenshots) ? [...item.screenshots] : (item.thumb ? [item.thumb] : []),
+            _loadingMedia: IS_CLOUD_HOSTED
+          });
+          state.proposeSelected = picked;
+          state.proposeEngine = VOTE_ENGINES.includes(item.engine) ? item.engine : 'Khác';
+          state.proposeNsfw = isVoteItemNsfw(item);
+          delete state.nsfwRevealed['__propose__'];
+          render();
+          if (IS_CLOUD_HOSTED) {
+            const qs = (picked.appId ? `appId=${encodeURIComponent(picked.appId)}&` : '')
+              + `title=${encodeURIComponent(picked.title)}`
+              + `&engine=${encodeURIComponent(picked.engine || '')}`
+              + `&source=${encodeURIComponent(picked.source || '')}`
+              + (picked.storeUrl ? `&storeUrl=${encodeURIComponent(picked.storeUrl)}` : '');
+            fetch(`/api/game-media?${qs}`)
+              .then((r) => r.ok ? r.json() : null)
+              .then((d) => {
+                if (!state.proposeSelected || state.proposeSelected.title !== picked.title) return;
+                state.proposeSelected._loadingMedia = false;
+                if (d) {
+                  if (Array.isArray(d.screenshots) && d.screenshots.length) {
+                    const merged = [...(state.proposeSelected.screenshots || [])];
+                    if (merged.length <= 1 || d.screenshots.length > merged.length) {
+                      const next = [...d.screenshots];
+                      for (const u of merged) { if (u && !next.includes(u) && next.length < 15) next.push(u); }
+                      state.proposeSelected.screenshots = next.slice(0, 15);
+                    } else {
+                      for (const u of d.screenshots) { if (u && !merged.includes(u)) merged.push(u); if (merged.length >= 15) break; }
+                      state.proposeSelected.screenshots = merged.slice(0, 15);
+                    }
+                  }
+                  if (typeof d.isNsfw === 'boolean') { state.proposeSelected.isNsfw = d.isNsfw; state.proposeNsfw = d.isNsfw; }
+                  if (d.engine && VOTE_ENGINES.includes(d.engine) && (!state.proposeSelected.engine || state.proposeSelected.engine === 'Khác')) {
+                    state.proposeSelected.engine = d.engine;
+                    state.proposeEngine = d.engine;
+                  }
+                  if (d.meta && !state.proposeSelected.meta) state.proposeSelected.meta = d.meta;
+                  if (d.steamReview) state.proposeSelected.steamReview = d.steamReview;
+                  if (d.communityRating && !state.proposeSelected.meta && !state.proposeSelected.communityRating) state.proposeSelected.communityRating = d.communityRating;
+                  if (d.summary) state.proposeSelected.summary = d.summary;
+                  if (d.developer) state.proposeSelected.developer = d.developer;
+                  if (d.releaseDate) state.proposeSelected.releaseDate = d.releaseDate;
+                  if (d.languages) state.proposeSelected.languages = d.languages;
+                  if (d.price) state.proposeSelected.price = d.price;
+                  if (d.platforms) state.proposeSelected.platforms = d.platforms;
+                  if (d.storeUrl && !state.proposeSelected.storeUrl) state.proposeSelected.storeUrl = d.storeUrl;
+                  if (d.gameVersion && (!state.proposeSelected.gameVersion || d.gameVersion.length > state.proposeSelected.gameVersion.length)) state.proposeSelected.gameVersion = d.gameVersion;
+                  if (d.storageSize) state.proposeSelected.storageSize = d.storageSize;
+                  if (Array.isArray(d.devLinks) && d.devLinks.length) {
+                    state.proposeSelected.devLinks = d.devLinks;
+                    const disc = d.devLinks.find((x) => x && x.type === 'discord');
+                    const dInp = document.getElementById('proposeGameDiscord');
+                    if (disc && disc.url && dInp && !dInp.value.trim()) dInp.value = disc.url;
+                  }
+                  if (Array.isArray(d.dataSources) && d.dataSources.length) state.proposeSelected.dataSources = d.dataSources;
+                  if (Array.isArray(d.mods) && d.mods.length) state.proposeSelected.mods = d.mods;
+                  if (!state.proposeSelectedMods.length) state.proposeSelectedMods = d.mods.filter((m) => m && m.recommended).slice(0, 3).map((m) => m.name);
+                  if (d.genre) {
+                    const curG = String(state.proposeSelected.genre || '').trim();
+                    const isGeneric = !curG || /^(steam game|pc game|game steam|visual novel|visual novel\s*·\s*18\+)$/i.test(curG);
+                    const curCount = splitGenreTags(curG).length;
+                    const newCount = splitGenreTags(d.genre).length;
+                    if (isGeneric || newCount > curCount) {
+                      state.proposeSelected.genre = d.genre;
+                    }
+                  }
+                }
+                render();
+              })
+              .catch(() => {
+                if (state.proposeSelected && state.proposeSelected.title === picked.title) {
+                  state.proposeSelected._loadingMedia = false;
+                  render();
+                }
+              });
+          }
+    }
+
+    async function autoSearchAndPickPropose(pTitle, meta = {}) {
+      if (!pTitle) return;
+      state.proposeInput = pTitle;
+      const is18 = !!meta.nsfw || state.nsfwMode;
+      const pUrl = String(meta.url || '').trim();
+      const pSrc = String(meta.src || '').trim();
+      const pAppId = String(meta.appId || '').trim();
+      const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+
+      let liveItems = [];
+      if (isHttp) {
+        try {
+          const r = await fetch(`/api/search-games?q=${encodeURIComponent(pTitle)}`);
+          if (r && r.ok) {
+            const d = await r.json();
+            if (Array.isArray(d && d.items)) liveItems = d.items;
+          }
+        } catch (_) {}
+      }
+
+      // Hien dropdown ket qua ngay lap tuc
+      renderVoteDropdown(pTitle, liveItems);
+
+      // Tim ket qua khop nhat de tu dong chon (auto-select) luon
+      const qNorm = normText(pTitle);
+      const pool = [...liveItems, ...VOTE_GAME_CATALOG];
+      let best = null;
+      if (pAppId) {
+        best = pool.find((x) => String(x.appId || '') === pAppId) || null;
+      }
+      if (!best && pUrl) {
+        best = pool.find((x) => x.storeUrl && x.storeUrl.replace(/\/+$/, '') === pUrl.replace(/\/+$/, '')) || null;
+      }
+      if (!best && qNorm) {
+        best = pool.find((x) => normText(x.title) === qNorm)
+          || liveItems.find((x) => normText(x.title).startsWith(qNorm) || qNorm.startsWith(normText(x.title)))
+          || (liveItems.length && (is18 || pAppId || /f95zone|vndb|dlsite|itch\.io|steampowered/i.test(pUrl)) ? liveItems[0] : null);
+      }
+
+      if (best) {
+        const merged = Object.assign({}, best, {
+          appId: best.appId || pAppId || '',
+          storeUrl: best.storeUrl || pUrl || '',
+          source: best.source || pSrc || (is18 ? 'F95Zone' : 'Steam'),
+          isNsfw: is18 || isVoteItemNsfw(best)
+        });
+        selectProposeItem(merged);
+      } else if (pAppId || /f95zone\.to|vndb\.org|dlsite\.com|itch\.io|steampowered\.com/i.test(pUrl)) {
+        const srcGuess = /f95zone/i.test(pUrl) ? 'F95Zone'
+          : /vndb/i.test(pUrl) ? 'VNDB'
+          : /dlsite/i.test(pUrl) ? 'DLsite R18'
+          : /itch\.io/i.test(pUrl) ? 'Itch.io'
+          : (pAppId || /steampowered/i.test(pUrl)) ? 'Steam'
+          : (pSrc || (is18 ? 'F95Zone' : 'Steam'));
+        selectProposeItem({
+          title: pTitle,
+          series: '',
+          engine: /f95zone|vndb|itch/i.test(srcGuess) ? "Ren'Py" : 'PC',
+          genre: is18 ? 'Visual Novel · 18+' : 'PC Game',
+          meta: 0,
+          source: srcGuess,
+          appId: pAppId,
+          storeUrl: pUrl,
+          isNsfw: is18
+        });
+      }
+    }
+
     syncCloudCommunity();
     (function initUrlDeepLink() {
       try {
         const sp = new URLSearchParams(window.location.search);
-        if (sp.get('nsfw') === '1' && !state.nsfwMode) {
+        const is18Link = sp.get('nsfw') === '1';
+        if (is18Link && !state.nsfwMode) {
           state.nsfwMode = true;
           if (typeof syncNsfwModeUi === 'function') syncNsfwModeUi();
         }
         if (sp.get('view') === 'vote') {
           const pTitle = (sp.get('propose') || '').trim();
           state.view = 'vote';
+          if (pTitle) {
+            state.proposeInput = pTitle;
+            state.proposeNsfw = is18Link;
+          }
           render();
           if (pTitle) {
-            setTimeout(() => {
-              const inp = document.getElementById('proposeGameName');
-              if (inp) {
-                inp.value = pTitle;
-                inp.focus();
-                inp.dispatchEvent(new Event('input', { bubbles: true }));
-              }
-            }, 120);
+            autoSearchAndPickPropose(pTitle, {
+              nsfw: is18Link,
+              src: sp.get('src') || '',
+              url: sp.get('url') || '',
+              appId: sp.get('appid') || ''
+            });
           }
         }
       } catch (_) {}
