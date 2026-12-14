@@ -609,9 +609,12 @@
     const VOTE_GENRE_TAGS = [
       'Hành Động', 'Nhập Vai (RPG)', 'JRPG', 'Nhập Vai Hành Động', 'Phiêu Lưu', 'Thế Giới Mở',
       'Kinh Dị', 'Kinh Dị Sinh Tồn', 'Sinh Tồn', 'Bắn Súng', 'Chặt Chém', 'Chiến Thuật',
-      'Theo Lượt', 'Visual Novel', 'Lãng Mạn', 'Hẹn Hò', 'Mô Phỏng', 'Giải Đố',
-      'Metroidvania', 'Roguelike', 'Soulslike', 'Lén Lút', 'Đối Kháng', 'Cốt Truyện Sâu',
-      'Nhiều Kết Thúc', 'Khoa Học Viễn Tưởng', 'Giả Tưởng', 'Kiếm Hiệp', 'Hài Hước', 'Indie'
+      'Theo Lượt', 'Visual Novel', 'Lãng Mạn', 'Hẹn Hò', 'Đời Thường', 'Học Đường', 'Harem',
+      'Trinh Thám', 'Chính Kịch', 'Tâm Lý', 'Giật Gân', 'Mô Phỏng', 'Sandbox', 'Xây Dựng',
+      'Quản Lý', 'Nông Trại', 'Giải Đố', 'Metroidvania', 'Roguelike', 'Soulslike', 'Lén Lút',
+      'Đối Kháng', 'Thẻ Bài', 'Cốt Truyện Sâu', 'Lựa Chọn Cốt Truyện', 'Nhiều Kết Thúc',
+      'Khoa Học Viễn Tưởng', 'Cyberpunk', 'Giả Tưởng', 'Siêu Nhiên', 'Du Hành Thời Gian',
+      'Xuyên Không', 'Hậu Tận Thế', 'Kiếm Hiệp', 'Hài Hước', 'Pixel Art', 'Co-op', 'Indie'
     ];
     function splitGenreTags(str) {
       return String(str || '').split(/[·,|/]+/).map((s) => s.trim()).filter(Boolean);
