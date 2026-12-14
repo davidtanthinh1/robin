@@ -297,6 +297,24 @@
         <button id="langToggleBtn" type="button" class="hidden"></button>
         <button id="quickThemeCycleBtn" type="button" class="hidden"></button>
 
+        <div class="relative" id="inboxWrap">
+          <button id="inboxToggleBtn" type="button" title="Hòm thư phản hồi bình luận"
+            class="relative inline-flex items-center justify-center w-9 h-9 rounded-lg bg-surface border border-subtle hover:border-amber-400/60 text-slate-200 hover:text-amber-300 transition-all shrink-0">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span id="inboxUnreadBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center shadow ring-2 ring-[#0d0f12]">0</span>
+          </button>
+          <div id="inboxDropdown" class="hidden absolute right-0 top-full mt-2 w-[320px] sm:w-[370px] bg-[#14171c] border border-[#2f3542] rounded-2xl shadow-2xl overflow-hidden z-[95]">
+            <div class="px-4 py-3 border-b border-[#232730] flex items-center justify-between gap-2 bg-white/[0.02]">
+              <div class="flex items-center gap-2 text-xs font-extrabold text-white">
+                <i data-lucide="inbox" class="w-4 h-4 text-amber-400"></i>
+                <span>Hòm Thư Phản Hồi</span>
+              </div>
+              <button id="inboxMarkAllReadBtn" type="button" class="text-[11px] font-bold text-sky-300 hover:text-sky-200 transition-colors">Đánh dấu đã đọc</button>
+            </div>
+            <div id="inboxListContainer" class="max-h-[380px] overflow-y-auto divide-y divide-[#1e232e]"></div>
+          </div>
+        </div>
+
         <button id="nsfwModeToggleBtn" type="button" title="Chuyển chế độ Web Game Thường / Khu Game 18+"
           class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface border border-subtle hover:border-rose-500/50 text-xs font-extrabold text-slate-200 transition-all shrink-0">
           <span id="nsfwModeDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -1299,7 +1317,7 @@
       liveNewsSfw: [], liveNewsNsfw: [], liveNewsLoaded: { sfw: false, nsfw: false }, liveNewsLoading: false,
       selectedLiveNewsId: '', liveArticleCache: {}, liveArticleLoading: false,
       liveNewsPage: { sfw: 1, nsfw: 1 }, liveNewsHasMore: { sfw: true, nsfw: true }, liveNewsLoadingMore: false,
-      liveNewsLimit: 18,
+      liveNewsLimit: 18, replyingTo: null,
       votes: Array.isArray(embedded.votes) ? embedded.votes : createDefaultVotes(),
       userVotedIds: []
     };
@@ -1552,7 +1570,8 @@
         if (data && data.mode === 'cloud') {
           if (Array.isArray(data.votes) && data.votes.length) state.votes = data.votes;
           if (data.comments && typeof data.comments === 'object') saveAllComments(data.comments);
-          if (window.lucide) { try { lucide.createIcons(); } catch (_) {} }
+          updateInboxUI();
+      if (window.lucide) { try { lucide.createIcons(); } catch (_) {} }
     render();
         }
       } catch (_) {}
@@ -1614,6 +1633,97 @@
       }
       html += `<span class="ml-1 text-[11px] font-bold text-amber-300">${r}/5</span></span>`;
       return html;
+    }
+
+    const INBOX_READ_KEY = 'robin_inbox_read_ids_v1';
+    function getInboxReadIds() {
+      try { const arr = JSON.parse(localStorage.getItem(INBOX_READ_KEY) || '[]'); return Array.isArray(arr) ? arr : []; } catch (_) { return []; }
+    }
+    function saveInboxReadIds(ids) {
+      try { localStorage.setItem(INBOX_READ_KEY, JSON.stringify([...new Set(ids)].slice(-300))); } catch (_) {}
+    }
+    function resolveCommentTargetLabel(key) {
+      if (!key) return 'Bình luận';
+      if (key.startsWith('game:')) {
+        const g = state.games.find((x) => x.id === key.slice(5));
+        return g ? g.title : 'Game Việt Hóa';
+      }
+      if (key.startsWith('article:')) {
+        const a = state.news.find((x) => x.id === key.slice(8));
+        return a ? a.title : 'Bài viết ROBIN';
+      }
+      if (key.startsWith('live:')) {
+        const l = findLiveNewsById(key.slice(5));
+        return l ? l.title : 'Tin Game';
+      }
+      return 'Cộng đồng';
+    }
+    function getInboxReplies() {
+      const all = loadAllComments();
+      const ownedSet = new Set(getOwnedCommentIds());
+      const myName = (getSavedGuestName() || '').trim().toLowerCase();
+      const readSet = new Set(getInboxReadIds());
+      const out = [];
+      for (const [key, list] of Object.entries(all)) {
+        if (!Array.isArray(list)) continue;
+        const byId = new Map(list.map((c) => [c.id, c]));
+        for (const c of list) {
+          if (!c || !c.parentId) continue;
+          if (ownedSet.has(c.id)) continue; // Khong tu bao tin do chinh minh gui
+          const parent = byId.get(c.parentId);
+          const isToMyComment = ownedSet.has(c.parentId) || (parent && myName && String(parent.author || '').trim().toLowerCase() === myName);
+          const isToMyName = myName && String(c.replyTo || '').trim().toLowerCase() === myName;
+          if (isToMyComment || isToMyName) {
+            out.push({
+              id: c.id,
+              key,
+              author: c.author || 'Khách',
+              content: c.content || '',
+              time: c.time || '',
+              replyTo: c.replyTo || (parent && parent.author) || '',
+              targetTitle: c.targetTitle || resolveCommentTargetLabel(key),
+              unread: !readSet.has(c.id)
+            });
+          }
+        }
+      }
+      return out.slice(0, 40);
+    }
+    function updateInboxUI() {
+      const badge = document.getElementById('inboxUnreadBadge');
+      const box = document.getElementById('inboxListContainer');
+      const replies = getInboxReplies();
+      const unreadCnt = replies.filter((r) => r.unread).length;
+      if (badge) {
+        if (unreadCnt > 0) {
+          badge.textContent = unreadCnt > 99 ? '99+' : String(unreadCnt);
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+      if (!box) return;
+      if (!replies.length) {
+        box.innerHTML = `<div class="p-6 text-center space-y-1.5">
+          <div class="text-xs font-bold text-slate-300">Chưa có phản hồi mới</div>
+          <p class="text-[11px] text-muted leading-relaxed">Khi ai đó trả lời bình luận của bạn tại bất kỳ game hay bài viết nào, thông báo sẽ hiện ngay tại đây.</p>
+        </div>`;
+        return;
+      }
+      box.innerHTML = replies.map((r) => `
+        <button type="button" data-open-inbox-item="${escapeHtml(r.id)}" data-inbox-key="${escapeHtml(r.key)}"
+          class="w-full text-left p-3.5 hover:bg-[#1b1f27] transition-colors flex items-start gap-3 ${r.unread ? 'bg-amber-500/[0.06]' : ''}">
+          <span class="w-8 h-8 rounded-full bg-sky-500/20 border border-sky-400/35 text-sky-300 text-xs font-black flex items-center justify-center shrink-0 mt-0.5">${escapeHtml((r.author || 'K').charAt(0).toUpperCase())}</span>
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-white truncate">${escapeHtml(r.author)} <span class="font-normal text-muted">đã phản hồi bạn</span></span>
+              ${r.unread ? '<span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>' : ''}
+            </div>
+            <p class="text-xs text-slate-300 line-clamp-2 leading-snug">“${escapeHtml(r.content)}”</p>
+            <div class="text-[10.5px] text-amber-300/90 truncate font-semibold">📌 ${escapeHtml(r.targetTitle)} · <span class="text-muted font-normal">${escapeHtml(r.time)}</span></div>
+          </div>
+        </button>
+      `).join('');
     }
 
     function renderCommentsSection(targetKey) {
@@ -1706,52 +1816,121 @@
           </form>
 
           <div class="space-y-3">
-            ${list.length ? list.map((c) => {
-              const initial = (c.author || 'K').trim().charAt(0).toUpperCase() || 'K';
-              const tone = palette[(c.author || '').length % palette.length];
-              const canDel = !IS_LOCKED_PUBLIC || owned.includes(c.id);
-              return `
-                <div class="bg-surface-2/50 border border-subtle rounded-xl p-4 space-y-2">
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                      <span class="w-8 h-8 rounded-full border flex items-center justify-center text-xs font-black shrink-0 ${tone}">${escapeHtml(initial)}</span>
-                      <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-2">
-                          <span class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHtml(c.author || 'Khách ẩn danh')}</span>
-                          ${c.rating ? renderMiniStars(c.rating) : ''}
+            ${(() => {
+              const topComments = list.filter((x) => !x.parentId);
+              const repliesByParent = {};
+              list.filter((x) => x.parentId).forEach((rp) => {
+                if (!repliesByParent[rp.parentId]) repliesByParent[rp.parentId] = [];
+                repliesByParent[rp.parentId].push(rp);
+              });
+              // Giu phan hoi cu len tren -> moi xuong duoi theo thu tu tro chuyen tu nhien
+              Object.keys(repliesByParent).forEach((pid) => repliesByParent[pid].reverse());
+
+              const renderReplyForm = (parentId, replyToName) => {
+                if (!state.replyingTo || state.replyingTo.key !== targetKey || state.replyingTo.parentId !== parentId) return '';
+                return `
+                  <form class="mt-3 ml-8 sm:ml-10 p-3.5 rounded-xl bg-surface border border-amber-400/40 space-y-2.5" data-reply-form="${escapeHtml(targetKey)}" data-parent-id="${escapeHtml(parentId)}" data-reply-to="${escapeHtml(replyToName)}">
+                    <div class="flex items-center justify-between text-[11px]">
+                      <span class="text-amber-300 font-bold">↳ Đang phản hồi <strong class="text-white">@${escapeHtml(replyToName)}</strong></span>
+                      <button type="button" data-cancel-reply class="text-slate-400 hover:text-white font-semibold">Hủy</button>
+                    </div>
+                    <input type="text" name="author" maxlength="32" value="${escapeHtml(savedName)}" placeholder="Tên hiển thị của bạn..."
+                      class="w-full sm:w-64 bg-surface-2 border border-subtle focus:border-amber-400/60 focus:outline-none rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-slate-500" />
+                    <textarea name="content" rows="2" maxlength="600" required placeholder="Nhập nội dung phản hồi cho @${escapeHtml(replyToName)}..."
+                      class="w-full bg-surface-2 border border-subtle focus:border-amber-400/60 focus:outline-none rounded-lg px-3 py-2 text-xs text-white placeholder:text-slate-500 resize-y"></textarea>
+                    <div class="flex justify-end">
+                      <button type="submit" class="btn-accent px-3.5 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5">
+                        <i data-lucide="send" class="w-3 h-3"></i> <span>Gửi phản hồi</span>
+                      </button>
+                    </div>
+                  </form>`;
+              };
+
+              return topComments.length ? topComments.map((c) => {
+                const initial = (c.author || 'K').trim().charAt(0).toUpperCase() || 'K';
+                const tone = palette[(c.author || '').length % palette.length];
+                const canDel = !IS_LOCKED_PUBLIC || owned.includes(c.id);
+                const childReplies = repliesByParent[c.id] || [];
+                return `
+                  <div class="bg-surface-2/50 border border-subtle rounded-xl p-4 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-8 h-8 rounded-full border flex items-center justify-center text-xs font-black shrink-0 ${tone}">${escapeHtml(initial)}</span>
+                        <div class="min-w-0">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHtml(c.author || 'Khách ẩn danh')}</span>
+                            ${c.rating ? renderMiniStars(c.rating) : ''}
+                          </div>
+                          <div class="text-[10px] text-muted">${escapeHtml(c.time || '')}</div>
                         </div>
-                        <div class="text-[10px] text-muted">${escapeHtml(c.time || '')}</div>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" data-reply-comment="${escapeHtml(c.id)}" data-reply-author="${escapeHtml(c.author || 'Khách ẩn danh')}" data-comment-key="${escapeHtml(targetKey)}"
+                          class="px-2.5 py-1 rounded-lg bg-surface border border-subtle hover:border-sky-400/60 text-[11px] font-bold text-slate-300 hover:text-sky-300 flex items-center gap-1 transition-colors">
+                          <i data-lucide="reply" class="w-3 h-3"></i> <span>Phản hồi</span>
+                        </button>
+                        <button type="button" data-like-comment="${escapeHtml(c.id)}" data-comment-key="${escapeHtml(targetKey)}"
+                          class="px-2.5 py-1 rounded-lg bg-surface border border-subtle hover:border-amber-400/60 text-[11px] font-bold text-slate-300 hover:text-amber-300 flex items-center gap-1 transition-colors">
+                          <i data-lucide="thumbs-up" class="w-3 h-3"></i> <span>${c.likes || 0}</span>
+                        </button>
+                        ${canDel ? `
+                          <button type="button" data-del-comment="${escapeHtml(c.id)}" data-comment-key="${escapeHtml(targetKey)}" title="Xóa bình luận"
+                            class="p-1.5 rounded-lg bg-surface border border-subtle text-muted hover:text-rose-400 transition-colors">
+                            <i data-lucide="trash-2" class="w-3 h-3"></i>
+                          </button>
+                        ` : ''}
                       </div>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                      <button type="button" data-like-comment="${escapeHtml(c.id)}" data-comment-key="${escapeHtml(targetKey)}"
-                        class="px-2.5 py-1 rounded-lg bg-surface border border-subtle hover:border-amber-400/60 text-[11px] font-bold text-slate-300 hover:text-amber-300 flex items-center gap-1 transition-colors">
-                        <i data-lucide="thumbs-up" class="w-3 h-3"></i> <span>${c.likes || 0}</span>
-                      </button>
-                      ${canDel ? `
-                        <button type="button" data-del-comment="${escapeHtml(c.id)}" data-comment-key="${escapeHtml(targetKey)}" title="Xóa bình luận"
-                          class="p-1.5 rounded-lg bg-surface border border-subtle text-muted hover:text-rose-400 transition-colors">
-                          <i data-lucide="trash-2" class="w-3 h-3"></i>
-                        </button>
-                      ` : ''}
-                    </div>
+                    ${c.categories ? `
+                      <div class="flex flex-wrap items-center gap-1.5 pl-10">
+                        ${c.categories.translation ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300">Bản dịch ${c.categories.translation}★</span>` : ''}
+                        ${c.categories.story ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300">Cốt truyện ${c.categories.story}★</span>` : ''}
+                        ${c.categories.visuals ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300">Đồ họa ${c.categories.visuals}★</span>` : ''}
+                        ${c.categories.audio ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300">Âm thanh ${c.categories.audio}★</span>` : ''}
+                      </div>
+                    ` : ''}
+                    <p class="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line pl-10">${escapeHtml(c.content || '')}</p>
+                    ${renderReplyForm(c.id, state.replyingTo && state.replyingTo.parentId === c.id ? state.replyingTo.replyTo : (c.author || 'Khách ẩn danh'))}
+                    ${childReplies.length ? `
+                      <div class="mt-2.5 ml-6 sm:ml-10 pl-3.5 border-l-2 border-[#2a3140] space-y-2.5">
+                        ${childReplies.map((rp) => {
+                          const rInit = (rp.author || 'K').trim().charAt(0).toUpperCase() || 'K';
+                          const rTone = palette[(rp.author || '').length % palette.length];
+                          const rCanDel = !IS_LOCKED_PUBLIC || owned.includes(rp.id);
+                          return `
+                            <div class="bg-surface/80 border border-subtle/80 rounded-xl p-3 space-y-1.5">
+                              <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 min-w-0">
+                                  <span class="w-6 h-6 rounded-full border flex items-center justify-center text-[10px] font-black shrink-0 ${rTone}">${escapeHtml(rInit)}</span>
+                                  <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                      <span class="font-extrabold text-white truncate">${escapeHtml(rp.author || 'Khách')}</span>
+                                      ${rp.replyTo ? `<span class="text-[11px] text-sky-300 font-semibold">↳ @${escapeHtml(rp.replyTo)}</span>` : ''}
+                                      <span class="text-[10px] text-muted">· ${escapeHtml(rp.time || '')}</span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                  <button type="button" data-reply-comment="${escapeHtml(c.id)}" data-reply-author="${escapeHtml(rp.author || 'Khách')}" data-comment-key="${escapeHtml(targetKey)}"
+                                    class="px-2 py-0.5 rounded-md bg-surface-2 border border-subtle hover:border-sky-400/50 text-[10.5px] font-bold text-slate-300 hover:text-sky-300">Phản hồi</button>
+                                  <button type="button" data-like-comment="${escapeHtml(rp.id)}" data-comment-key="${escapeHtml(targetKey)}"
+                                    class="px-2 py-0.5 rounded-md bg-surface-2 border border-subtle hover:border-amber-400/50 text-[10.5px] font-bold text-slate-300 hover:text-amber-300 inline-flex items-center gap-1"><i data-lucide="thumbs-up" class="w-2.5 h-2.5"></i>${rp.likes || 0}</button>
+                                  ${rCanDel ? `<button type="button" data-del-comment="${escapeHtml(rp.id)}" data-comment-key="${escapeHtml(targetKey)}" class="p-1 rounded-md text-muted hover:text-rose-400"><i data-lucide="trash-2" class="w-3 h-3"></i></button>` : ''}
+                                </div>
+                              </div>
+                              <p class="text-xs text-slate-200 leading-relaxed whitespace-pre-line pl-8">${escapeHtml(rp.content || '')}</p>
+                            </div>`;
+                        }).join('')}
+                      </div>
+                    ` : ''}
                   </div>
-                  ${c.categories ? `
-                    <div class="flex flex-wrap items-center gap-1.5 pl-10">
-                      ${c.categories.translation ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300">Bản dịch ${c.categories.translation}★</span>` : ''}
-                      ${c.categories.story ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300">Cốt truyện ${c.categories.story}★</span>` : ''}
-                      ${c.categories.visuals ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300">Đồ họa ${c.categories.visuals}★</span>` : ''}
-                      ${c.categories.audio ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300">Âm thanh ${c.categories.audio}★</span>` : ''}
-                    </div>
-                  ` : ''}
-                  <p class="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line pl-10">${escapeHtml(c.content || '')}</p>
-                </div>
-              `;
-            }).join('') : `
+                `;
+              }).join('') : `
               <div class="text-center py-6 text-xs text-muted bg-surface-2/30 rounded-xl border border-dashed border-subtle">
                 Chưa có đánh giá hay bình luận nào. Hãy là người đầu tiên mở bát nhé! ⭐
               </div>
-            `}
+            `;
+            })()}
           </div>
         </section>
       `;
@@ -1977,21 +2156,40 @@
     function getHeroPool() {
       const mode = state.ui.heroMode || 'both';
       const visGames = getVisibleGames();
-      const gList = (visGames.filter((g) => g.featured).length ? visGames.filter((g) => g.featured) : visGames).slice(0, 6).map((g) => ({ type: 'game', item: g }));
-      const livePool = state.nsfwMode ? (state.liveNewsNsfw || []) : (state.liveNewsSfw || []);
-      const liveHero = livePool.filter((n) => n && n.cover).slice(0, 6).map((n) => ({ type: 'live_news', item: n }));
-      const robinNews = state.nsfwMode ? [] : (state.news.filter((n) => n.featured).length ? state.news.filter((n) => n.featured) : state.news).slice(0, 4).map((n) => ({ type: 'news', item: n }));
-      const nList = liveHero.length ? liveHero : robinNews;
-      if (mode === 'games') return gList.length ? gList : nList;
-      if (mode === 'news') return nList.length ? nList : gList;
-      // 'both': interleave Game Việt Hóa & Tin Game Mới Nhất
+      // Uu tien game featured truoc, sau do bo sung them cac game khac trong kho cho da dang (toi da 12 game)
+      const featGames = visGames.filter((g) => g.featured);
+      const restGames = visGames.filter((g) => !g.featured);
+      const gList = [...featGames, ...restGames].slice(0, 12).map((g) => ({ type: 'game', item: g }));
+
+      // Tron da dang Tin Game theo tung nguon (Vietgame Hot + Steam Trending; hoac 5 nguon 18+)
+      const livePool = (state.nsfwMode ? (state.liveNewsNsfw || []) : (state.liveNewsSfw || [])).filter((n) => n && n.cover);
+      const buckets = {};
+      for (const n of livePool) {
+        const k = n.catKey || 'other';
+        if (!buckets[k]) buckets[k] = [];
+        if (buckets[k].length < 8) buckets[k].push({ type: 'live_news', item: n });
+      }
+      const bucketKeys = Object.keys(buckets);
+      const diverseLive = [];
+      for (let i = 0; i < 8; i++) {
+        for (const k of bucketKeys) {
+          if (buckets[k][i]) diverseLive.push(buckets[k][i]);
+        }
+      }
+      const robinNews = state.nsfwMode ? [] : state.news.slice(0, 4).map((n) => ({ type: 'news', item: n }));
+      const nList = [...diverseLive, ...robinNews].slice(0, 16);
+
+      if (mode === 'games') return gList.length ? gList.slice(0, 14) : nList;
+      if (mode === 'news') return nList.length ? nList.slice(0, 16) : gList;
+
+      // 'both': xen ke da dang Game Viet Hoa <-> Tin Game tu nhieu nguon (len toi 18 slide!)
       const merged = [];
       const maxLen = Math.max(gList.length, nList.length);
       for (let i = 0; i < maxLen; i++) {
         if (gList[i]) merged.push(gList[i]);
         if (nList[i]) merged.push(nList[i]);
       }
-      return merged.slice(0, 10);
+      return merged.slice(0, 18);
     }
 
     function renderHeroInner(heroPool, heroIdx, canEdit) {
@@ -5127,6 +5325,72 @@
         return;
       }
 
+      // Mo/dong Hom Thu Thong Bao
+      if (e.target.closest('#inboxToggleBtn')) {
+        const dd = document.getElementById('inboxDropdown');
+        if (dd) {
+          updateInboxUI();
+          dd.classList.toggle('hidden');
+          if (window.lucide) { try { lucide.createIcons({ root: dd }); } catch (_) {} }
+        }
+        return;
+      }
+      if (e.target.closest('#inboxMarkAllReadBtn')) {
+        const allIds = getInboxReplies().map((r) => r.id);
+        saveInboxReadIds([...getInboxReadIds(), ...allIds]);
+        updateInboxUI();
+        showToast('Đã đánh dấu đọc hết hòm thư.');
+        return;
+      }
+      const inboxItemBtn = e.target.closest('[data-open-inbox-item]');
+      if (inboxItemBtn) {
+        const rid = inboxItemBtn.getAttribute('data-open-inbox-item');
+        const rkey = inboxItemBtn.getAttribute('data-inbox-key') || '';
+        saveInboxReadIds([...getInboxReadIds(), rid]);
+        const dd = document.getElementById('inboxDropdown');
+        if (dd) dd.classList.add('hidden');
+        updateInboxUI();
+        if (rkey.startsWith('game:')) {
+          state.selectedGameId = rkey.slice(5);
+          state.detailTab = 'reviews';
+          navigate('detail');
+        } else if (rkey.startsWith('article:')) {
+          state.selectedArticleId = rkey.slice(8);
+          navigate('article');
+        } else if (rkey.startsWith('live:')) {
+          openLiveNewsItem(rkey.slice(5));
+        }
+        setTimeout(() => {
+          const sec = document.getElementById('communityCommentsSection');
+          if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 250);
+        return;
+      }
+      if (!e.target.closest('#inboxWrap')) {
+        const dd = document.getElementById('inboxDropdown');
+        if (dd && !dd.classList.contains('hidden')) dd.classList.add('hidden');
+      }
+
+      // Nut Phan Hoi binh luan
+      const replyBtn = e.target.closest('[data-reply-comment]');
+      if (replyBtn) {
+        const pid = replyBtn.getAttribute('data-reply-comment');
+        const rAuth = replyBtn.getAttribute('data-reply-author') || 'Khách';
+        const rKey = replyBtn.getAttribute('data-comment-key');
+        state.replyingTo = { key: rKey, parentId: pid, replyTo: rAuth };
+        render();
+        setTimeout(() => {
+          const ta = document.querySelector('[data-reply-form] textarea[name="content"]');
+          if (ta) ta.focus();
+        }, 50);
+        return;
+      }
+      if (e.target.closest('[data-cancel-reply]')) {
+        state.replyingTo = null;
+        render();
+        return;
+      }
+
       const likeBtn = e.target.closest('[data-like-comment]');
       if (likeBtn) {
         const cid = likeBtn.getAttribute('data-like-comment');
@@ -6270,6 +6534,34 @@
     }
 
     document.addEventListener('submit', (e) => {
+      const replyForm = e.target.closest('[data-reply-form]');
+      if (replyForm) {
+        e.preventDefault();
+        const key = replyForm.getAttribute('data-reply-form');
+        const parentId = replyForm.getAttribute('data-parent-id');
+        const replyTo = replyForm.getAttribute('data-reply-to') || '';
+        const authorInp = replyForm.querySelector('input[name="author"]');
+        const contentInp = replyForm.querySelector('textarea[name="content"]');
+        const author = (authorInp && authorInp.value.trim()) || 'Khách ẩn danh';
+        const content = (contentInp && contentInp.value.trim()) || '';
+        if (!content) return;
+        saveGuestName(author);
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' · ' + now.toLocaleDateString('vi-VN');
+        const id = 'rep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+        const all = loadAllComments();
+        if (!Array.isArray(all[key])) all[key] = [];
+        const newReply = { id, parentId, replyTo, targetTitle: resolveCommentTargetLabel(key), author, content, rating: 0, time: timeStr, likes: 0 };
+        all[key].unshift(newReply);
+        saveAllComments(all);
+        addOwnedCommentId(id);
+        state.replyingTo = null;
+        render();
+        pushCloudAction({ action: 'add_comment', key, comment: newReply });
+        showToast('Đã gửi phản hồi!');
+        return;
+      }
+
       const form = e.target.closest('[data-comment-form]');
       if (!form) return;
       e.preventDefault();
