@@ -1529,10 +1529,21 @@ export async function onRequestGet({ request, env }) {
                 const altM = innerHtml.match(/\balt="([^"]+)"/i);
                 const candidateTitle = (innerText && innerText.length >= 2 ? innerText : (titleAttrM ? stripHtml(titleAttrM[1]).trim() : (altM ? stripHtml(altM[1]).trim() : '')));
 
-                // Bo qua link phan trang, latest post, hoac chip CLIMBING (bat dau bang mui ten / so) / NEW IN TOP 100
+                // Helper nhan dien text badge thu hang tren card Trending ("1 =", "3 New", "5 2 places down", "12 4 places up"...)
+                const isRankBadgeText = (s) => {
+                  const t = String(s || '').replace(/\s+/g, ' ').trim();
+                  if (!t || t.length < 2) return true;
+                  if (/^#?\d+\s*(?:=|–|-|new|\d+\s*places?\s*(?:up|down)|places?\s*(?:up|down)|↑|↓|▲|▼|\+\s*\d+|-\s*\d+)?$/i.test(t)) return true;
+                  if (/^(?:\d+\s*places?\s*(?:up|down)|new|climbing|rising|read more|view|open|latest|last|next|prev|page\s*\d+)$/i.test(t)) return true;
+                  return false;
+                };
+
+                // Bo qua link phan trang, latest post, hoac chip CLIMBING / NEW IN TOP 100
                 if (/\/(?:latest|unread|page-\d+)\/?$/i.test(relHref)) continue;
-                if (/^(?:↑|▲|\+\s*\d+|\d+\s*$)/i.test(innerText)) continue;
+                if (/^(?:↑|▲|\+\s*\d+)$/i.test(innerText)) continue;
                 if (/^New\s+/i.test(innerText) && !/<img\b/i.test(innerHtml)) continue;
+
+                const cleanCandidateTitle = isRankBadgeText(candidateTitle) ? '' : candidateTitle;
 
                 // Kiem tra vung xung quanh (trong cung card) co anh bia F95Zone khong
                 const winBefore = mainHtml.slice(Math.max(0, am.index - 850), am.index);
@@ -1544,38 +1555,42 @@ export async function onRequestGet({ request, env }) {
                 const dateM = ctx.match(/<time[^>]+datetime="([^"]+)"/i);
 
                 if (imgM) {
-                  // Neu anchor chi bao quanh anh (khong co text), tim text tieu de gan do cho cung tid
                   cardMatches.push({
                     tid,
                     href: relHref,
-                    rawTitle: candidateTitle,
+                    rawTitle: cleanCandidateTitle,
                     cover: normF95Url(imgM[1]),
                     dateIso: dateM ? dateM[1] : ''
                   });
-                } else if (candidateTitle && candidateTitle.length >= 3 && !/^(?:read more|view|open|latest|last|next|prev|page \d+)$/i.test(candidateTitle)) {
+                } else if (cleanCandidateTitle && cleanCandidateTitle.length >= 2) {
                   textOnlyMatches.push({
                     tid,
                     href: relHref,
-                    rawTitle: candidateTitle,
+                    rawTitle: cleanCandidateTitle,
                     cover: '',
                     dateIso: dateM ? dateM[1] : ''
                   });
                 }
               }
 
-              // Gop tieu de text cho cac card chi co link anh bia
+              // Gop tieu de game that (khong phai badge "1 =", "3 New", "5 2 places down") theo tung tid
               const titleByTid = new Map();
               for (const t of [...cardMatches, ...textOnlyMatches]) {
-                if (t.rawTitle && t.rawTitle.length >= 3 && (!titleByTid.has(t.tid) || t.rawTitle.length > titleByTid.get(t.tid).length)) {
+                if (t.rawTitle && t.rawTitle.length >= 2 && (!titleByTid.has(t.tid) || t.rawTitle.length > titleByTid.get(t.tid).length)) {
                   titleByTid.set(t.tid, t.rawTitle);
                 }
               }
+              const titleFromSlug = (href) => {
+                const sm = String(href || '').match(/\/threads\/([^/?#]+?)\.\d+\/?$/i);
+                if (!sm) return '';
+                return sm[1].replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).trim();
+              };
 
               const sourceList = cardMatches.length >= 5 ? cardMatches : textOnlyMatches;
               for (const m of sourceList) {
                 if (parsedTrending.length >= 100) break;
                 if (seenTrendTid.has(m.tid)) continue;
-                const finalTitle = (m.rawTitle && m.rawTitle.length >= 3) ? m.rawTitle : (titleByTid.get(m.tid) || '');
+                const finalTitle = titleByTid.get(m.tid) || m.rawTitle || titleFromSlug(m.href);
                 if (!finalTitle || finalTitle.length < 2) continue;
                 seenTrendTid.add(m.tid);
                 parsedTrending.push({
