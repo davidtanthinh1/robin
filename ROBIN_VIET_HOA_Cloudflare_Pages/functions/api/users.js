@@ -207,6 +207,26 @@ export async function onRequestPost({ request, env }) {
 
     if (user) {
       const oldName = user.name;
+      const isNameChanged = cleanName !== oldName;
+      const isAdminCaller = checkAdminAuth(request, env);
+      const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+      if (isNameChanged && !isAdminCaller) {
+        const lastCh = new Date(user.lastNameChangeAt || user.createdAt || 0).getTime();
+        const elapsed = Date.now() - lastCh;
+        if (lastCh > 0 && elapsed < SEVEN_DAYS_MS) {
+          const remainMs = SEVEN_DAYS_MS - elapsed;
+          const remainDays = Math.floor(remainMs / (24 * 60 * 60 * 1000));
+          const remainHours = Math.max(1, Math.ceil((remainMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000)));
+          const waitText = remainDays > 0 ? `${remainDays} ngày ${remainHours} giờ` : `${remainHours} giờ`;
+          return Response.json({
+            error: `Bạn chỉ được đổi tên 7 ngày 1 lần. Còn ${waitText} nữa mới đổi tên được (vẫn có thể đổi ảnh đại diện).`,
+            nextNameChangeAt: new Date(lastCh + SEVEN_DAYS_MS).toISOString()
+          }, { status: 429 });
+        }
+        user.lastNameChangeAt = nowIso;
+      } else if (isNameChanged) {
+        user.lastNameChangeAt = nowIso;
+      }
       user.name = cleanName;
       user.avatar = cleanAvatar;
       user.lastSeen = nowIso;
@@ -239,6 +259,7 @@ export async function onRequestPost({ request, env }) {
         ipMasked: ident.ipMasked,
         device: ident.device,
         createdAt: nowIso,
+        lastNameChangeAt: nowIso,
         lastSeen: nowIso,
         stats: { votes: 0, modVotes: 0, proposes: 0, comments: 0, downloads: 0 }
       };

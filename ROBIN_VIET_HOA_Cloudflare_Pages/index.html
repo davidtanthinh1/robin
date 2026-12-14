@@ -834,7 +834,8 @@
           <div class="flex-1 min-w-0 space-y-1.5">
             <label for="userProfileNameInput" class="block text-xs font-bold text-slate-300">Tên hiển thị của bạn</label>
             <input id="userProfileNameInput" type="text" required minlength="2" maxlength="30" placeholder="VD: RobinFan, ThịnhGamer..."
-              class="w-full bg-surface-2 border border-subtle focus:border-amber-400 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none" />
+              class="w-full bg-surface-2 border border-subtle focus:border-amber-400 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed" />
+            <p id="userProfileNameCooldownHint" class="text-[10px] text-slate-400 leading-snug">Giới hạn đổi tên: 7 ngày 1 lần (đổi ảnh đại diện tự do).</p>
           </div>
         </div>
         <div class="space-y-2">
@@ -848,7 +849,7 @@
           <div id="userProfilePresetGrid" class="grid grid-cols-6 gap-2"></div>
         </div>
         <div class="rounded-xl bg-white/[0.03] border border-subtle px-3 py-2.5 text-[11px] text-slate-400 leading-relaxed">
-          <strong class="text-emerald-300">🔒 Bảo vệ bình chọn công bằng:</strong> Mỗi thiết bị &amp; địa chỉ IP chỉ được tạo <strong class="text-white">1 tài khoản duy nhất</strong> để tránh tạo nhiều nick vote trùng. Bạn vẫn có thể đổi tên hoặc đổi ảnh bất cứ lúc nào.
+          <strong class="text-emerald-300">🔒 Bảo vệ bình chọn công bằng:</strong> Mỗi thiết bị &amp; địa chỉ IP chỉ được tạo <strong class="text-white">1 tài khoản duy nhất</strong> để tránh tạo nhiều nick vote trùng. Bạn có thể đổi tên <strong>7 ngày 1 lần</strong> và đổi ảnh đại diện bất cứ lúc nào.
         </div>
         <div class="flex items-center justify-end gap-2 pt-1">
           <button id="cancelUserProfileBtn" type="button" class="px-3.5 py-2 rounded-xl bg-surface-2 border border-subtle text-xs font-bold text-slate-300 hover:text-white">Đóng</button>
@@ -2202,9 +2203,31 @@
       const modal = document.getElementById('userProfileModal');
       const msgEl = document.getElementById('userProfilePromptMsg');
       const nameInp = document.getElementById('userProfileNameInput');
+      const hintEl = document.getElementById('userProfileNameCooldownHint');
       const u = state.currentUser;
       _editingAvatarVal = (u && u.avatar) ? u.avatar : 'preset:pepe';
-      if (nameInp) nameInp.value = (u && u.name) ? u.name : '';
+      const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+      let lockedName = false;
+      let cooldownMsg = 'Giới hạn đổi tên: 7 ngày 1 lần (đổi ảnh đại diện tự do).';
+      if (u && u.name && IS_LOCKED_PUBLIC) {
+        const lastCh = new Date(u.lastNameChangeAt || u.createdAt || 0).getTime();
+        const elapsed = Date.now() - lastCh;
+        if (lastCh > 0 && elapsed < SEVEN_DAYS_MS) {
+          lockedName = true;
+          const remainMs = SEVEN_DAYS_MS - elapsed;
+          const d = Math.floor(remainMs / (24 * 60 * 60 * 1000));
+          const h = Math.max(1, Math.ceil((remainMs % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000)));
+          cooldownMsg = `⏳ Đổi tên lại sau ${d > 0 ? `${d} ngày ${h} giờ` : `${h} giờ`} (vẫn đổi ảnh đại diện được).`;
+        }
+      }
+      if (nameInp) {
+        nameInp.value = (u && u.name) ? u.name : '';
+        nameInp.disabled = lockedName;
+      }
+      if (hintEl) {
+        hintEl.textContent = cooldownMsg;
+        hintEl.className = 'text-[10px] leading-snug ' + (lockedName ? 'text-amber-300 font-semibold' : 'text-slate-400');
+      }
       if (msgEl) {
         if (promptMsg) { msgEl.textContent = promptMsg; msgEl.classList.remove('hidden'); }
         else { msgEl.textContent = ''; msgEl.classList.add('hidden'); }
@@ -7754,9 +7777,11 @@
           if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Đang lưu...'; }
           try {
             if (IS_CLOUD_HOSTED) {
+              const profHeaders = { 'Content-Type': 'application/json' };
+              if (!IS_LOCKED_PUBLIC && getStoredAdminPass()) profHeaders['X-Admin-Pass'] = getStoredAdminPass();
               const res = await fetch('/api/users', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: profHeaders,
                 body: JSON.stringify({
                   action: 'register_or_update',
                   deviceId: getOrCreateDeviceId(),
