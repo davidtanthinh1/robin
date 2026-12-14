@@ -151,35 +151,40 @@ export async function onRequestGet({ request, env }) {
     } catch (_) {}
   })());
 
-  // 2. Steam Store Live Search (PC/Steam, lay appId de keo 7-10 anh gameplay HD)
-  tasks.push((async () => {
-    try {
-      const r = await fetch(
-        `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&l=english&cc=US`,
-        { headers }
-      );
-      if (!r.ok) return;
-      const d = await r.json();
-      const items = (d && Array.isArray(d.items)) ? d.items.slice(0, 20) : [];
-      for (const g of items) {
-        if (g.type && g.type !== 'app') continue;
-        const meta = Number(g.metascore) || 0;
-        steamItems.push({
-          title: g.name || '',
-          appId: g.id ? String(g.id) : '',
-          thumb: g.tiny_image || '',
-          series: '',
-          engine: 'Khác',
-          genre: 'Steam Game',
-          meta,
-          communityRating: 0,
-          steamReview: meta > 0 ? `Metascore ${meta}` : 'Steam Store',
-          year: '',
-          source: 'Steam Live'
-        });
-      }
-    } catch (_) {}
-  })());
+  // 2. Steam Store Live Search (PC/Steam, ho tro ca dang so it/so nhieu VD: "tales of immortal" -> "Tale of Immortal")
+  const qSingular = q.replace(/\b([a-z]{4,})s\b/gi, '$1').trim();
+  const steamQueries = [q];
+  if (qSingular && qSingular.toLowerCase() !== q.toLowerCase()) steamQueries.push(qSingular);
+  for (const sq of steamQueries) {
+    tasks.push((async () => {
+      try {
+        const r = await fetch(
+          `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(sq)}&l=english&cc=US`,
+          { headers }
+        );
+        if (!r.ok) return;
+        const d = await r.json();
+        const items = (d && Array.isArray(d.items)) ? d.items.slice(0, 20) : [];
+        for (const g of items) {
+          if (g.type && g.type !== 'app') continue;
+          const meta = Number(g.metascore) || 0;
+          steamItems.push({
+            title: g.name || '',
+            appId: g.id ? String(g.id) : '',
+            thumb: g.tiny_image || '',
+            series: '',
+            engine: 'Khác',
+            genre: 'Steam Game',
+            meta,
+            communityRating: 0,
+            steamReview: meta > 0 ? `Metascore ${meta}` : 'Steam Store',
+            year: '',
+            source: 'Steam Live'
+          });
+        }
+      } catch (_) {}
+    })());
+  }
 
   // 3. VNDB Kana API Runtime (50.000+ Visual Novel & Ren'Py, cap nhat truc tiep tuc thi, kem 7-10 anh & co 18+)
   tasks.push((async () => {
@@ -385,14 +390,33 @@ export async function onRequestGet({ request, env }) {
     for (const it of list) addItem(it);
   }
 
-  const results = Array.from(byKey.values());
+  const maxValidYear = new Date().getFullYear() + 2;
+  const parseCleanYear = (it) => {
+    const raw = String((it && (it.year || it.releaseDate)) || '');
+    const m = raw.match(/\b(19[7-9]\d|20\d{2})\b/);
+    if (!m) return 0;
+    const y = Number(m[1]);
+    return (y >= 1975 && y <= maxValidYear) ? y : 0;
+  };
+  const results = Array.from(byKey.values()).map((it) => {
+    const cy = parseCleanYear(it);
+    if (it.year && !cy) it.year = '';
+    return it;
+  });
   const qNorm = q.toLowerCase().trim();
+  const qSingNorm = qSingular.toLowerCase().trim();
   results.sort((a, b) => {
     const an = a.title.toLowerCase();
     const bn = b.title.toLowerCase();
-    const aExact = an === qNorm ? 3 : (an.startsWith(qNorm) ? 2 : (an.includes(qNorm) ? 1 : 0));
-    const bExact = bn === qNorm ? 3 : (bn.startsWith(qNorm) ? 2 : (bn.includes(qNorm) ? 1 : 0));
+    const aExact = (an === qNorm || an === qSingNorm) ? 1 : 0;
+    const bExact = (bn === qNorm || bn === qSingNorm) ? 1 : 0;
     if (bExact !== aExact) return bExact - aExact;
+    const aYear = parseCleanYear(a);
+    const bYear = parseCleanYear(b);
+    if (bYear !== aYear) return bYear - aYear;
+    const aRel = (an.includes(qNorm) || an.includes(qSingNorm)) ? 1 : 0;
+    const bRel = (bn.includes(qNorm) || bn.includes(qSingNorm)) ? 1 : 0;
+    if (bRel !== aRel) return bRel - aRel;
     const aScore = (a.meta || 0) + (a.communityRating || 0) * 18;
     const bScore = (b.meta || 0) + (b.communityRating || 0) * 18;
     return bScore - aScore;

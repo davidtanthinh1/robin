@@ -4110,8 +4110,12 @@
       const dd = document.getElementById('editorAutoDropdown');
       if (!dd) return;
       const q = normText(rawQuery);
+      const qSing = normText(String(rawQuery || '').replace(/\b([a-z]{4,})s\b/gi, '$1'));
       const localMatches = VOTE_GAME_CATALOG
-        .filter((item) => normText(item.title).includes(q) || normText(item.series).includes(q) || normText(item.genre).includes(q) || normText(item.source || '').includes(q))
+        .filter((item) => {
+          const hay = `${normText(item.title)} ${normText(item.series)} ${normText(item.genre)} ${normText(item.source || '')}`;
+          return hay.includes(q) || (qSing && qSing.length >= 3 && hay.includes(qSing));
+        })
         .slice(0, 12);
       const seen = new Set(localMatches.map((x) => normText(x.title)));
       const merged = [...localMatches];
@@ -4121,7 +4125,7 @@
           merged.push(it);
         }
       });
-      _editorAutoList = merged.slice(0, 18);
+      _editorAutoList = sortSuggestListNewest(merged, rawQuery).slice(0, 18);
       if (!_editorAutoList.length) {
         dd.innerHTML = `<div class="px-4 py-3 text-xs text-muted">Không thấy gợi ý khớp — bạn vẫn có thể tự nhập tay ở các ô bên dưới.</div>`;
         dd.classList.remove('hidden');
@@ -4306,13 +4310,46 @@
     });
     let _steamSearchTimer = null;
 
+    function parseSuggestYear(item) {
+      const maxY = new Date().getFullYear() + 2;
+      const raw = String((item && (item.year || item.releaseDate)) || '');
+      const m = raw.match(/\b(19[7-9]\d|20\d{2})\b/);
+      if (!m) return 0;
+      const y = Number(m[1]);
+      return (y >= 1975 && y <= maxY) ? y : 0;
+    }
+
+    function sortSuggestListNewest(list, rawQuery) {
+      const qN = normText(rawQuery);
+      const qSing = normText(String(rawQuery || '').replace(/\b([a-z]{4,})s\b/gi, '$1'));
+      return list.map((it) => {
+        const cy = parseSuggestYear(it);
+        return (it.year && !cy) ? Object.assign({}, it, { year: '' }) : it;
+      }).sort((a, b) => {
+        const an = normText(a.title);
+        const bn = normText(b.title);
+        const aEx = (an === qN || an === qSing) ? 1 : 0;
+        const bEx = (bn === qN || bn === qSing) ? 1 : 0;
+        if (bEx !== aEx) return bEx - aEx;
+        const ay = parseSuggestYear(a);
+        const by = parseSuggestYear(b);
+        if (by !== ay) return by - ay;
+        const aScore = (Number(a.meta) || 0) + (Number(a.communityRating) || 0) * 18;
+        const bScore = (Number(b.meta) || 0) + (Number(b.communityRating) || 0) * 18;
+        return bScore - aScore;
+      });
+    }
+
     function renderVoteDropdown(rawQuery, liveItems = []) {
       const dd = document.getElementById('voteSuggestDropdown');
       if (!dd) return;
       const q = normText(rawQuery);
-      const localMatches = VOTE_GAME_CATALOG
-        .filter((item) => normText(item.title).includes(q) || normText(item.series).includes(q) || normText(item.genre).includes(q) || normText(item.source || '').includes(q))
-        .slice(0, 14);
+      const qSing = normText(String(rawQuery || '').replace(/\b([a-z]{4,})s\b/gi, '$1'));
+      const matchLocal = (item) => {
+        const hay = `${normText(item.title)} ${normText(item.series)} ${normText(item.genre)} ${normText(item.source || '')}`;
+        return hay.includes(q) || (qSing && qSing.length >= 3 && hay.includes(qSing));
+      };
+      const localMatches = VOTE_GAME_CATALOG.filter(matchLocal).slice(0, 14);
 
       const seen = new Set(localMatches.map((x) => normText(x.title)));
       const merged = [...localMatches];
@@ -4322,7 +4359,7 @@
           merged.push(it);
         }
       });
-      _liveVoteList = merged.slice(0, 20);
+      _liveVoteList = sortSuggestListNewest(merged, rawQuery).slice(0, 20);
 
       const extFooter = `
         <div class="px-4 py-2.5 bg-surface-2/90 flex flex-wrap items-center justify-between gap-2 text-[11px]">
