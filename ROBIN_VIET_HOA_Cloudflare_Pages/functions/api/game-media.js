@@ -502,6 +502,7 @@ export async function onRequestGet({ request, env }) {
   let steamReview = '';
   let communityRating = 0;
   let summary = '';
+  let fullSummary = '';
   let developer = '';
   let releaseDate = '';
   let languages = '';
@@ -574,6 +575,7 @@ export async function onRequestGet({ request, env }) {
       }
       if (source.includes('f95')) isNsfw = true;
       if (!summary && best.description) summary = truncate(stripBbcode(best.description), 230);
+      if (!fullSummary && best.description) fullSummary = truncate(stripBbcode(best.description), 900);
       if (!developer && Array.isArray(best.developers) && best.developers.length) {
         developer = best.developers.map((d) => d.name).filter(Boolean).slice(0, 2).join(', ');
       }
@@ -739,7 +741,7 @@ export async function onRequestGet({ request, env }) {
         const ovMatch = postHtml.match(/Overview\s*:?<\/b>([\s\S]{20,700}?)(?:<div class="bbCodeSpoiler|<b[^>]*>Thread Updated|<b[^>]*>Release Date|<b[^>]*>Developer)/i);
         if (ovMatch) {
           const ovClean = stripHtml(ovMatch[1]).replace(/^[:\s-]+/, '');
-          if (ovClean.length > 20) summary = truncate(ovClean, 240);
+          if (ovClean.length > 20) { summary = truncate(ovClean, 240); fullSummary = truncate(ovClean, 900); }
         }
 
         const updM = plain.match(/Thread Updated\s*:\s*([0-9]{4}-[0-9]{2}-[0-9]{2})/i);
@@ -803,7 +805,7 @@ export async function onRequestGet({ request, env }) {
       {
         appId: '', screenshots: screenshots.slice(0, 15), meta: 0, genre, engine: '', isNsfw: true,
         steamReview, communityRating,
-        summary, developer, releaseDate, languages, price, platforms: platforms || 'PC', storeUrl, gameVersion, storageSize,
+        summary, fullSummary: fullSummary || summary, developer, releaseDate, languages, price, platforms: platforms || 'PC', storeUrl, gameVersion, storageSize,
         trailerUrl, coverUrl: coverUrl || screenshots[0] || '',
         devLinks: [...devLinks].sort((a, b) => (a.type === 'discord' ? -1 : b.type === 'discord' ? 1 : 0)).slice(0, 8),
         dataSources
@@ -819,7 +821,7 @@ export async function onRequestGet({ request, env }) {
 
     if (!screenshots.length && !appId && title && !preferVndb) {
       const baseTitle = title
-        .replace(/\s*\b(remake|hd\s*remaster|remastered|definitive\s*edition|complete\s*edition|goty|game\s*of\s*the\s*year|director'?s\s*cut|anniversary\s*edition)\b/gi, '')
+        .replace(/\s*\b(resynced|re:?boot|reload|royal|golden|remake|hd\s*remaster|remastered|definitive\s*edition|complete\s*edition|goty|game\s*of\s*the\s*year|director'?s\s*cut|anniversary\s*edition)\b/gi, '')
         .replace(/\s+/g, ' ')
         .trim();
       const tKey = normKey(title);
@@ -920,6 +922,10 @@ export async function onRequestGet({ request, env }) {
             steamGenres = data.genres.map((g) => g.description);
           }
           if (data.short_description) summary = truncate(stripHtml(data.short_description), 230);
+          if (!fullSummary) {
+            const rawLong = data.about_the_game || data.detailed_description || data.short_description || '';
+            if (rawLong) fullSummary = truncate(stripHtml(rawLong), 900);
+          }
           if (!storageSize && data.pc_requirements) {
             const reqMin = typeof data.pc_requirements === 'object' ? (data.pc_requirements.minimum || '') : '';
             const reqRec = typeof data.pc_requirements === 'object' ? (data.pc_requirements.recommended || '') : '';
@@ -1128,6 +1134,7 @@ export async function onRequestGet({ request, env }) {
       steamReview,
       communityRating,
       summary,
+      fullSummary: fullSummary || summary,
       developer,
       releaseDate,
       languages,

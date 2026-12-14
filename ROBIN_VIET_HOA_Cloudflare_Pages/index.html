@@ -541,7 +541,7 @@
               <label class="px-3 py-2 rounded-lg bg-surface hover:bg-[#232833] border border-strong text-slate-200 text-xs font-bold cursor-pointer shrink-0 text-center">Chọn video<input id="editVideoFile" type="file" accept="video/mp4,video/webm,video/*" class="hidden" /></label>
             </div>
           </div>
-          <div id="editCoverPreviewWrap" class="hidden"><img id="editCoverPreview" src="" alt="Preview" class="h-28 w-auto rounded-lg border border-subtle object-cover" /></div>
+          <div id="editCoverPreviewWrap" class="hidden"><img id="editCoverPreview" src="" alt="Preview" onerror="this.parentElement.classList.add('hidden')" class="h-28 w-auto rounded-lg border border-subtle object-cover" /></div>
         </div>
 
         <!-- SCREENSHOTS GALLERY MANAGER -->
@@ -4221,6 +4221,78 @@
         if (cInp) cInp.value = u;
         if (cImg && cWrap) { cImg.src = toFastSrc(u); cWrap.classList.remove('hidden'); }
       };
+      const buildArticleFields = (metaObj) => {
+        const gTitle = metaObj.title || picked.title || '';
+        const gDev = metaObj.developer || '';
+        const gRel = metaObj.releaseDate || '';
+        const gEng = metaObj.engine || 'Khác';
+        const gGenre = metaObj.genre || '';
+        const gVer = metaObj.version || 'v1.0';
+        const gDesc = metaObj.fullSummary || metaObj.summary || '';
+
+        // 1. Ten Tieng Viet / Phu de
+        const viInp = document.getElementById('editViTitle');
+        if (viInp && !viInp.value.trim()) {
+          if (/black flag\s*resynced/i.test(gTitle)) viInp.value = 'Cờ Đen: Tái Đồng Bộ — Bản Việt Hóa';
+          else viInp.value = `${gTitle} — Bản Việt Hóa Full`;
+        }
+
+        // 2. Thoi luong choi theo the loai
+        const gLow = normText(gGenre);
+        let playtime = '20–35 giờ';
+        if (gLow.includes('rpg') || gLow.includes('nhap vai') || gLow.includes('the gioi mo') || gLow.includes('open world')) playtime = '40–70 giờ';
+        else if (gLow.includes('visual novel') || gLow.includes('tieu thuyet')) playtime = '20–40 giờ';
+        else if (gLow.includes('kinh di') || gLow.includes('horror')) playtime = '12–20 giờ';
+        else if (gLow.includes('chien thuat') || gLow.includes('strategy')) playtime = '30–60 giờ';
+        setVal('editPlaytimeSpec', playtime);
+
+        // 3. Ghi chu cap nhat ngan (hien tren the)
+        setVal('editUpdateNote', `Bản Việt hóa ${gVer} hoàn chỉnh 100% bởi ROBIN VIỆT HÓA — đã vá full font tiếng Việt có dấu, kiểm tra QA mượt mà.`);
+
+        // 4. Duong dan cai dat & Huong dan cai theo Engine
+        let instPath = '<Thư mục gốc game>';
+        let instSteps = [
+          'Tải gói Việt hóa ROBIN VIỆT HÓA từ link bên dưới (Cloudflare R2 / Google Drive / MEGA).',
+          'Giải nén toàn bộ file trong gói bằng WinRAR hoặc 7-Zip.',
+          'Chép toàn bộ file vừa giải nén vào đúng thư mục gốc của game (chọn ghi đè nếu được hỏi).',
+          'Khởi chạy game, vào mục Cài đặt (Settings) bật Phụ đề (Subtitles) và trải nghiệm tiếng Việt!'
+        ];
+        if (gEng === 'UE5' || gEng === 'UE4') {
+          instPath = '<Thư mục game>\\Content\\Paks\\~mods';
+          instSteps[2] = 'Chép toàn bộ file .pak / .ucas / .utoc vào thư mục Content\\Paks\\~mods (tự tạo thư mục ~mods nếu chưa có).';
+        } else if (gEng === 'Unity') {
+          instPath = '<Thư mục gốc game>\\BepInEx';
+          instSteps[2] = 'Chép toàn bộ thư mục BepInEx và các file đi kèm vào thư mục gốc chứa file .exe của game.';
+        } else if (gEng === "Ren'Py") {
+          instPath = '<Thư mục gốc game>\\game';
+          instSteps[2] = 'Chép thư mục tl\\vietnamese và các file vá font vào thư mục game\\ của trò chơi.';
+        }
+        if (/black flag\s*resynced/i.test(gTitle)) {
+          instPath = '<Thư mục gốc game>\\DataPC_boot_patch_02.forge';
+          instSteps = [
+            'Tải gói ACBF_Resynced_RobinVietHoa_v1.2_QA2.zip từ link bên dưới.',
+            'Giải nén file DataPC_boot_patch_02.forge vào thư mục gốc của game (nơi chứa ACBlackFlag.exe — không ghi đè file gốc).',
+            'Khởi chạy game, vào Options -> Sound & Subtitles bật Subtitles ON.',
+            'Trải nghiệm trọn vẹn 21.007 câu thoại & giao diện tiếng Việt đã vá full 134/134 dấu SDF!'
+          ];
+        }
+        setVal('editInstallPath', instPath);
+        setVal('editInstallSteps', instSteps.join('\n'));
+
+        // 5. Gioi thieu chi tiet nhu mot bai viet thuc thu
+        const introLines = [];
+        if (gDesc) {
+          introLines.push(gDesc);
+        } else {
+          introLines.push(`${gTitle}${gDev ? ` do ${gDev} phát triển` : ''}${gRel ? ` (phát hành ${gRel})` : ''} là tựa game thuộc thể loại ${gGenre || 'Phiêu Lưu · Hành Động'} rất được cộng đồng yêu thích.`);
+        }
+        introLines.push('');
+        introLines.push('【ĐIỂM NỔI BẬT BẢN VIỆT HÓA ROBIN VIỆT HÓA】');
+        introLines.push('• Dịch trọn vẹn 100% cốt truyện chính, nhiệm vụ phụ, hệ thống giao diện (UI), menu cài đặt và hướng dẫn.');
+        introLines.push('• Đã vá font tiếng Việt có dấu đầy đủ, hiển thị sắc nét, không lỗi ô vuông (tofu) hay tràn khung.');
+        introLines.push('• Biên tập văn phong tự nhiên sát ngữ cảnh nguyên tác, chuẩn xưng hô nhân vật và đã qua kiểm duyệt QA kỹ lưỡng.');
+        setVal('editSummary', introLines.join('\n'));
+      };
 
       setVal('editTitle', picked.title);
       if (picked.developer) setVal('editDeveloper', picked.developer);
@@ -4232,8 +4304,16 @@
       setVal('editPlatformSpec', plat);
       const stUrl = picked.storeUrl || (picked.appId ? `https://store.steampowered.com/app/${picked.appId}/` : '');
       if (stUrl) setVal('editSteamUrl', stUrl);
-      if (picked.summary) setVal('editSummary', picked.summary);
       applyGenresToEditor(picked.genre || '', mappedEng || picked.engine, picked.source || 'Steam');
+      buildArticleFields({
+        title: picked.title,
+        developer: picked.developer || '',
+        releaseDate: picked.releaseDate || picked.year || '',
+        engine: mappedEng || picked.engine || 'Khác',
+        genre: picked.genre || '',
+        version: document.getElementById('editVersion') ? document.getElementById('editVersion').value : 'v1.0',
+        summary: picked.summary || ''
+      });
 
       const initShots = Array.isArray(picked.screenshots) && picked.screenshots.length
         ? [...picked.screenshots]
@@ -4247,13 +4327,13 @@
       const stEl = document.getElementById('editorAutoStatus');
       const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
       if (!isHttp) {
-        if (stEl) { stEl.textContent = '✓ Đã điền nhanh từ danh mục — chỉnh sửa tùy thích!'; stEl.classList.remove('hidden'); }
+        if (stEl) { stEl.textContent = '✓ Đã điền bài viết nhanh — chỉnh sửa tùy thích!'; stEl.classList.remove('hidden'); }
         return;
       }
 
       const reqId = ++_editorAutoReqId;
       if (stEl) {
-        stEl.textContent = '⏳ Đang tải ảnh, trailer, dung lượng & chi tiết...';
+        stEl.textContent = '⏳ Đang tải ảnh, trailer, dung lượng & nội dung bài viết...';
         stEl.className = 'text-[11px] text-amber-300 font-semibold';
         stEl.classList.remove('hidden');
       }
@@ -4283,20 +4363,27 @@
             if (d.gameVersion) setVal('editVersion', d.gameVersion);
             if (d.storageSize) setVal('editSize', d.storageSize);
             if (d.meta) setVal('editScore', d.meta);
-            if (d.engine) {
-              const mEng = mapEngineToEditorSelect(d.engine);
-              if (mEng) setVal('editEngine', mEng);
-            }
+            const finalEng = d.engine ? mapEngineToEditorSelect(d.engine) : (mappedEng || 'Khác');
+            if (finalEng) setVal('editEngine', finalEng);
             if (d.platforms) setVal('editPlatformSpec', d.platforms);
-            if (d.languages) setVal('editLanguageSpec', `${d.languages}; Việt hóa (ROBIN VH)`);
-            if (d.summary) setVal('editSummary', d.summary);
+            if (d.languages) setVal('editLanguageSpec', `${d.languages}; Phụ đề & Giao diện Tiếng Việt (ROBIN VH)`);
             if (d.storeUrl) setVal('editSteamUrl', d.storeUrl);
-            if (d.genre) applyGenresToEditor(d.genre, mapEngineToEditorSelect(d.engine || picked.engine), picked.source || 'Steam');
+            if (d.genre) applyGenresToEditor(d.genre, finalEng, picked.source || 'Steam');
+            buildArticleFields({
+              title: picked.title,
+              developer: d.developer || picked.developer || '',
+              releaseDate: d.releaseDate || picked.releaseDate || picked.year || '',
+              engine: finalEng,
+              genre: d.genre || picked.genre || '',
+              version: d.gameVersion || (document.getElementById('editVersion') ? document.getElementById('editVersion').value : 'v1.0'),
+              summary: d.summary || picked.summary || '',
+              fullSummary: d.fullSummary || d.summary || picked.summary || ''
+            });
           }
           if (stEl) {
             const shotCnt = editorScreenshots.length;
             const hasVid = !!(document.getElementById('editVideoUrl') && document.getElementById('editVideoUrl').value.trim());
-            stEl.textContent = `✓ Đã tự điền (${shotCnt} ảnh${hasVid ? ' + trailer' : ''}) — bạn chỉnh sửa tùy thích!`;
+            stEl.textContent = `✓ Đã điền bài viết hoàn chỉnh (${shotCnt} ảnh${hasVid ? ' + video trailer' : ''}) — chỉnh sửa tùy thích!`;
             stEl.className = 'text-[11px] text-emerald-400 font-semibold';
           }
         })
