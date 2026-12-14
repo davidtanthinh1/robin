@@ -2370,6 +2370,7 @@
             tag: ch.tag || 'Cập nhật bản dịch',
             notes: Array.isArray(ch.notes) && ch.notes.length ? ch.notes : ['Cập nhật và hoàn thiện bản Việt hóa.'],
             link: ch.link || '',
+            links: (ch.links && typeof ch.links === 'object') ? ch.links : {},
             latest: idx === 0
           }))
         : defaultChangelog.map((ch, idx) => ({ ...ch, latest: idx === 0 }));
@@ -2612,15 +2613,23 @@
                 <label class="block text-[11px] font-bold text-slate-300 mb-1">Nội dung cập nhật / Bổ sung (mỗi dòng 1 mục) *</label>
                 <textarea id="chNotesInput" rows="3" required placeholder="- Bổ sung dịch phần DLC / nhiệm vụ mới theo bản game gốc...&#10;- Sửa lỗi xưng hô chương 3 và tối ưu hiển thị font..." class="w-full px-3 py-2 rounded-lg bg-[#0d1016] border border-[#2a3140] text-xs text-white focus:border-emerald-400 outline-none"></textarea>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
-                <div>
-                  <label class="block text-[11px] font-bold text-slate-300 mb-1">Link tải riêng cho phiên bản này (tuỳ chọn)</label>
-                  <input id="chLinkInput" type="url" placeholder="https://... (để trống nếu dùng link tải chính)" class="w-full px-3 py-2 rounded-lg bg-[#0d1016] border border-[#2a3140] text-xs text-white focus:border-sky-400 outline-none" />
+              <div class="space-y-2.5 pt-1">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-[11px] font-extrabold text-emerald-300">⬇️ Link tải riêng cho phiên bản này (tuỳ chọn — điền 1 hoặc nhiều server)</div>
+                  <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                    <input id="chSyncMainVer" type="checkbox" checked class="rounded border-slate-600 bg-[#0d1016] text-emerald-500" />
+                    <span>Cập nhật luôn phiên bản &amp; link tải chính</span>
+                  </label>
                 </div>
-                <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer pb-2">
-                  <input id="chSyncMainVer" type="checkbox" checked class="rounded border-slate-600 bg-[#0d1016] text-emerald-500" />
-                  <span>Cập nhật luôn phiên bản chính</span>
-                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div><label class="block text-[11px] font-bold text-amber-300/90 mb-1">Cloudflare R2</label><input id="chLinkR2" type="url" placeholder="https://..." class="w-full px-2.5 py-2 rounded-lg bg-[#0d1016] border border-[#2a3140] text-xs text-white focus:border-amber-400 outline-none" /></div>
+                  <div><label class="block text-[11px] font-bold text-emerald-300/90 mb-1">Google Drive</label><input id="chLinkDrive" type="url" placeholder="https://drive.google.com/..." class="w-full px-2.5 py-2 rounded-lg bg-[#0d1016] border border-[#2a3140] text-xs text-white focus:border-emerald-400 outline-none" /></div>
+                  <div><label class="block text-[11px] font-bold text-sky-300/90 mb-1">Gofile</label><input id="chLinkGofile" type="url" placeholder="https://gofile.io/..." class="w-full px-2.5 py-2 rounded-lg bg-[#0d1016] border border-[#2a3140] text-xs text-white focus:border-sky-400 outline-none" /></div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div><label class="block text-[11px] font-bold text-rose-300/90 mb-1">MEGA</label><input id="chLinkMega" type="url" placeholder="https://mega.nz/..." class="w-full px-2.5 py-2 rounded-lg bg-[#0d1016] border border-[#2a3140] text-xs text-white focus:border-rose-400 outline-none" /></div>
+                  <div><label class="block text-[11px] font-bold text-violet-300/90 mb-1">MegaUp</label><input id="chLinkMegaUp" type="url" placeholder="https://megaup.net/..." class="w-full px-2.5 py-2 rounded-lg bg-[#0d1016] border border-[#2a3140] text-xs text-white focus:border-violet-400 outline-none" /></div>
+                </div>
               </div>
               <div class="flex items-center justify-end gap-2 pt-1">
                 <button type="button" data-cancel-changelog-form class="px-3.5 py-2 rounded-lg bg-[#1b202b] hover:bg-[#242b38] text-xs font-bold text-slate-300 transition">Hủy</button>
@@ -2652,7 +2661,6 @@
                     </div>
                   </div>
                   <div class="flex items-center gap-1.5">
-                    ${ch.link ? `<a href="${escapeHtml(ch.link)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>Tải bản này</span></a>` : ''}
                     ${canEdit ? `
                       <button type="button" data-edit-changelog="${idx}" title="Sửa mục này" class="px-2.5 py-1.5 rounded-lg bg-[#191e28] hover:bg-[#232a38] border border-[#2a3140] text-slate-300 hover:text-white text-xs font-bold inline-flex items-center gap-1 transition"><i data-lucide="pencil" class="w-3 h-3"></i><span>Sửa</span></button>
                       ${changelogItems.length > 1 ? `<button type="button" data-del-changelog="${idx}" title="Xóa mục này" class="px-2 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold inline-flex items-center transition"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
@@ -2665,6 +2673,27 @@
                     ${ch.notes.map((n) => `<li class="flex items-start gap-2"><span class="text-emerald-400 mt-1">•</span><span>${escapeHtml(n)}</span></li>`).join('')}
                   </ul>
                 </div>
+                ${(() => {
+                  const lk = (ch.links && typeof ch.links === 'object') ? ch.links : {};
+                  const mirrors = [];
+                  const addM = (url, label, cls) => {
+                    const u = String(url || '').trim();
+                    if (u && /^https?:\/\//i.test(u)) mirrors.push({ url: u, label, cls });
+                  };
+                  addM(lk.r2, 'Cloudflare R2', 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-400');
+                  addM(lk.drive, 'Google Drive', 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-emerald-500/35');
+                  addM(lk.gofile, 'Gofile', 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border-sky-500/35');
+                  addM(lk.mega, 'MEGA', 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border-rose-500/35');
+                  addM(lk.megaup, 'MegaUp', 'bg-violet-500/15 hover:bg-violet-500/25 text-violet-200 border-violet-500/35');
+                  if (!mirrors.length && ch.link && /^https?:\/\//i.test(String(ch.link).trim())) {
+                    addM(ch.link, 'Tải bản này', 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border-emerald-500/35');
+                  }
+                  if (!mirrors.length) return '';
+                  return `<div class="pt-2.5 border-t border-[#1e232e] flex flex-wrap items-center gap-2">
+                    <span class="text-[11px] font-bold text-muted mr-1">Link tải:</span>
+                    ${mirrors.map((m) => `<a href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="px-3 py-1.5 rounded-lg border text-xs font-extrabold inline-flex items-center gap-1.5 transition ${m.cls}"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>${escapeHtml(m.label)}</span></a>`).join('')}
+                  </div>`;
+                })()}
               </div>`).join('')}
           </div>`;
       } else {
@@ -4330,6 +4359,9 @@
           if (hd) hd.innerHTML = '<i data-lucide="file-plus-2" class="w-4 h-4"></i><span>Bổ sung phiên bản dịch / Cập nhật mới</span>';
           const sb = document.getElementById('chSubmitBtn');
           if (sb) sb.textContent = 'Lưu phiên bản dịch';
+          ['chLinkR2', 'chLinkDrive', 'chLinkGofile', 'chLinkMega', 'chLinkMegaUp'].forEach((id) => {
+            const el = document.getElementById(id); if (el) el.value = '';
+          });
           fm.classList.toggle('hidden');
           if (!fm.classList.contains('hidden')) {
             const inp = document.getElementById('chNotesInput');
@@ -4387,7 +4419,13 @@
               tagEl.value = item.tag || 'Bổ sung bản dịch';
             }
             document.getElementById('chNotesInput').value = (item.notes || []).join('\n');
-            document.getElementById('chLinkInput').value = item.link || '';
+            const itemLk = (item.links && typeof item.links === 'object') ? item.links : {};
+            const legacyL = String(item.link || '').trim();
+            if (document.getElementById('chLinkR2')) document.getElementById('chLinkR2').value = itemLk.r2 || (!Object.values(itemLk).some(Boolean) && legacyL && !/drive\.google|gofile\.io|mega\.nz|megaup/i.test(legacyL) ? legacyL : '');
+            if (document.getElementById('chLinkDrive')) document.getElementById('chLinkDrive').value = itemLk.drive || (!Object.values(itemLk).some(Boolean) && /drive\.google/i.test(legacyL) ? legacyL : '');
+            if (document.getElementById('chLinkGofile')) document.getElementById('chLinkGofile').value = itemLk.gofile || (!Object.values(itemLk).some(Boolean) && /gofile\.io/i.test(legacyL) ? legacyL : '');
+            if (document.getElementById('chLinkMega')) document.getElementById('chLinkMega').value = itemLk.mega || (!Object.values(itemLk).some(Boolean) && /mega\.nz/i.test(legacyL) ? legacyL : '');
+            if (document.getElementById('chLinkMegaUp')) document.getElementById('chLinkMegaUp').value = itemLk.megaup || (!Object.values(itemLk).some(Boolean) && /megaup/i.test(legacyL) ? legacyL : '');
             const syncCb = document.getElementById('chSyncMainVer');
             if (syncCb) syncCb.checked = (idx === 0);
             const hd = document.getElementById('chFormHeading');
@@ -5115,7 +5153,14 @@
         const dateVal = (document.getElementById('chDateInput').value || '').trim() || new Date().toLocaleDateString('vi-VN');
         const tagVal = (document.getElementById('chTagInput').value || '').trim() || 'Bổ sung bản dịch';
         const notesRaw = (document.getElementById('chNotesInput').value || '').trim();
-        const linkVal = (document.getElementById('chLinkInput').value || '').trim();
+        const chLinks = {
+          r2: document.getElementById('chLinkR2') ? document.getElementById('chLinkR2').value.trim() : '',
+          drive: document.getElementById('chLinkDrive') ? document.getElementById('chLinkDrive').value.trim() : '',
+          gofile: document.getElementById('chLinkGofile') ? document.getElementById('chLinkGofile').value.trim() : '',
+          mega: document.getElementById('chLinkMega') ? document.getElementById('chLinkMega').value.trim() : '',
+          megaup: document.getElementById('chLinkMegaUp') ? document.getElementById('chLinkMegaUp').value.trim() : ''
+        };
+        const linkVal = chLinks.r2 || chLinks.drive || chLinks.gofile || chLinks.mega || chLinks.megaup || '';
         const syncMain = Boolean(document.getElementById('chSyncMainVer') && document.getElementById('chSyncMainVer').checked);
         if (!gameVer || !transVer || !notesRaw) return;
 
@@ -5148,7 +5193,8 @@
           date: dateVal,
           tag: tagVal,
           notes,
-          link: linkVal
+          link: linkVal,
+          links: chLinks
         };
 
         if (editIdxStr !== '' && !isNaN(Number(editIdxStr)) && g.changelog[Number(editIdxStr)]) {
@@ -5164,6 +5210,10 @@
         if (syncMain) {
           g.version = `${gameVer} · ${transVer} (${dateVal})`;
           g.updateNote = notes[0] || g.updateNote;
+          if (Object.values(chLinks).some(Boolean)) {
+            g.links = { ...(g.links || {}), ...Object.fromEntries(Object.entries(chLinks).filter(([, v]) => Boolean(v))) };
+            g.downloadUrl = g.links.r2 || g.links.drive || g.links.gofile || g.links.mega || g.links.megaup || g.downloadUrl || '';
+          }
         }
         persistState();
         if (syncMain) {
