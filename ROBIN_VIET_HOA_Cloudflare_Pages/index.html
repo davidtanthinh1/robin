@@ -823,9 +823,15 @@
           <div><label class="block text-xs font-semibold text-muted mb-1">Link trang gốc (Steam / Itch)</label><input id="editSteamUrl" type="text" class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white" /></div>
         </div>
 
-        <div class="space-y-2">
-          <div><label class="block text-xs font-semibold text-indigo-300 mb-1">💬 Link Discord Dev (tự lấy nếu có, hoặc dán tay)</label><input id="editDiscordUrl" type="url" placeholder="https://discord.gg/..." class="w-full bg-surface-2 border border-indigo-400/35 rounded-lg px-3 py-2 text-xs text-indigo-100" /></div>
-          <div id="editDevLinksPreview" class="hidden flex-wrap items-center gap-1.5 pt-1"></div>
+        <div class="space-y-2.5 bg-surface-2/50 border border-subtle rounded-xl p-3">
+          <div><label class="block text-xs font-semibold text-indigo-300 mb-1">💬 Link Discord Dev (tự lấy nếu có, hoặc dán tay)</label><input id="editDiscordUrl" type="url" placeholder="https://discord.gg/..." class="w-full bg-surface border border-indigo-400/35 rounded-lg px-3 py-2 text-xs text-indigo-100" /></div>
+          <div class="space-y-2 pt-1 border-t border-subtle/60">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-300">🔗 Quản lý liên kết DEV &amp; STORE (sửa / xóa / thêm mới)</span>
+              <button id="addDevLinkRowBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-[11px] font-bold text-emerald-200 transition-colors">+ Thêm link</button>
+            </div>
+            <div id="editDevLinksPreview" class="space-y-2"></div>
+          </div>
         </div>
 
         <div><label class="block text-xs font-semibold text-muted mb-1">Hướng dẫn cài (mỗi bước 1 dòng)</label><textarea id="editInstallSteps" rows="3" class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white"></textarea></div>
@@ -843,9 +849,22 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-4">
-          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer"><input id="editFeatured" type="checkbox" class="accent-amber-500" /> <span>Ghim lên Banner chính (Hero)</span></label>
-          <label class="flex items-center gap-2 text-xs text-rose-300 font-semibold cursor-pointer"><input id="editIsNsfw" type="checkbox" class="accent-rose-500" /> <span>🔞 Gắn mác 18+ (tự ẩn ảnh, bấm để xem)</span></label>
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-surface-2/60 border border-subtle rounded-xl px-3 py-2.5">
+            <div class="flex flex-wrap items-center gap-4">
+              <span class="text-[11px] font-bold text-slate-300">📊 Hiển thị thống kê:</span>
+              <label class="flex items-center gap-1.5 text-xs text-sky-200 font-semibold cursor-pointer"><input id="editShowViews" type="checkbox" checked class="accent-sky-400" /> <span>👁 Mắt xem</span></label>
+              <label class="flex items-center gap-1.5 text-xs text-emerald-300 font-semibold cursor-pointer"><input id="editShowDownloads" type="checkbox" checked class="accent-emerald-400" /> <span>⬇ Lượt tải</span></label>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="editMetricsShowBothBtn" type="button" class="px-2 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-subtle text-[10.5px] font-bold text-slate-200">Bật cả 2</button>
+              <button id="editMetricsHideBothBtn" type="button" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-[10.5px] font-bold text-rose-200">Tắt cả 2</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-4">
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer"><input id="editFeatured" type="checkbox" class="accent-amber-500" /> <span>Ghim lên Banner chính (Hero)</span></label>
+            <label class="flex items-center gap-2 text-xs text-rose-300 font-semibold cursor-pointer"><input id="editIsNsfw" type="checkbox" class="accent-rose-500" /> <span>🔞 Gắn mác 18+ (tự ẩn ảnh, bấm để xem)</span></label>
+          </div>
         </div>
 
         <div class="pt-3 border-t border-subtle flex items-center justify-between gap-2">
@@ -1595,7 +1614,7 @@
         .then((r) => r.ok ? r.json() : null)
         .then((d) => {
           if (!d) return;
-          if (Array.isArray(d.devLinks) && d.devLinks.length) {
+          if (!g.devLinksCustom && Array.isArray(d.devLinks) && d.devLinks.length) {
             const cur = Array.isArray(g.devLinks) ? [...g.devLinks] : [];
             for (const ln of d.devLinks) {
               if (ln && ln.url && !cur.some((x) => x && x.url === ln.url)) cur.push(ln);
@@ -3421,11 +3440,12 @@
                 <span class="shrink-0 text-slate-300 font-semibold">${escapeHtml(g.engine || 'PC')}</span>
               </div>
               ${(() => {
+                if (g.hideViews && g.hideDownloads) return '';
                 const mc = getGameMetricCounts(g);
                 return `
                   <div class="flex items-center justify-between gap-2 pt-1 text-[11px] text-slate-400">
-                    <span class="inline-flex items-center gap-1" title="Lượt xem"><span class="text-sky-400">👁</span> <strong class="text-slate-200">${fmtNum(mc.views)}</strong></span>
-                    <span class="inline-flex items-center gap-1" title="Lượt bấm tải"><span class="text-emerald-400">⬇</span> <strong class="text-emerald-300">${fmtNum(mc.downloads)}</strong> lượt tải</span>
+                    ${!g.hideViews ? `<span class="inline-flex items-center gap-1" title="Lượt xem"><span class="text-sky-400">👁</span> <strong class="text-slate-200">${fmtNum(mc.views)}</strong></span>` : '<span></span>'}
+                    ${!g.hideDownloads ? `<span class="inline-flex items-center gap-1" title="Lượt bấm tải"><span class="text-emerald-400">⬇</span> <strong class="text-emerald-300">${fmtNum(mc.downloads)}</strong> lượt tải</span>` : ''}
                   </div>`;
               })()}
             </div>
@@ -3453,10 +3473,8 @@
               <span>${escapeHtml(g.developer || 'ROBIN VIỆT HÓA')}</span>
               <span>•</span>
               <span class="text-amber-400 font-bold">★ ${rStats.count > 0 ? Number(rStats.avg).toFixed(1) : (g.rating || '4.9')}</span>
-              <span>•</span>
-              <span class="text-sky-300 font-semibold">👁 ${fmtNum(getGameMetricCounts(g).views)}</span>
-              <span>•</span>
-              <span class="text-emerald-300 font-semibold">⬇ ${fmtNum(getGameMetricCounts(g).downloads)} tải</span>
+              ${!g.hideViews ? `<span>•</span><span class="text-sky-300 font-semibold">👁 ${fmtNum(getGameMetricCounts(g).views)}</span>` : ''}
+              ${!g.hideDownloads ? `<span>•</span><span class="text-emerald-300 font-semibold">⬇ ${fmtNum(getGameMetricCounts(g).downloads)} tải</span>` : ''}
               <span>•</span>
               <span>${escapeHtml((g.genres || []).slice(0, 3).join(', '))}</span>
             </div>
@@ -4165,8 +4183,8 @@
                 const mc = getGameMetricCounts(g);
                 return `<div class="flex flex-wrap items-center gap-2 pb-1">
                   ${isGameHot(g) ? '<span class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-orange-500 to-rose-600 text-white text-xs font-black shadow border border-amber-300/40">🔥 GAME HOT</span>' : ''}
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-400/30 text-xs font-bold text-sky-200">👁 <span id="detailLiveViewsVal">${fmtNum(mc.views)}</span> mắt xem</span>
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/30 text-xs font-bold text-emerald-300">⬇ <span id="detailLiveDownloadsVal">${fmtNum(mc.downloads)}</span> lượt tải</span>
+                  ${!g.hideViews ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-400/30 text-xs font-bold text-sky-200">👁 <span id="detailLiveViewsVal">${fmtNum(mc.views)}</span> mắt xem</span>` : ''}
+                  ${!g.hideDownloads ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/30 text-xs font-bold text-emerald-300">⬇ <span id="detailLiveDownloadsVal">${fmtNum(mc.downloads)}</span> lượt tải</span>` : ''}
                   <button type="button" data-open-bug-report="${escapeHtml(g.id)}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/45 text-xs font-extrabold text-rose-200 transition-all shadow-sm">🐞 Báo Lỗi / Cập Nhật</button>
                 </div>`;
               })()}
@@ -4549,14 +4567,14 @@
                     const mcSide = getGameMetricCounts(g);
                     return `
                       ${isGameHot(g) ? '<div class="flex items-center justify-between gap-2"><span class="text-muted">Độ hot</span><span class="px-2 py-0.5 rounded bg-gradient-to-r from-orange-500 to-rose-600 text-white text-[10px] font-black">🔥 GAME HOT</span></div>' : ''}
-                      <div class="flex items-center justify-between gap-2">
+                      ${!g.hideViews ? `<div class="flex items-center justify-between gap-2">
                         <span class="text-muted">Lượt xem</span>
                         <span class="font-bold text-sky-300">👁 ${fmtNum(mcSide.views)}</span>
-                      </div>
-                      <div class="flex items-center justify-between gap-2">
+                      </div>` : ''}
+                      ${!g.hideDownloads ? `<div class="flex items-center justify-between gap-2">
                         <span class="text-muted">Lượt tải</span>
                         <span class="font-bold text-emerald-400">⬇ ${fmtNum(mcSide.downloads)}</span>
-                      </div>`;
+                      </div>` : ''}`;
                   })()}
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-muted">Phiên bản</span>
@@ -6024,6 +6042,10 @@
       document.getElementById('editFeatured').checked = !!game.featured;
       const _nsfwCb = document.getElementById('editIsNsfw');
       if (_nsfwCb) _nsfwCb.checked = isGameNsfw(game);
+      const _showViewsCb = document.getElementById('editShowViews');
+      const _showDlsCb = document.getElementById('editShowDownloads');
+      if (_showViewsCb) _showViewsCb.checked = !game.hideViews;
+      if (_showDlsCb) _showDlsCb.checked = !game.hideDownloads;
 
       const wrap = document.getElementById('editCoverPreviewWrap');
       const img = document.getElementById('editCoverPreview');
@@ -8570,15 +8592,22 @@
           videoUrl: document.getElementById('editVideoUrl').value.trim(),
           screenshots: [...editorScreenshots],
           discordUrl: (document.getElementById('editDiscordUrl') ? document.getElementById('editDiscordUrl').value.trim() : ''),
+          devLinksCustom: true,
           devLinks: (() => {
-            const arr = [...editorDevLinks];
+            const arr = editorDevLinks
+              .map((x) => ({
+                type: (x && x.type) || 'other',
+                label: String((x && x.label) || '').trim() || 'Link',
+                url: String((x && x.url) || '').trim()
+              }))
+              .filter((x) => /^https?:\/\//i.test(x.url));
             const dUrl = document.getElementById('editDiscordUrl') ? document.getElementById('editDiscordUrl').value.trim() : '';
             if (dUrl && /^https?:\/\//i.test(dUrl)) {
               const exIdx = arr.findIndex((x) => x && x.type === 'discord');
-              if (exIdx >= 0) arr[exIdx] = { label: 'Discord', url: dUrl, type: 'discord' };
+              if (exIdx >= 0) arr[exIdx] = { label: arr[exIdx].label || 'Discord', url: dUrl, type: 'discord' };
               else arr.unshift({ label: 'Discord', url: dUrl, type: 'discord' });
             }
-            return arr;
+            return arr.slice(0, 12);
           })(),
           title: document.getElementById('editTitle').value.trim() || 'Game Mới',
           viTitle: document.getElementById('editViTitle').value.trim(),
@@ -8615,7 +8644,9 @@
           },
           downloadUrl: (document.getElementById('editLinkR2').value.trim() || document.getElementById('editLinkDrive').value.trim() || (document.getElementById('editLinkGofile') ? document.getElementById('editLinkGofile').value.trim() : '') || document.getElementById('editLinkMega').value.trim() || (document.getElementById('editLinkMegaUp') ? document.getElementById('editLinkMegaUp').value.trim() : '')),
           featured: document.getElementById('editFeatured').checked,
-          isNsfw: !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked)
+          isNsfw: !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked),
+          hideViews: !(document.getElementById('editShowViews') ? document.getElementById('editShowViews').checked : true),
+          hideDownloads: !(document.getElementById('editShowDownloads') ? document.getElementById('editShowDownloads').checked : true)
         };
         if (idx >= 0) state.games[idx] = updated; else state.games.unshift(updated);
         persistState(); closeGameEditor(); render(); showToast('Đã lưu thông tin game!');
@@ -8849,17 +8880,80 @@
     function renderEditorDevLinksPreview() {
       const box = document.getElementById('editDevLinksPreview');
       if (!box) return;
-      if (!editorDevLinks.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
-      box.classList.remove('hidden');
-      box.classList.add('flex');
-      box.innerHTML = `<span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">DEV &amp; STORE:</span>` + editorDevLinks.map((d) => {
-        const cls = d.type === 'discord' ? 'bg-indigo-500/20 border-indigo-400/40 text-indigo-200'
-          : d.type === 'patreon' ? 'bg-orange-500/15 border-orange-400/35 text-orange-200'
-          : d.type === 'store' ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
-          : 'bg-white/[0.06] border-subtle text-slate-200';
-        return `<a href="${escapeHtml(d.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10.5px] font-semibold ${cls}">${escapeHtml(d.label || 'Link')} ↗</a>`;
-      }).join('');
+      if (!editorDevLinks.length) {
+        box.innerHTML = `<div class="text-[11px] text-muted py-2 text-center border border-dashed border-subtle rounded-lg">Chưa có link Dev / Store nào. Bấm <strong>+ Thêm link</strong> để thêm Steam, Itch.io, Patreon, Trang chủ Dev...</div>`;
+        return;
+      }
+      box.innerHTML = editorDevLinks.map((d, idx) => `
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center bg-surface border border-subtle rounded-lg p-1.5" data-dev-link-row="${idx}">
+          <select data-dev-link-field="type" data-dev-link-idx="${idx}" class="sm:col-span-3 bg-surface-2 border border-subtle rounded-md px-2 py-1.5 text-[11px] font-bold text-slate-200 focus:outline-none">
+            <option value="store" ${d.type === 'store' ? 'selected' : ''}>🛒 Store</option>
+            <option value="dev" ${d.type === 'dev' ? 'selected' : ''}>🏠 Trang chủ Dev</option>
+            <option value="patreon" ${d.type === 'patreon' ? 'selected' : ''}>🧡 Ủng hộ Dev</option>
+            <option value="discord" ${d.type === 'discord' ? 'selected' : ''}>💬 Discord</option>
+            <option value="other" ${!['store', 'dev', 'patreon', 'discord'].includes(d.type) ? 'selected' : ''}>🔗 Khác</option>
+          </select>
+          <input type="text" data-dev-link-field="label" data-dev-link-idx="${idx}" value="${escapeHtml(d.label || '')}" placeholder="Tên nút (VD: Steam Store, Itch.io...)" class="sm:col-span-3 bg-surface-2 border border-subtle rounded-md px-2 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none" />
+          <input type="url" data-dev-link-field="url" data-dev-link-idx="${idx}" value="${escapeHtml(d.url || '')}" placeholder="https://..." class="sm:col-span-5 bg-surface-2 border border-subtle rounded-md px-2 py-1.5 text-[11px] text-sky-200 placeholder:text-slate-500 focus:outline-none" />
+          <div class="sm:col-span-1 flex items-center justify-end gap-1">
+            ${/^https?:\/\//i.test(d.url || '') ? `<a href="${escapeHtml(d.url)}" target="_blank" rel="noopener noreferrer" title="Mở thử link" class="w-7 h-7 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 text-[11px] flex items-center justify-center">↗</a>` : ''}
+            <button type="button" data-del-dev-link="${idx}" title="Xóa link này" class="w-7 h-7 rounded-md bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-xs font-black flex items-center justify-center">✕</button>
+          </div>
+        </div>`).join('');
     }
+    (function bindGameEditorExtraControls() {
+      const addBtn = document.getElementById('addDevLinkRowBtn');
+      if (addBtn && !addBtn.dataset.bound) {
+        addBtn.dataset.bound = '1';
+        addBtn.addEventListener('click', () => {
+          editorDevLinks.push({ type: 'store', label: '', url: '' });
+          renderEditorDevLinksPreview();
+        });
+      }
+      const box = document.getElementById('editDevLinksPreview');
+      if (box && !box.dataset.bound) {
+        box.dataset.bound = '1';
+        box.addEventListener('input', (e) => {
+          const el = e.target.closest('[data-dev-link-field]');
+          if (!el) return;
+          const idx = parseInt(el.dataset.devLinkIdx, 10);
+          if (editorDevLinks[idx]) editorDevLinks[idx][el.dataset.devLinkField] = el.value;
+        });
+        box.addEventListener('change', (e) => {
+          const el = e.target.closest('[data-dev-link-field]');
+          if (!el) return;
+          const idx = parseInt(el.dataset.devLinkIdx, 10);
+          if (editorDevLinks[idx]) editorDevLinks[idx][el.dataset.devLinkField] = el.value;
+        });
+        box.addEventListener('click', (e) => {
+          const del = e.target.closest('[data-del-dev-link]');
+          if (!del) return;
+          const idx = parseInt(del.dataset.delDevLink, 10);
+          editorDevLinks.splice(idx, 1);
+          renderEditorDevLinksPreview();
+        });
+      }
+      const showBoth = document.getElementById('editMetricsShowBothBtn');
+      const hideBoth = document.getElementById('editMetricsHideBothBtn');
+      if (showBoth && !showBoth.dataset.bound) {
+        showBoth.dataset.bound = '1';
+        showBoth.addEventListener('click', () => {
+          const v = document.getElementById('editShowViews');
+          const d = document.getElementById('editShowDownloads');
+          if (v) v.checked = true;
+          if (d) d.checked = true;
+        });
+      }
+      if (hideBoth && !hideBoth.dataset.bound) {
+        hideBoth.dataset.bound = '1';
+        hideBoth.addEventListener('click', () => {
+          const v = document.getElementById('editShowViews');
+          const d = document.getElementById('editShowDownloads');
+          if (v) v.checked = false;
+          if (d) d.checked = false;
+        });
+      }
+    })();
     function renderEditorShots() {
       const grid = document.getElementById('editShotsGrid');
       const cnt = document.getElementById('editShotsCount');
