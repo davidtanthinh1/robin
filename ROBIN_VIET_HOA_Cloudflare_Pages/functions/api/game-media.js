@@ -54,7 +54,7 @@ export async function onRequestGet({ request, env }) {
           if (data.header_image) pushImg(data.header_image);
           if (Array.isArray(data.screenshots)) {
             for (const sc of data.screenshots) {
-              pushImg(sc.path_full || sc.path_thumbnail);
+              pushImg(sc.path_thumbnail || sc.path_full);
               if (screenshots.length >= 10) break;
             }
           }

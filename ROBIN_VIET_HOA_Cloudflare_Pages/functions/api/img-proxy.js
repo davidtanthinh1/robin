@@ -1,5 +1,5 @@
 // Cloudflare Pages Function: /api/img-proxy?url=<encoded_image_url>
-// Proxy anh game qua Cloudflare Edge (vuot chan Steam CDN tai Viet Nam & hotlink F95Zone/Itch.io)
+// Proxy anh game qua Cloudflare Edge + tu dong doi mirror Steam CDN neu bi chan/loi
 const ALLOWED_HOSTS = [
   'steamstatic.com',
   'steampowered.com',
@@ -42,24 +42,43 @@ export async function onRequestGet({ request }) {
     fetchHeaders['Referer'] = 'https://f95zone.to/';
   }
 
-  try {
-    const upstream = await fetch(parsed.toString(), {
-      headers: fetchHeaders,
-      redirect: 'follow'
-    });
-    if (!upstream.ok) {
-      return new Response('Upstream error', { status: upstream.status });
-    }
-    const contentType = upstream.headers.get('content-type') || 'image/jpeg';
-    return new Response(upstream.body, {
-      status: 200,
-      headers: {
-        'Content-Type': contentType,
-        'Cache-Control': 'public, max-age=86400, immutable',
-        'Access-Control-Allow-Origin': '*'
+  // Tao danh sach mirror neu la Steam CDN
+  const candidates = [parsed.toString()];
+  if (parsed.hostname.endsWith('steamstatic.com')) {
+    const mirrors = [
+      'shared.fastly.steamstatic.com',
+      'cdn.akamai.steamstatic.com',
+      'cdn.cloudflare.steamstatic.com',
+      'shared.akamai.steamstatic.com'
+    ];
+    for (const m of mirrors) {
+      if (m !== parsed.hostname) {
+        const alt = new URL(parsed.toString());
+        alt.hostname = m;
+        candidates.push(alt.toString());
       }
-    });
-  } catch (_) {
-    return new Response('Fetch failed', { status: 502 });
+    }
   }
+
+  for (const cand of candidates) {
+    try {
+      const upstream = await fetch(cand, {
+        headers: fetchHeaders,
+        redirect: 'follow'
+      });
+      if (!upstream.ok) continue;
+      const contentType = upstream.headers.get('content-type') || 'image/jpeg';
+      if (!contentType.startsWith('image/')) continue;
+      return new Response(upstream.body, {
+        status: 200,
+        headers: {
+          'Content-Type': contentType,
+          'Cache-Control': 'public, max-age=86400',
+          'Access-Control-Allow-Origin': '*'
+        }
+      });
+    } catch (_) {}
+  }
+
+  return new Response('Fetch failed', { status: 502 });
 }
