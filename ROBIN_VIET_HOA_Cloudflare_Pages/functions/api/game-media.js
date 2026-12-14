@@ -1,5 +1,5 @@
 // Cloudflare Pages Function: /api/game-media?appId=<id>&title=<name>&engine=<eng>&source=<src>
-// Tu dong lay 7-10 anh gameplay/visual + tu dong nhan dien day du Engine, nhieu The loai tieng Viet (4-6 tag), Diem SteamSpy & Phan loai 18+
+// Tu dong lay 6-10 anh gameplay/visual + tu dong nhan dien Engine (Steam + SteamCMD manifest + Studio), nhieu The loai tieng Viet (4-6 tag), Diem SteamSpy & Phan loai 18+
 const toProxy = (u) => {
   if (!u || typeof u !== 'string') return '';
   if (u.startsWith('/api/img-proxy?')) return u;
@@ -35,6 +35,7 @@ const GENRE_VI = {
   'sandbox': 'Sandbox',
   'open world': 'Thế Giới Mở',
   'open-world action': 'Thế Giới Mở',
+  'crime': 'Tội Phạm',
   'horror': 'Kinh Dị',
   'survival horror': 'Kinh Dị Sinh Tồn',
   'psychological horror': 'Kinh Dị Tâm Lý',
@@ -80,6 +81,7 @@ const GENRE_VI = {
   'wuxia': 'Kiếm Hiệp',
   'sports': 'Thể Thao',
   'racing': 'Đua Xe',
+  'driving': 'Lái Xe',
   'card game': 'Thẻ Bài',
   'deckbuilding': 'Xây Bộ Bài',
   'tower defense': 'Thủ Thành',
@@ -108,6 +110,9 @@ const SKIP_GENERIC_TAGS = new Set([
   'classic', 'remake', 'remaster', 'masterpiece', 'short', 'cute', 'colorful',
   'dark', 'stylized', 'realistic', 'replay value', 'moddable', 'early access'
 ]);
+
+const EDITION_SUFFIX_RE = /(definitive|remaster|remake|complete|goty|gameoftheyear|hd|director|anniversary|collection|edition|enhanced|ultimate|gold|royal|reload|reboot|deluxe|special)/i;
+const JUNK_STEAM_RE = /\b(soundtrack|ost|demo|playtest|prologue|artbook|art book|dlc|season pass|expansion|beta|benchmark|dedicated server|sdk|tool)\b/i;
 
 function buildMultiGenres(steamGenres, spyTags, extraTags, isNsfw, maxCount = 6) {
   const out = [];
@@ -162,7 +167,13 @@ function buildMultiGenres(steamGenres, spyTags, extraTags, isNsfw, maxCount = 6)
   return out.join(' · ');
 }
 
-function detectEngineFromSteam(data, spyTags, title) {
+function getReleaseYear(data) {
+  const rel = String((data && data.release_date && data.release_date.date) || '');
+  const yr = (rel.match(/\b(19\d{2}|20\d{2})\b/) || [])[1];
+  return yr ? Number(yr) : 0;
+}
+
+function detectEngineFromSteam(data, spyTags, cmdApp, title) {
   const blob = [
     data && data.legal_notice,
     data && data.about_the_game,
@@ -174,8 +185,9 @@ function detectEngineFromSteam(data, spyTags, title) {
   ].filter(Boolean).join(' ');
   const low = blob.toLowerCase();
   const tagKeys = spyTags && typeof spyTags === 'object' ? Object.keys(spyTags).map((x) => x.toLowerCase()) : [];
+  const yr = getReleaseYear(data);
 
-  // Visual Novel / RPG Maker / Indie specialized engines
+  // 1. Explicit mentions in Steam metadata / tags / studio franchises
   if (tagKeys.includes('rpgmaker') || /rpg\s*maker/i.test(blob)) return 'RPG Maker';
   if (/wolf\s*rpg/i.test(blob)) return 'Wolf RPG';
   if (/ren'?py/i.test(blob)) return "Ren'Py";
@@ -184,7 +196,6 @@ function detectEngineFromSteam(data, spyTags, title) {
   if (/\bgodot\b/i.test(blob)) return 'Godot';
   if (/gamemaker|game\s*maker\s*studio/i.test(blob)) return 'GameMaker';
 
-  // Major AAA proprietary engines
   if (/re\s*engine/i.test(blob) || (low.includes('capcom') && /resident evil (2|3|4|7|village|9)|monster hunter (rise|wilds)|devil may cry 5|dragon'?s dogma 2|kunitsu-gami|street fighter 6|pragmata|onimusha/i.test(low))) return 'RE Engine';
   if (/mt\s*framework/i.test(blob) || (low.includes('capcom') && /monster hunter:?\s*world|dragon'?s dogma:?\s*dark arisen|devil may cry 4|resident evil (5|6|0|revelations)/i.test(low))) return 'MT Framework';
   if (/dragon\s*engine/i.test(blob) || (low.includes('ryu ga gotoku') && /yakuza (kiwami 2|6)|like a dragon|judgment|lost judgment/i.test(low))) return 'Dragon Engine';
@@ -202,16 +213,28 @@ function detectEngineFromSteam(data, spyTags, title) {
   if (low.includes('nihon falcom') || /the legend of heroes|trails (in|of|through)|ys (viii|ix|x)/i.test(low)) return 'Falcom Engine';
   if (/luminous\s*engine/i.test(blob) || /final fantasy xv|forspoken/i.test(low)) return 'Luminous';
 
-  // Unreal Engine & Unity
   if (/unreal\s*engine\s*5|\bue\s*5\b/i.test(blob)) return 'UE5';
   if (/unreal\s*engine\s*4|\bue\s*4\b/i.test(blob)) return 'UE4';
   if (/unreal\s*engine\s*3|\bue\s*3\b/i.test(blob)) return 'UE3';
-  if (/unreal\s*engine|unreal®/i.test(blob)) {
-    const rel = String((data && data.release_date && data.release_date.date) || '');
-    const yr = (rel.match(/\b(20\d{2})\b/) || [])[1];
-    return (yr && Number(yr) >= 2024) ? 'UE5' : 'UE4';
-  }
+  if (/unreal\s*engine|unreal®/i.test(blob)) return (yr >= 2024) ? 'UE5' : 'UE4';
   if (/\bunity\b|made with unity|unity technologies/i.test(blob)) return 'Unity';
+
+  // 2. SteamCMD technical manifest heuristics (detects Unity/Unreal/Godot/RPG Maker/Ren'Py even when store page doesn't mention engine!)
+  if (cmdApp && typeof cmdApp === 'object') {
+    const cmdBlob = JSON.stringify({
+      config: cmdApp.config || {},
+      ufs: cmdApp.ufs || {},
+      extended: cmdApp.extended || {}
+    });
+    if (/rpgsave|rmmzsave|www[\\/]+save|nw\.exe/i.test(cmdBlob)) return 'RPG Maker';
+    if (/renpy|game[\\/]+saves/i.test(cmdBlob)) return "Ren'Py";
+    if (/godot[\\/]+app_userdata/i.test(cmdBlob)) return 'Godot';
+    if (/Binaries[\\/]+Win64|Saved[\\/]+SaveGames|UE4Prereq|UEPrereq|UnrealEngine/i.test(cmdBlob)) {
+      return (yr >= 2024) ? 'UE5' : 'UE4';
+    }
+    if (/WinAppDataLocalLow/i.test(cmdBlob)) return 'Unity';
+  }
+
   return '';
 }
 
@@ -308,22 +331,29 @@ export async function onRequestGet({ request, env }) {
       );
       if (sr.ok) {
         const sd = await sr.json();
-        const items = (sd && Array.isArray(sd.items)) ? sd.items : [];
+        const items = ((sd && Array.isArray(sd.items)) ? sd.items : []).filter((x) => !JUNK_STEAM_RE.test(x.name || ''));
         const tKey = normKey(title);
         const exact = items.find((x) => normKey(x.name) === tKey);
-        const close = items.find((x) => {
+        const editionMatch = items.find((x) => {
           const xk = normKey(x.name);
-          return xk.startsWith(tKey) && xk.length <= tKey.length + 12;
+          if (!xk.startsWith(tKey)) return false;
+          const tail = xk.slice(tKey.length);
+          return tail.length <= 14 || EDITION_SUFFIX_RE.test(tail);
         });
-        const picked = exact || close;
+        const containsMatch = items.find((x) => {
+          const xk = normKey(x.name);
+          return xk.includes(tKey) && xk.length <= tKey.length + 24;
+        });
+        const picked = exact || editionMatch || containsMatch;
         if (picked && picked.id) appId = String(picked.id);
       }
     }
 
     if (!screenshots.length && appId) {
-      const [ar, spyRes] = await Promise.all([
+      const [ar, spyRes, cmdRes] = await Promise.all([
         fetch(`https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&l=english`, { headers }).catch(() => null),
-        fetch(`https://steamspy.com/api.php?request=appdetails&appid=${encodeURIComponent(appId)}`, { headers }).catch(() => null)
+        fetch(`https://steamspy.com/api.php?request=appdetails&appid=${encodeURIComponent(appId)}`, { headers }).catch(() => null),
+        fetch(`https://api.steamcmd.net/v1/info/${encodeURIComponent(appId)}`, { headers }).catch(() => null)
       ]);
 
       let data = null;
@@ -384,8 +414,50 @@ export async function onRequestGet({ request, env }) {
         } catch (_) {}
       }
 
+      let cmdApp = null;
+      if (cmdRes && cmdRes.ok) {
+        try {
+          const cd = await cmdRes.json();
+          cmdApp = cd && cd.data && cd.data[appId] ? cd.data[appId] : null;
+        } catch (_) {}
+      }
+
       genre = buildMultiGenres(steamGenres, spyTags, null, isNsfw, 6);
-      detectedEngine = detectEngineFromSteam(data, spyTags, title);
+      detectedEngine = detectEngineFromSteam(data, spyTags, cmdApp, title);
+    }
+
+    // Fallback: Metacritic direct game detail for console-only / non-Steam games (Bloodborne, GTA VI, etc.)
+    if (!screenshots.length && title && !preferVndb) {
+      try {
+        const slug = title.toLowerCase().replace(/['’:]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        if (slug) {
+          const mr = await fetch(
+            `https://backend.metacritic.com/games/metacritic/${encodeURIComponent(slug)}/web?apiKey=1MOZgmNFxvmljaQR1X9KAij9Mo4xAY3u`,
+            { headers }
+          );
+          if (mr.ok) {
+            const md = await mr.json();
+            const it = md && md.data && md.data.item;
+            if (it) {
+              const seen = new Set();
+              if (Array.isArray(it.images)) {
+                for (const im of it.images) {
+                  if (im && im.bucketPath && !seen.has(im.bucketPath)) {
+                    seen.add(im.bucketPath);
+                    screenshots.push(toProxy(`https://www.metacritic.com/a/img/catalog${im.bucketPath}`));
+                  }
+                }
+              }
+              if (!meta && it.criticScoreSummary && it.criticScoreSummary.score) {
+                meta = Number(it.criticScoreSummary.score) || 0;
+              }
+              if (!genre && Array.isArray(it.genres) && it.genres.length) {
+                genre = buildMultiGenres(it.genres.map((g) => g.name), null, null, isNsfw, 5);
+              }
+            }
+          }
+        }
+      } catch (_) {}
     }
 
     if (!screenshots.length && !preferVndb) {
