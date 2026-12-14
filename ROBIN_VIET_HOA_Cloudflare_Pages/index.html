@@ -255,6 +255,9 @@
         <button type="button" data-nav="library" class="nav-btn px-3 py-1.5 rounded-lg text-[13px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1.5">
           <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i><span data-i18n="navLibrary">Kho Game</span>
         </button>
+        <button type="button" data-nav="news" class="nav-btn px-3 py-1.5 rounded-lg text-[13px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1.5">
+          <i data-lucide="newspaper" class="w-3.5 h-3.5"></i><span data-i18n="navNews">Tin Game</span>
+        </button>
         <button type="button" data-nav="vote" class="nav-btn px-3 py-1.5 rounded-lg text-[13px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1.5">
           <i data-lucide="play" class="w-3.5 h-3.5"></i><span data-i18n="navVote">Vote Game</span>
         </button>
@@ -1897,31 +1900,36 @@
       const mode = state.ui.heroMode || 'both';
       const visGames = getVisibleGames();
       const gList = (visGames.filter((g) => g.featured).length ? visGames.filter((g) => g.featured) : visGames).slice(0, 6).map((g) => ({ type: 'game', item: g }));
-      if (state.nsfwMode) return gList;
-      const nList = (state.news.filter((n) => n.featured).length ? state.news.filter((n) => n.featured) : state.news).slice(0, 6).map((n) => ({ type: 'news', item: n }));
+      const livePool = state.nsfwMode ? (state.liveNewsNsfw || []) : (state.liveNewsSfw || []);
+      const liveHero = livePool.filter((n) => n && n.cover).slice(0, 6).map((n) => ({ type: 'live_news', item: n }));
+      const robinNews = state.nsfwMode ? [] : (state.news.filter((n) => n.featured).length ? state.news.filter((n) => n.featured) : state.news).slice(0, 4).map((n) => ({ type: 'news', item: n }));
+      const nList = liveHero.length ? liveHero : robinNews;
       if (mode === 'games') return gList.length ? gList : nList;
       if (mode === 'news') return nList.length ? nList : gList;
-      // 'both': interleave Game Việt Hóa & Tin Game
+      // 'both': interleave Game Việt Hóa & Tin Game Mới Nhất
       const merged = [];
       const maxLen = Math.max(gList.length, nList.length);
       for (let i = 0; i < maxLen; i++) {
         if (gList[i]) merged.push(gList[i]);
         if (nList[i]) merged.push(nList[i]);
       }
-      return merged.slice(0, 8);
+      return merged.slice(0, 10);
     }
 
     function renderHeroInner(heroPool, heroIdx, canEdit) {
       const active = heroPool[heroIdx] || heroPool[0];
       if (!active) return '';
-      const isNews = active.type === 'news';
+      const isLiveNews = active.type === 'live_news';
+      const isNews = active.type === 'news' || isLiveNews;
       const it = active.item;
       const bg = it.cover || (it.screenshots && it.screenshots[0]) || '';
       const total = heroPool.length;
       const mode = state.ui.heroMode || 'both';
-      const leftBadge = isNews
-        ? `<i data-lucide="newspaper" class="w-3 h-3 text-sky-400"></i><span>Tin Game · ${escapeHtml(it.date || 'Mới nhất')}</span>`
-        : `<i data-lucide="tag" class="w-3 h-3 text-emerald-400"></i><span>${escapeHtml(it.status === 'free' ? 'Miễn Phí' : it.status === 'early' ? 'Trải Nghiệm Sớm' : (it.status || 'Đã Việt Hóa'))} • ${escapeHtml(it.version || 'v1.0')}</span>`;
+      const leftBadge = isLiveNews
+        ? `<i data-lucide="newspaper" class="w-3 h-3 text-sky-400"></i><span>${escapeHtml(it.source || 'Tin Game')} · ${escapeHtml(it.date || 'Mới nhất')}</span>`
+        : (isNews
+          ? `<i data-lucide="newspaper" class="w-3 h-3 text-sky-400"></i><span>Tin Game · ${escapeHtml(it.date || 'Mới nhất')}</span>`
+          : `<i data-lucide="tag" class="w-3 h-3 text-emerald-400"></i><span>${escapeHtml(it.status === 'free' ? 'Miễn Phí' : it.status === 'early' ? 'Trải Nghiệm Sớm' : (it.status || 'Đã Việt Hóa'))} • ${escapeHtml(it.version || 'v1.0')}</span>`);
       const excerpt = isNews ? getPlainExcerpt(it.excerpt || it.body || '') : getPlainExcerpt(it.summary || it.updateNote || '');
       return `
         <div class="relative h-[400px] sm:h-[465px] rounded-2xl overflow-hidden border border-[#232730] bg-[#14171c] shadow-2xl group">
@@ -1963,10 +1971,12 @@
               <p class="text-xs sm:text-sm text-slate-200/90 line-clamp-2 leading-relaxed">${escapeHtml(excerpt)}</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              ${isNews
-                ? `<button type="button" data-open-article="${it.id}" class="px-5 py-2.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/40 text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition-all"><span>Đọc tin ngay</span><i data-lucide="arrow-right" class="w-4 h-4"></i></button>`
-                : `<button type="button" data-open-game="${it.id}" class="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition-all"><span>Xem chi tiết</span><i data-lucide="arrow-right" class="w-4 h-4"></i></button>`}
-              ${canEdit ? (isNews
+              ${isLiveNews
+                ? `<button type="button" data-open-live-news="${escapeHtml(it.id)}" class="px-5 py-2.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/40 text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition-all"><span>Đọc tin ngay</span><i data-lucide="arrow-right" class="w-4 h-4"></i></button>`
+                : (isNews
+                  ? `<button type="button" data-open-article="${it.id}" class="px-5 py-2.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/40 text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition-all"><span>Đọc tin ngay</span><i data-lucide="arrow-right" class="w-4 h-4"></i></button>`
+                  : `<button type="button" data-open-game="${it.id}" class="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition-all"><span>Xem chi tiết</span><i data-lucide="arrow-right" class="w-4 h-4"></i></button>`)}
+              ${canEdit && !isLiveNews ? (isNews
                 ? `<button type="button" data-edit-news="${it.id}" class="px-3 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold">Sửa</button>`
                 : `<button type="button" data-edit-game="${it.id}" class="px-3 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold">Sửa</button>`) : ''}
             </div>
@@ -1991,6 +2001,10 @@
 
     function renderHome() {
       const canEdit = state.editMode && !IS_LOCKED_PUBLIC;
+      const _homeModeKey = state.nsfwMode ? 'nsfw' : 'sfw';
+      if (!state.liveNewsLoaded[_homeModeKey] && !state.liveNewsLoading) {
+        setTimeout(() => fetchLiveGameNews(_homeModeKey, false), 0);
+      }
       const visGames = getVisibleGames();
       const visVotes = getVisibleVotes();
       const heroPool = getHeroPool();

@@ -204,6 +204,28 @@ function sanitizeReaderHtml(rawHtml, baseUrl) {
     return `<img src="${proxied}" alt="${alt}" loading="lazy" decoding="async" class="robin-reader-img" />`;
   });
 
+  // Giu <video> & <source> (clip dong GIF/WebM/MP4 trong mo ta Steam)
+  h = h.replace(/<video\b([^>]*)>/gi, (_, attrs) => {
+    const posterM = attrs.match(/\bposter="([^"]+)"/i);
+    let posterAttr = '';
+    if (posterM) {
+      let pUrl = decodeEntities(posterM[1]).trim();
+      if (pUrl.startsWith('//')) pUrl = 'https:' + pUrl;
+      if (/^https?:\/\//i.test(pUrl)) posterAttr = ` poster="${toProxy(pUrl)}"`;
+    }
+    return `<video autoplay muted loop playsinline preload="metadata"${posterAttr} class="robin-reader-img">`;
+  });
+  h = h.replace(/<source\b([^>]*)>/gi, (_, attrs) => {
+    const srcM = attrs.match(/\bsrc="([^"]+)"/i);
+    if (!srcM) return '';
+    let sUrl = decodeEntities(srcM[1]).trim();
+    if (sUrl.startsWith('//')) sUrl = 'https:' + sUrl;
+    if (!/^https?:\/\//i.test(sUrl)) return '';
+    const typeM = attrs.match(/\btype="([^"]+)"/i);
+    const typeAttr = typeM ? ` type="${decodeEntities(typeM[1]).replace(/"/g, '')}"` : '';
+    return `<source src="${sUrl.replace(/"/g, '&quot;')}"${typeAttr} />`;
+  });
+
   // Giu iframe YouTube/Vimeo an toan, bo iframe khac
   h = h.replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, (tag) => {
     const srcM = tag.match(/\bsrc="([^"]+)"/i);
@@ -229,7 +251,8 @@ function sanitizeReaderHtml(rawHtml, baseUrl) {
   h = h
     .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/\sdata-astro-[a-z0-9-]+(?:="[^"]*")?/gi, '')
-    .replace(/\sstyle="[^"]*"/gi, '');
+    .replace(/\sstyle="[^"]*"/gi, '')
+    .replace(/<img\s+src="/gi, '<img onerror="this.style.display=\x27none\x27" src="');
 
   return { html: h.trim(), images: collectedImages };
 }

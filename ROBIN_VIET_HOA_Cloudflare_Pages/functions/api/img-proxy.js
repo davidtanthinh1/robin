@@ -3,6 +3,8 @@
 const ALLOWED_HOSTS = [
   'steamstatic.com',
   'steampowered.com',
+  'steamusercontent.com',
+  'akamaihd.net',
   'f95zone.to',
   'itch.zone',
   'itch.io',
