@@ -3073,6 +3073,26 @@
       return (hasEmote && !stripped) ? `<span class="discord-emote-jumbo inline-flex flex-wrap items-center">${html}</span>` : html;
     }
 
+    function buildDiscordEmoteTrayInnerHtml() {
+      return `
+        <div>
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-300 mb-1.5">🐸 Bộ Biểu Tượng Discord Hài (Bấm để chèn)</div>
+          <div class="grid grid-cols-8 gap-1.5">
+            ${DISCORD_MEME_EMOTES.map((em) => `
+              <button type="button" data-insert-emote="${em.code}" title="${escapeHtml(em.name)}" class="discord-emote-btn p-1">${em.svg}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="pt-2 border-t border-white/10">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">🤣 Emoji Hài &amp; Reaction</div>
+          <div class="flex flex-wrap gap-1">
+            ${DISCORD_FUNNY_EMOJIS.map((ej) => `
+              <button type="button" data-insert-emote="${ej}" class="w-8 h-8 rounded-lg hover:bg-white/10 text-base flex items-center justify-center transition-transform hover:scale-115 cursor-pointer">${ej}</button>
+            `).join('')}
+          </div>
+        </div>`;
+    }
+
     function renderDiscordEmotePickerHtml() {
       const quickCodes = [':pepe_laugh:', ':pepe_cry:', ':pepe_cool:', ':pepe_clown:', ':doge_bonk:', ':cat_huh:'];
       return `
@@ -3088,24 +3108,7 @@
               }).join('')}
             </div>
           </div>
-          <div data-emote-tray="1" class="hidden bg-[#1e1f22] border border-[#3f4147] rounded-xl p-3 space-y-2.5 shadow-xl">
-            <div>
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-300 mb-1.5">🐸 Bộ Biểu Tượng Discord Hài (Bấm để chèn)</div>
-              <div class="grid grid-cols-8 sm:grid-cols-8 gap-1.5">
-                ${DISCORD_MEME_EMOTES.map((em) => `
-                  <button type="button" data-insert-emote="${em.code}" title="${escapeHtml(em.name)}" class="discord-emote-btn p-1">${em.svg}</button>
-                `).join('')}
-              </div>
-            </div>
-            <div class="pt-2 border-t border-white/10">
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">🤣 Emoji Hài &amp; Reaction</div>
-              <div class="flex flex-wrap gap-1">
-                ${DISCORD_FUNNY_EMOJIS.map((ej) => `
-                  <button type="button" data-insert-emote="${ej}" class="w-8 h-8 rounded-lg hover:bg-white/10 text-base flex items-center justify-center transition-transform hover:scale-115 cursor-pointer">${ej}</button>
-                `).join('')}
-              </div>
-            </div>
-          </div>
+          <div data-emote-tray="1" class="hidden bg-[#1e1f22] border border-[#3f4147] rounded-xl p-3 space-y-2.5 shadow-xl"></div>
         </div>`;
     }
 
@@ -3232,7 +3235,38 @@
                   </form>`;
               };
 
-              return topComments.length ? topComments.map((c) => {
+              const COMMENTS_PER_PAGE = 5;
+              const cTotalPages = Math.max(1, Math.ceil(topComments.length / COMMENTS_PER_PAGE));
+              if (!state.commentPages) state.commentPages = {};
+              const cCurPage = Math.min(cTotalPages, Math.max(1, parseInt(state.commentPages[targetKey] || 1, 10) || 1));
+              state.commentPages[targetKey] = cCurPage;
+              const pagedTopComments = topComments.slice((cCurPage - 1) * COMMENTS_PER_PAGE, cCurPage * COMMENTS_PER_PAGE);
+
+              const renderCommentPagination = () => {
+                if (cTotalPages <= 1) return '';
+                const pages = [];
+                for (let pg = 1; pg <= cTotalPages; pg++) {
+                  if (pg === 1 || pg === cTotalPages || Math.abs(pg - cCurPage) <= 1) pages.push(pg);
+                  else if (pages[pages.length - 1] !== '...') pages.push('...');
+                }
+                return `
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-subtle/60">
+                    <span class="text-[11px] text-muted">Trang <strong class="text-white">${cCurPage}/${cTotalPages}</strong> · ${topComments.length} đánh giá</span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <button type="button" data-comment-page="${cCurPage - 1}" data-comment-page-key="${escapeHtml(targetKey)}" ${cCurPage <= 1 ? 'disabled' : ''}
+                        class="px-2.5 py-1 rounded-lg bg-surface border border-subtle text-xs font-bold ${cCurPage <= 1 ? 'opacity-40 cursor-not-allowed text-muted' : 'text-slate-200 hover:border-amber-400/50 hover:text-amber-300'}">← Trước</button>
+                      ${pages.map((pg) => pg === '...'
+                        ? `<span class="px-1.5 text-xs text-muted">…</span>`
+                        : `<button type="button" data-comment-page="${pg}" data-comment-page-key="${escapeHtml(targetKey)}"
+                            class="min-w-[30px] h-[30px] px-2 rounded-lg border text-xs font-extrabold transition-colors ${pg === cCurPage ? 'bg-amber-500 border-amber-400 text-slate-950' : 'bg-surface border-subtle text-slate-300 hover:border-amber-400/50 hover:text-white'}">${pg}</button>`
+                      ).join('')}
+                      <button type="button" data-comment-page="${cCurPage + 1}" data-comment-page-key="${escapeHtml(targetKey)}" ${cCurPage >= cTotalPages ? 'disabled' : ''}
+                        class="px-2.5 py-1 rounded-lg bg-surface border border-subtle text-xs font-bold ${cCurPage >= cTotalPages ? 'opacity-40 cursor-not-allowed text-muted' : 'text-slate-200 hover:border-amber-400/50 hover:text-amber-300'}">Sau →</button>
+                    </div>
+                  </div>`;
+              };
+
+              return pagedTopComments.length ? pagedTopComments.map((c) => {
                 const initial = (c.author || 'K').trim().charAt(0).toUpperCase() || 'K';
                 const tone = palette[(c.author || '').length % palette.length];
                 const canDel = !IS_LOCKED_PUBLIC || owned.includes(c.id);
@@ -3311,7 +3345,7 @@
                     ` : ''}
                   </div>
                 `;
-              }).join('') : `
+              }).join('') + renderCommentPagination() : `
               <div class="text-center py-6 text-xs text-muted bg-surface-2/30 rounded-xl border border-dashed border-subtle">
                 Chưa có đánh giá hay bình luận nào. Hãy là người đầu tiên mở bát nhé! ⭐
               </div>
@@ -4101,17 +4135,47 @@
             </aside>
 
             <!-- Right Content -->
-            <div>
-              ${list.length === 0 ? `
-                <div class="gsl-panel p-12 text-center space-y-3">
-                  <i data-lucide="search-x" class="w-10 h-10 text-muted mx-auto opacity-50"></i>
-                  <div class="text-sm font-bold text-white">Không tìm thấy game nào khớp bộ lọc</div>
-                  <button type="button" id="resetBrowseFiltersBtn2" class="px-4 py-2 rounded-lg bg-surface-2 border border-subtle text-xs font-bold text-amber-400">Xóa tất cả bộ lọc</button>
-                </div>
-              ` : (state.browseViewMode === 'list'
-                ? `<div class="space-y-3">${list.map((g) => renderGameListRow(g)).join('')}</div>`
-                : `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">${list.map((g) => renderGameCard(g)).join('')}</div>`
-              )}
+            <div class="space-y-5">
+              ${(() => {
+                if (list.length === 0) {
+                  return `
+                    <div class="gsl-panel p-12 text-center space-y-3">
+                      <i data-lucide="search-x" class="w-10 h-10 text-muted mx-auto opacity-50"></i>
+                      <div class="text-sm font-bold text-white">Không tìm thấy game nào khớp bộ lọc</div>
+                      <button type="button" id="resetBrowseFiltersBtn2" class="px-4 py-2 rounded-lg bg-surface-2 border border-subtle text-xs font-bold text-amber-400">Xóa tất cả bộ lọc</button>
+                    </div>`;
+                }
+                const LIB_PER_PAGE = 30;
+                const totalPages = Math.max(1, Math.ceil(list.length / LIB_PER_PAGE));
+                const curPage = Math.min(totalPages, Math.max(1, parseInt(state.libPage || 1, 10) || 1));
+                state.libPage = curPage;
+                const startIdx = (curPage - 1) * LIB_PER_PAGE;
+                const pageList = list.slice(startIdx, startIdx + LIB_PER_PAGE);
+                const gridHtml = state.browseViewMode === 'list'
+                  ? `<div class="space-y-3">${pageList.map((g) => renderGameListRow(g)).join('')}</div>`
+                  : `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">${pageList.map((g) => renderGameCard(g)).join('')}</div>`;
+                if (totalPages <= 1) return gridHtml;
+                const pages = [];
+                for (let pg = 1; pg <= totalPages; pg++) {
+                  if (pg === 1 || pg === totalPages || Math.abs(pg - curPage) <= 2) pages.push(pg);
+                  else if (pages[pages.length - 1] !== '...') pages.push('...');
+                }
+                return gridHtml + `
+                  <div class="gsl-panel px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <span class="text-xs text-muted">Hiển thị <strong class="text-white">${startIdx + 1}–${Math.min(list.length, startIdx + LIB_PER_PAGE)}</strong> / <strong class="text-amber-300">${list.length}</strong> game · Trang <strong class="text-white">${curPage}/${totalPages}</strong></span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <button type="button" data-lib-page="${curPage - 1}" ${curPage <= 1 ? 'disabled' : ''}
+                        class="px-3 py-1.5 rounded-lg bg-surface-2 border border-subtle text-xs font-bold ${curPage <= 1 ? 'opacity-40 cursor-not-allowed text-muted' : 'text-slate-200 hover:border-amber-400/50 hover:text-amber-300'}">← Trang trước</button>
+                      ${pages.map((pg) => pg === '...'
+                        ? `<span class="px-1.5 text-xs text-muted">…</span>`
+                        : `<button type="button" data-lib-page="${pg}"
+                            class="min-w-[34px] h-[34px] px-2.5 rounded-lg border text-xs font-extrabold transition-colors ${pg === curPage ? 'bg-amber-500 border-amber-400 text-slate-950 shadow' : 'bg-surface-2 border-subtle text-slate-300 hover:border-amber-400/50 hover:text-white'}">${pg}</button>`
+                      ).join('')}
+                      <button type="button" data-lib-page="${curPage + 1}" ${curPage >= totalPages ? 'disabled' : ''}
+                        class="px-3 py-1.5 rounded-lg bg-surface-2 border border-subtle text-xs font-bold ${curPage >= totalPages ? 'opacity-40 cursor-not-allowed text-muted' : 'text-slate-200 hover:border-amber-400/50 hover:text-amber-300'}">Trang sau →</button>
+                    </div>
+                  </div>`;
+              })()}
             </div>
           </div>
         </div>`;
@@ -4863,7 +4927,7 @@
 
               <!-- Active Tab Content -->
               <div id="detailTabContent">${tabBodyHtml}</div>
-              ${state.detailTab !== 'reviews' ? `<div id="detailBottomReviewsSection" class="pt-6 border-t border-[#232730]">${reviewsBlockHtml}</div>` : ''}
+              <div id="detailBottomReviewsSection" class="${state.detailTab === 'reviews' ? 'hidden' : 'pt-6 border-t border-[#232730]'}">${state.detailTab === 'reviews' ? '' : reviewsBlockHtml}</div>
             </div>
           </div>
         </div>`;
@@ -6298,19 +6362,31 @@
       state.detailTab = tabName;
       const box = document.getElementById('detailTabContent');
       if (!box) { render(); return; }
-      // Update active underline class instantly
       document.querySelectorAll('[data-detail-tab]').forEach((btn) => {
         if (btn.classList.contains('gsl-tab-btn')) {
           btn.classList.toggle('gsl-tab-active', btn.getAttribute('data-detail-tab') === tabName);
         }
       });
-      // Render only the new tab panel without touching banner/sidebar/poster
       const tmp = document.createElement('div');
       tmp.innerHTML = renderDetail();
       const nextBox = tmp.querySelector('#detailTabContent');
+      const bottomBox = document.getElementById('detailBottomReviewsSection');
+      const nextBottom = tmp.querySelector('#detailBottomReviewsSection');
       if (nextBox) {
         box.innerHTML = nextBox.innerHTML;
         if (window.lucide) { try { lucide.createIcons({ root: box }); } catch (_) {} }
+        if (bottomBox) {
+          if (tabName === 'reviews') {
+            bottomBox.className = 'hidden';
+            bottomBox.innerHTML = '';
+          } else {
+            bottomBox.className = 'pt-6 border-t border-[#232730]';
+            if (!bottomBox.innerHTML.trim() && nextBottom) {
+              bottomBox.innerHTML = nextBottom.innerHTML;
+              if (window.lucide) { try { lucide.createIcons({ root: bottomBox }); } catch (_) {} }
+            }
+          }
+        }
         if (tabName === 'overview') initDetailVideoPlayer();
       } else {
         render();
@@ -7230,11 +7306,50 @@
         return;
       }
 
+      const libPageBtn = e.target.closest('[data-lib-page]');
+      if (libPageBtn && !libPageBtn.disabled) {
+        const pg = parseInt(libPageBtn.getAttribute('data-lib-page') || '1', 10);
+        if (pg >= 1) {
+          state.libPage = pg;
+          render();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        return;
+      }
+      const cPageBtn = e.target.closest('[data-comment-page]');
+      if (cPageBtn && !cPageBtn.disabled) {
+        const pg = parseInt(cPageBtn.getAttribute('data-comment-page') || '1', 10);
+        const key = cPageBtn.getAttribute('data-comment-page-key') || '';
+        if (pg >= 1 && key) {
+          if (!state.commentPages) state.commentPages = {};
+          state.commentPages[key] = pg;
+          const wrap = cPageBtn.closest('[data-comments-wrap]');
+          if (wrap) {
+            const tmp = document.createElement('div');
+            tmp.innerHTML = renderCommentsSection(key);
+            const fresh = tmp.firstElementChild;
+            if (fresh) {
+              wrap.replaceWith(fresh);
+              if (window.lucide) { try { lucide.createIcons({ root: fresh }); } catch (_) {} }
+              fresh.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              return;
+            }
+          }
+          render();
+        }
+        return;
+      }
       const toggleEmoteBtn = e.target.closest('[data-toggle-emote-tray]');
       if (toggleEmoteBtn) {
         const wrap = toggleEmoteBtn.closest('[data-emote-picker-wrap]');
         const tray = wrap && wrap.querySelector('[data-emote-tray]');
-        if (tray) tray.classList.toggle('hidden');
+        if (tray) {
+          if (!tray.dataset.hydrated) {
+            tray.innerHTML = buildDiscordEmoteTrayInnerHtml();
+            tray.dataset.hydrated = '1';
+          }
+          tray.classList.toggle('hidden');
+        }
         return;
       }
       const insertEmoteBtn = e.target.closest('[data-insert-emote]');
@@ -8930,6 +9045,8 @@
       all[key].unshift({ id, targetTitle: resolveCommentTargetLabel(key), author, avatar, content, rating, categories, time: timeStr, likes: 0 });
       saveAllComments(all);
       addOwnedCommentId(id);
+      if (!state.commentPages) state.commentPages = {};
+      state.commentPages[key] = 1;
       render();
       pushCloudAction({ action: 'add_comment', key, comment: all[key][0] });
       showToast('Đã gửi bình luận!');
