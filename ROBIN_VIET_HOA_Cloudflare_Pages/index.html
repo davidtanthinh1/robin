@@ -2325,30 +2325,47 @@
       });
       const histTotal = Math.max(1, commentsList.length);
 
-      // Build Version History entries
-      const changelogItems = [
+      // Build Version History entries (synced to Publisher/Dev version + ROBIN translation versions)
+      const parseGameVerClean = (raw) => {
+        const s = String(raw || '').trim();
+        if (!s) return 'v1.0';
+        return s.split('·')[0].trim() || s;
+      };
+      const parseDateFromVer = (raw) => {
+        const m = String(raw || '').match(/(\d{2}\/\d{2}\/\d{4})/);
+        return m ? m[1] : '';
+      };
+      const defaultGameVer = parseGameVerClean(g.version);
+      const defaultDate = parseDateFromVer(g.version) || g.releaseFull || g.releaseDate || '2026';
+      const defaultChangelog = [
         {
-          ver: g.version || 'v1.0',
-          latest: true,
-          date: g.releaseFull || g.releaseDate || '2026',
+          id: 'ch-init-' + g.id,
+          gameVer: defaultGameVer,
+          transVer: 'VH v1.0',
+          publisher: g.developer || 'Nhà phát hành gốc',
+          date: defaultDate,
           tag: 'Bản hoàn chỉnh · QA Full',
           notes: [
-            g.updateNote || 'Hoàn thiện 100% lời thoại cốt truyện, menu, giao diện & vật phẩm.',
+            g.updateNote || ('Tương thích bản game gốc ' + defaultGameVer + ' — hoàn thiện lời thoại cốt truyện, menu & giao diện.'),
             'Đã vá full font tiếng Việt có dấu, không lỗi ô vuông (tofu) trên mọi độ phân giải.',
             'Kiểm duyệt chéo xưng hô theo tiến trình cốt truyện và tối ưu ngữ cảnh tự nhiên.'
-          ]
-        },
-        {
-          ver: 'v1.0-beta',
-          latest: false,
-          date: 'Bản thử nghiệm nội bộ',
-          tag: 'Beta',
-          notes: [
-            'Trích xuất toàn bộ chuỗi văn bản gốc và đồng bộ thuật ngữ chuẩn.',
-            'Đóng gói bản vá sạch, tương thích hoàn toàn với bản game gốc.'
-          ]
+          ],
+          link: ''
         }
       ];
+      const changelogItems = (Array.isArray(g.changelog) && g.changelog.length)
+        ? g.changelog.map((ch, idx) => ({
+            id: ch.id || ('ch-' + idx),
+            gameVer: ch.gameVer || ch.ver || defaultGameVer,
+            transVer: ch.transVer || ('VH v1.' + Math.max(0, (g.changelog.length - 1 - idx))),
+            publisher: ch.publisher || g.developer || 'Nhà phát hành gốc',
+            date: ch.date || defaultDate,
+            tag: ch.tag || 'Cập nhật bản dịch',
+            notes: Array.isArray(ch.notes) && ch.notes.length ? ch.notes : ['Cập nhật và hoàn thiện bản Việt hóa.'],
+            link: ch.link || '',
+            latest: idx === 0
+          }))
+        : defaultChangelog.map((ch, idx) => ({ ...ch, latest: idx === 0 }));
 
       // Tab Content
       let tabBodyHtml = '';
@@ -2495,21 +2512,105 @@
             </div>
           </div>`;
       } else if (state.detailTab === 'changelog') {
+        const nowD = new Date();
+        const todayVn = `${String(nowD.getDate()).padStart(2, '0')}/${String(nowD.getMonth() + 1).padStart(2, '0')}/${nowD.getFullYear()}`;
+        const nextTransVer = `VH v1.${changelogItems.length}`;
         tabBodyHtml = `
           <div class="space-y-4">
-            <div class="flex items-center justify-between">
-              <h2 class="text-lg font-extrabold text-white flex items-center gap-2"><i data-lucide="history" class="w-4 h-4 text-indigo-400"></i><span>Lịch sử phiên bản</span></h2>
-              <span class="text-xs font-semibold text-muted">${changelogItems.length} bản phát hành</span>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-extrabold text-white flex items-center gap-2"><i data-lucide="history" class="w-4 h-4 text-indigo-400"></i><span>Lịch sử bản dịch theo phiên bản Nhà phát hành</span></h2>
+                <p class="text-xs text-muted mt-0.5">Đối chiếu rõ phiên bản game gốc (${escapeHtml(g.developer || 'Nhà phát hành')}) và từng đợt cập nhật / bổ sung Việt hóa của ROBIN.</p>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span class="text-xs font-semibold text-muted">${changelogItems.length} bản phát hành</span>
+                ${canEdit ? `<button type="button" data-toggle-changelog-form class="px-3.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-extrabold inline-flex items-center gap-1.5 transition"><i data-lucide="plus-circle" class="w-3.5 h-3.5"></i><span>Bổ sung bản dịch</span></button>` : ''}
+              </div>
             </div>
-            ${changelogItems.map((ch) => `
-              <div class="gsl-panel p-5 space-y-3">
-                <div class="flex flex-wrap items-center gap-2.5">
-                  <span class="text-base font-black text-white">${escapeHtml(ch.ver)}</span>
-                  ${ch.latest ? `<span class="px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/35 text-[10px] font-extrabold text-indigo-300 uppercase">MỚI NHẤT</span>` : ''}
+
+            ${canEdit ? `
+            <form id="addChangelogForm" data-game-id="${escapeHtml(g.id)}" data-edit-idx="" class="hidden gsl-panel p-5 border-emerald-500/30 bg-[#121720] space-y-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div id="chFormHeading" class="text-sm font-extrabold text-emerald-300 flex items-center gap-2"><i data-lucide="file-plus-2" class="w-4 h-4"></i><span>Bổ sung phiên bản dịch / Cập nhật mới</span></div>
+                <button type="button" data-cancel-changelog-form class="text-xs text-muted hover:text-white px-2 py-1 rounded-md hover:bg-white/5">Đóng</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-300 mb-1">Phiên bản game gốc (NPH / Dev) *</label>
+                  <input id="chGameVerInput" type="text" required value="${escapeHtml(defaultGameVer)}" placeholder="VD: v0.4, v1.8.0, Build 14528..." class="w-full px-3 py-2 rounded-lg bg-[#0d1016] border border-[#2a3140] text-xs text-white focus:border-sky-400 outline-none" />
                 </div>
-                <div class="text-xs text-muted">${escapeHtml(ch.date)} · ${escapeHtml(ch.tag)}</div>
-                <div class="pt-2 space-y-1.5">
-                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-muted">CÓ GÌ MỚI</div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-300 mb-1">Phiên bản Việt hóa (ROBIN) *</label>
+                  <input id="chTransVerInput" type="text" required value="${escapeHtml(nextTransVer)}" placeholder="VD: VH v1.1, Bổ sung #2..." class="w-full px-3 py-2 rounded-lg bg-[#0d1016] border border-[#2a3140] text-xs text-white focus:border-emerald-400 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-300 mb-1">Ngày phát hành</label>
+                  <input id="chDateInput" type="text" value="${todayVn}" placeholder="DD/MM/YYYY" class="w-full px-3 py-2 rounded-lg bg-[#0d1016] border border-[#2a3140] text-xs text-white focus:border-amber-400 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-300 mb-1">Loại cập nhật</label>
+                  <select id="chTagInput" class="w-full px-3 py-2 rounded-lg bg-[#0d1016] border border-[#2a3140] text-xs text-white focus:border-indigo-400 outline-none">
+                    <option value="Bổ sung bản dịch">Bổ sung bản dịch</option>
+                    <option value="Cập nhật theo bản game mới">Cập nhật theo bản game mới</option>
+                    <option value="Bản hoàn chỉnh · QA Full">Bản hoàn chỉnh · QA Full</option>
+                    <option value="Sửa lỗi xưng hô & QA">Sửa lỗi xưng hô & QA</option>
+                    <option value="Vá font & hiển thị UI">Vá font & hiển thị UI</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-300 mb-1">Nội dung cập nhật / Bổ sung (mỗi dòng 1 mục) *</label>
+                <textarea id="chNotesInput" rows="3" required placeholder="- Bổ sung dịch phần DLC / nhiệm vụ mới theo bản game gốc...&#10;- Sửa lỗi xưng hô chương 3 và tối ưu hiển thị font..." class="w-full px-3 py-2 rounded-lg bg-[#0d1016] border border-[#2a3140] text-xs text-white focus:border-emerald-400 outline-none"></textarea>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-300 mb-1">Link tải riêng cho phiên bản này (tuỳ chọn)</label>
+                  <input id="chLinkInput" type="url" placeholder="https://... (để trống nếu dùng link tải chính)" class="w-full px-3 py-2 rounded-lg bg-[#0d1016] border border-[#2a3140] text-xs text-white focus:border-sky-400 outline-none" />
+                </div>
+                <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer pb-2">
+                  <input id="chSyncMainVer" type="checkbox" checked class="rounded border-slate-600 bg-[#0d1016] text-emerald-500" />
+                  <span>Cập nhật luôn phiên bản chính</span>
+                </label>
+              </div>
+              <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" data-cancel-changelog-form class="px-3.5 py-2 rounded-lg bg-[#1b202b] hover:bg-[#242b38] text-xs font-bold text-slate-300 transition">Hủy</button>
+                <button type="submit" id="chSubmitBtn" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#0b0e14] text-xs font-extrabold transition">Lưu phiên bản dịch</button>
+              </div>
+            </form>` : ''}
+
+            ${changelogItems.map((ch, idx) => `
+              <div class="gsl-panel p-5 space-y-3 ${ch.latest ? 'border-indigo-500/35' : ''}">
+                <div class="flex flex-wrap items-start justify-between gap-2.5">
+                  <div class="space-y-1.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="px-2.5 py-1 rounded-md bg-sky-500/15 border border-sky-500/35 text-xs font-extrabold text-sky-300 inline-flex items-center gap-1.5">
+                        <i data-lucide="package" class="w-3.5 h-3.5"></i>
+                        <span>Game gốc: ${escapeHtml(ch.gameVer)}</span>
+                      </span>
+                      <span class="px-2.5 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-xs font-extrabold text-emerald-300 inline-flex items-center gap-1.5">
+                        <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+                        <span>Bản dịch: ${escapeHtml(ch.transVer)}</span>
+                      </span>
+                      ${ch.latest ? `<span class="px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/35 text-[10px] font-extrabold text-indigo-300 uppercase">MỚI NHẤT</span>` : ''}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
+                      <span class="text-slate-300 font-semibold">${escapeHtml(ch.publisher || g.developer || 'Nhà phát hành gốc')}</span>
+                      <span>·</span>
+                      <span>${escapeHtml(ch.date)}</span>
+                      <span>·</span>
+                      <span class="text-amber-300/90 font-semibold">${escapeHtml(ch.tag)}</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    ${ch.link ? `<a href="${escapeHtml(ch.link)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>Tải bản này</span></a>` : ''}
+                    ${canEdit ? `
+                      <button type="button" data-edit-changelog="${idx}" title="Sửa mục này" class="px-2.5 py-1.5 rounded-lg bg-[#191e28] hover:bg-[#232a38] border border-[#2a3140] text-slate-300 hover:text-white text-xs font-bold inline-flex items-center gap-1 transition"><i data-lucide="pencil" class="w-3 h-3"></i><span>Sửa</span></button>
+                      ${changelogItems.length > 1 ? `<button type="button" data-del-changelog="${idx}" title="Xóa mục này" class="px-2 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold inline-flex items-center transition"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+                    ` : ''}
+                  </div>
+                </div>
+                <div class="pt-2 border-t border-[#1e232e] space-y-1.5">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-muted">CHI TIẾT CẬP NHẬT / BỔ SUNG</div>
                   <ul class="space-y-1.5 text-sm text-slate-200">
                     ${ch.notes.map((n) => `<li class="flex items-start gap-2"><span class="text-emerald-400 mt-1">•</span><span>${escapeHtml(n)}</span></li>`).join('')}
                   </ul>
@@ -4162,6 +4263,100 @@
         return;
       }
 
+      const toggleChBtn = e.target.closest('[data-toggle-changelog-form]');
+      if (toggleChBtn && !IS_LOCKED_PUBLIC) {
+        const fm = document.getElementById('addChangelogForm');
+        if (fm) {
+          fm.dataset.editIdx = '';
+          const hd = document.getElementById('chFormHeading');
+          if (hd) hd.innerHTML = '<i data-lucide="file-plus-2" class="w-4 h-4"></i><span>Bổ sung phiên bản dịch / Cập nhật mới</span>';
+          const sb = document.getElementById('chSubmitBtn');
+          if (sb) sb.textContent = 'Lưu phiên bản dịch';
+          fm.classList.toggle('hidden');
+          if (!fm.classList.contains('hidden')) {
+            const inp = document.getElementById('chNotesInput');
+            if (inp) inp.focus();
+            if (window.lucide) { try { lucide.createIcons({ root: fm }); } catch (_) {} }
+          }
+        }
+        return;
+      }
+
+      const cancelChBtn = e.target.closest('[data-cancel-changelog-form]');
+      if (cancelChBtn) {
+        const fm = document.getElementById('addChangelogForm');
+        if (fm) { fm.classList.add('hidden'); fm.dataset.editIdx = ''; }
+        return;
+      }
+
+      const editChBtn = e.target.closest('[data-edit-changelog]');
+      if (editChBtn && !IS_LOCKED_PUBLIC) {
+        const idx = Number(editChBtn.getAttribute('data-edit-changelog'));
+        const g = state.games.find((x) => x.id === state.selectedGameId);
+        const fm = document.getElementById('addChangelogForm');
+        if (g && fm) {
+          const cleanVer = String(g.version || 'v1.0').split('·')[0].trim() || 'v1.0';
+          const verDateM = String(g.version || '').match(/(\d{2}\/\d{2}\/\d{4})/);
+          const fallbackList = [{
+            id: 'ch-init-' + g.id,
+            gameVer: cleanVer,
+            transVer: 'VH v1.0',
+            publisher: g.developer || 'Nhà phát hành gốc',
+            date: (verDateM ? verDateM[1] : '') || g.releaseFull || g.releaseDate || '2026',
+            tag: 'Bản hoàn chỉnh · QA Full',
+            notes: [
+              g.updateNote || ('Tương thích bản game gốc ' + cleanVer + ' — hoàn thiện lời thoại cốt truyện, menu & giao diện.'),
+              'Đã vá full font tiếng Việt có dấu, không lỗi ô vuông (tofu) trên mọi độ phân giải.',
+              'Kiểm duyệt chéo xưng hô theo tiến trình cốt truyện và tối ưu ngữ cảnh tự nhiên.'
+            ],
+            link: ''
+          }];
+          const list = (Array.isArray(g.changelog) && g.changelog.length) ? g.changelog : fallbackList;
+          const item = list[idx];
+          if (item) {
+            fm.dataset.editIdx = String(idx);
+            document.getElementById('chGameVerInput').value = item.gameVer || cleanVer;
+            document.getElementById('chTransVerInput').value = item.transVer || 'VH v1.0';
+            document.getElementById('chDateInput').value = item.date || '';
+            const tagEl = document.getElementById('chTagInput');
+            if (tagEl) {
+              if (![...tagEl.options].some((o) => o.value === item.tag)) {
+                const opt = document.createElement('option');
+                opt.value = item.tag || 'Cập nhật bản dịch';
+                opt.textContent = item.tag || 'Cập nhật bản dịch';
+                tagEl.appendChild(opt);
+              }
+              tagEl.value = item.tag || 'Bổ sung bản dịch';
+            }
+            document.getElementById('chNotesInput').value = (item.notes || []).join('\n');
+            document.getElementById('chLinkInput').value = item.link || '';
+            const syncCb = document.getElementById('chSyncMainVer');
+            if (syncCb) syncCb.checked = (idx === 0);
+            const hd = document.getElementById('chFormHeading');
+            if (hd) hd.innerHTML = '<i data-lucide="pencil" class="w-4 h-4"></i><span>Chỉnh sửa phiên bản dịch</span>';
+            const sb = document.getElementById('chSubmitBtn');
+            if (sb) sb.textContent = 'Cập nhật mục này';
+            fm.classList.remove('hidden');
+            fm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            if (window.lucide) { try { lucide.createIcons({ root: fm }); } catch (_) {} }
+          }
+        }
+        return;
+      }
+
+      const delChBtn = e.target.closest('[data-del-changelog]');
+      if (delChBtn && !IS_LOCKED_PUBLIC) {
+        const idx = Number(delChBtn.getAttribute('data-del-changelog'));
+        const g = state.games.find((x) => x.id === state.selectedGameId);
+        if (g && Array.isArray(g.changelog) && g.changelog.length > 1) {
+          g.changelog.splice(idx, 1);
+          persistState();
+          fastSwapDetailTab('changelog');
+          showToast('Đã xóa phiên bản dịch khỏi lịch sử.');
+        }
+        return;
+      }
+
       const delVote = e.target.closest('[data-del-vote]');
       if (delVote && !IS_LOCKED_PUBLIC) {
         const vid = delVote.getAttribute('data-del-vote');
@@ -4851,6 +5046,76 @@
     });
 
     document.addEventListener('submit', (e) => {
+      if (e.target && e.target.id === 'addChangelogForm' && !IS_LOCKED_PUBLIC) {
+        e.preventDefault();
+        const fm = e.target;
+        const gid = fm.getAttribute('data-game-id') || state.selectedGameId;
+        const g = state.games.find((x) => x.id === gid);
+        if (!g) return;
+        const gameVer = (document.getElementById('chGameVerInput').value || '').trim();
+        const transVer = (document.getElementById('chTransVerInput').value || '').trim();
+        const dateVal = (document.getElementById('chDateInput').value || '').trim() || new Date().toLocaleDateString('vi-VN');
+        const tagVal = (document.getElementById('chTagInput').value || '').trim() || 'Bổ sung bản dịch';
+        const notesRaw = (document.getElementById('chNotesInput').value || '').trim();
+        const linkVal = (document.getElementById('chLinkInput').value || '').trim();
+        const syncMain = Boolean(document.getElementById('chSyncMainVer') && document.getElementById('chSyncMainVer').checked);
+        if (!gameVer || !transVer || !notesRaw) return;
+
+        const notes = notesRaw.split(/\r?\n/).map((line) => line.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
+        if (!Array.isArray(g.changelog) || !g.changelog.length) {
+          const cleanVer = String(g.version || 'v1.0').split('·')[0].trim() || 'v1.0';
+          const verDateM = String(g.version || '').match(/(\d{2}\/\d{2}\/\d{4})/);
+          g.changelog = [{
+            id: 'ch-init-' + g.id,
+            gameVer: cleanVer,
+            transVer: 'VH v1.0',
+            publisher: g.developer || 'Nhà phát hành gốc',
+            date: (verDateM ? verDateM[1] : '') || g.releaseFull || g.releaseDate || '2026',
+            tag: 'Bản hoàn chỉnh · QA Full',
+            notes: [
+              g.updateNote || ('Tương thích bản game gốc ' + cleanVer + ' — hoàn thiện lời thoại cốt truyện, menu & giao diện.'),
+              'Đã vá full font tiếng Việt có dấu, không lỗi ô vuông (tofu) trên mọi độ phân giải.',
+              'Kiểm duyệt chéo xưng hô theo tiến trình cốt truyện và tối ưu ngữ cảnh tự nhiên.'
+            ],
+            link: ''
+          }];
+        }
+
+        const editIdxStr = fm.dataset.editIdx;
+        const entry = {
+          id: 'ch-' + Date.now(),
+          gameVer,
+          transVer,
+          publisher: g.developer || 'Nhà phát hành gốc',
+          date: dateVal,
+          tag: tagVal,
+          notes,
+          link: linkVal
+        };
+
+        if (editIdxStr !== '' && !isNaN(Number(editIdxStr)) && g.changelog[Number(editIdxStr)]) {
+          const idx = Number(editIdxStr);
+          entry.id = g.changelog[idx].id || entry.id;
+          g.changelog[idx] = entry;
+          showToast(`✓ Đã cập nhật ${transVer} (${gameVer})!`);
+        } else {
+          g.changelog.unshift(entry);
+          showToast(`✓ Đã bổ sung ${transVer} cho bản game ${gameVer}!`);
+        }
+
+        if (syncMain) {
+          g.version = `${gameVer} · ${transVer} (${dateVal})`;
+          g.updateNote = notes[0] || g.updateNote;
+        }
+        persistState();
+        if (syncMain) {
+          render();
+        } else {
+          fastSwapDetailTab('changelog');
+        }
+        return;
+      }
+
       if (e.target && e.target.id === 'proposeVoteForm') {
         e.preventDefault();
         const title = document.getElementById('proposeGameName').value.trim();
