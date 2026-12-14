@@ -499,6 +499,21 @@
       </div>
       <form id="gameEditorForm" class="p-6 overflow-y-auto space-y-4 text-sm">
         <input type="hidden" id="editGameId" />
+
+        <!-- AUTO-FILL FROM 7 SOURCES (SAME AS VOTE GAME) -->
+        <div id="editorAutoFillBox" class="bg-gradient-to-r from-amber-500/10 via-surface-2 to-emerald-500/10 border border-amber-400/35 rounded-xl p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="editorAutoSearch" class="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">✨ Tự Động Điền Thông Tin Game (7 Nguồn Live)</label>
+            <span id="editorAutoStatus" class="text-[11px] text-emerald-400 font-semibold hidden"></span>
+          </div>
+          <div class="relative">
+            <input id="editorAutoSearch" type="text" autocomplete="off"
+              placeholder="Gõ tên game (Steam, F95Zone, VNDB, Metacritic...) rồi chọn để tự điền ảnh, trailer, dung lượng, thể loại..."
+              class="w-full bg-surface border border-amber-400/40 focus:border-amber-400 rounded-lg px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-400 focus:outline-none" />
+            <div id="editorAutoDropdown" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-[#14171c] border border-strong rounded-xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-subtle"></div>
+          </div>
+          <p class="text-[11px] text-slate-400">Chọn game từ danh sách gợi ý để tự điền toàn bộ thông tin (ảnh bìa, tối đa 15 ảnh xem trước, trailer, nhà phát triển, dung lượng, mô tả...), sau đó bạn chỉnh sửa lại tùy thích rồi bấm <b>Lưu Thông Tin</b>.</p>
+        </div>
         <div id="editCoverZone" class="bg-surface-2 border border-subtle rounded-xl p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label class="block text-xs font-bold uppercase tracking-wider text-slate-300">Ảnh Bìa 16:9 &amp; Video Trailer Ngắn</label>
@@ -3057,6 +3072,10 @@
                           class="p-2 rounded-xl bg-surface-2 border border-subtle hover:border-amber-400 text-muted hover:text-amber-300">
                           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                         </button>
+                        <button type="button" data-sync-vote="${v.id}" title="Tải lại ảnh (tối đa 15 ảnh), dung lượng &amp; link Discord Dev"
+                          class="p-2 rounded-xl bg-surface-2 border border-subtle hover:border-sky-400 text-muted hover:text-sky-300">
+                          <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i>
+                        </button>
                         <button type="button" data-del-vote="${v.id}" title="Xóa khỏi danh sách"
                           class="p-2 rounded-xl bg-surface-2 border border-subtle hover:border-rose-400 text-muted hover:text-rose-400">
                           <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -3173,6 +3192,12 @@
       if (!game) return;
       document.getElementById('gameEditorHeading').textContent = isNew ? 'Thêm Game Mới' : 'Chỉnh Sửa Thông Tin Game';
       document.getElementById('editGameId').value = game.id;
+      const _autoInp = document.getElementById('editorAutoSearch');
+      const _autoDd = document.getElementById('editorAutoDropdown');
+      const _autoSt = document.getElementById('editorAutoStatus');
+      if (_autoInp) _autoInp.value = '';
+      if (_autoDd) { _autoDd.classList.add('hidden'); _autoDd.innerHTML = ''; }
+      if (_autoSt) { _autoSt.classList.add('hidden'); _autoSt.textContent = ''; }
       document.getElementById('editCoverUrl').value = game.cover || '';
       document.getElementById('editVideoUrl').value = game.videoUrl || '';
       document.getElementById('editTitle').value = game.title || '';
@@ -3859,6 +3884,48 @@
         return;
       }
 
+      const syncVote = e.target.closest('[data-sync-vote]');
+      if (syncVote && !IS_LOCKED_PUBLIC) {
+        const vid = syncVote.getAttribute('data-sync-vote');
+        const item = state.votes.find((x) => x.id === vid);
+        if (item) {
+          showToast('⏳ Đang tải lại ảnh, dung lượng & Discord Dev...');
+          const qs = (item.appId ? `appId=${encodeURIComponent(item.appId)}&` : '')
+            + `title=${encodeURIComponent(item.title)}`
+            + `&engine=${encodeURIComponent(item.engine || '')}`
+            + `&source=${encodeURIComponent(item.source || (item.series === 'Caribdis' ? 'F95Zone' : ''))}`
+            + (item.storeUrl ? `&storeUrl=${encodeURIComponent(item.storeUrl)}` : '');
+          fetch(`/api/game-media?${qs}`)
+            .then((r) => r.ok ? r.json() : null)
+            .then((d) => {
+              if (!d) { showToast('Không tải được thêm dữ liệu mới.'); return; }
+              if (Array.isArray(d.screenshots) && d.screenshots.length) item.screenshots = d.screenshots.slice(0, 15);
+              if (Array.isArray(d.devLinks) && d.devLinks.length) {
+                const existing = Array.isArray(item.devLinks) ? item.devLinks : [];
+                const mergedLinks = [...d.devLinks];
+                for (const ex of existing) {
+                  if (ex && ex.url && !mergedLinks.some((m) => m && m.url === ex.url)) mergedLinks.push(ex);
+                }
+                mergedLinks.sort((a, b) => (a.type === 'discord' ? -1 : b.type === 'discord' ? 1 : 0));
+                item.devLinks = mergedLinks.slice(0, 8);
+              }
+              if (d.storageSize) item.storageSize = d.storageSize;
+              if (d.summary) item.summary = d.summary;
+              if (d.developer) item.developer = d.developer;
+              if (d.releaseDate) item.releaseDate = d.releaseDate;
+              if (d.gameVersion) item.gameVersion = d.gameVersion;
+              if (d.storeUrl) item.storeUrl = d.storeUrl;
+              if (Array.isArray(d.dataSources) && d.dataSources.length) item.dataSources = d.dataSources;
+              persistState();
+              render();
+              const hasDisc = Array.isArray(item.devLinks) && item.devLinks.some((x) => x && x.type === 'discord');
+              showToast(`✓ Đã cập nhật ${(item.screenshots || []).length} ảnh${hasDisc ? ' + Discord Dev' : ''}${item.storageSize ? ' + ' + item.storageSize : ''}!`);
+            })
+            .catch(() => showToast('Lỗi kết nối khi tải lại thông tin.'));
+        }
+        return;
+      }
+
       const delVote = e.target.closest('[data-del-vote]');
       if (delVote && !IS_LOCKED_PUBLIC) {
         const vid = delVote.getAttribute('data-del-vote');
@@ -3993,6 +4060,250 @@
     }
 
     let _liveVoteList = [];
+    let _editorAutoList = [];
+    let _editorAutoTimer = null;
+    let _editorAutoReqId = 0;
+
+    function mapEngineToEditorSelect(rawEng) {
+      const s = String(rawEng || '').toLowerCase();
+      if (!s) return '';
+      if (s.includes('ue5') || s.includes('unreal engine 5') || s.includes('unreal 5')) return 'UE5';
+      if (s.includes('ue4') || s.includes('unreal engine 4') || s.includes('unreal 4') || s.includes('unreal')) return 'UE4';
+      if (s.includes('unity')) return 'Unity';
+      if (s.includes('re engine') || s.includes('capcom')) return 'RE Engine';
+      if (s.includes("ren'py") || s.includes('renpy')) return "Ren'Py";
+      return 'Khác';
+    }
+
+    function applyGenresToEditor(genreStr, engineVal, sourceVal) {
+      const tags = splitGenreTags(genreStr || '');
+      const joined = normText(tags.join(' ') + ' ' + (genreStr || ''));
+      const matchedKeys = [];
+      const rules = [
+        ['RPG', ['rpg', 'nhap vai', 'jrpg', 'arpg', 'crpg']],
+        ['Hành Động', ['hanh dong', 'action', 'hack', 'slash', 'souls', 'shooter', 'ban sung', 'doi khang', 'fighting']],
+        ['Phiêu Lưu', ['phieu luu', 'adventure', 'the gioi mo', 'open world', 'kham pha']],
+        ['Kinh Dị', ['kinh di', 'horror', 'sinh ton', 'survival']],
+        ['Chiến Thuật', ['chien thuat', 'strategy', 'tactical', 'turn-based', 'theo luot']],
+        ['Visual Novel', ['visual novel', 'tieu thuyet', 'dating', 'hen ho', 'otome', 'galgame', 'anime']],
+        ['Mô Phỏng', ['mo phong', 'simulation', 'sim', 'quan ly', 'xay dung', 'farming']]
+      ];
+      rules.forEach(([key, kws]) => {
+        if (kws.some((k) => joined.includes(k))) matchedKeys.push(key);
+      });
+      if (!matchedKeys.length) matchedKeys.push('Phiêu Lưu');
+      document.querySelectorAll('#editGenresBox input[type="checkbox"]').forEach((cb) => {
+        cb.checked = matchedKeys.includes(cb.value);
+      });
+      const featureList = [
+        ...tags,
+        ...(engineVal && engineVal !== 'Khác' ? [engineVal] : []),
+        sourceVal || 'Steam',
+        'Full Tiếng Việt',
+        'Đã Vá Font'
+      ].filter((v, i, a) => v && a.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === i);
+      const featInp = document.getElementById('editFeatures');
+      if (featInp && featureList.length) featInp.value = featureList.join(', ');
+    }
+
+    function renderEditorAutoDropdown(rawQuery, liveItems = []) {
+      const dd = document.getElementById('editorAutoDropdown');
+      if (!dd) return;
+      const q = normText(rawQuery);
+      const localMatches = VOTE_GAME_CATALOG
+        .filter((item) => normText(item.title).includes(q) || normText(item.series).includes(q) || normText(item.genre).includes(q) || normText(item.source || '').includes(q))
+        .slice(0, 12);
+      const seen = new Set(localMatches.map((x) => normText(x.title)));
+      const merged = [...localMatches];
+      liveItems.forEach((it) => {
+        if (!seen.has(normText(it.title))) {
+          seen.add(normText(it.title));
+          merged.push(it);
+        }
+      });
+      _editorAutoList = merged.slice(0, 18);
+      if (!_editorAutoList.length) {
+        dd.innerHTML = `<div class="px-4 py-3 text-xs text-muted">Không thấy gợi ý khớp — bạn vẫn có thể tự nhập tay ở các ô bên dưới.</div>`;
+        dd.classList.remove('hidden');
+        return;
+      }
+      dd.innerHTML = _editorAutoList.map((item, idx) => `
+        <button type="button" data-pick-editor-idx="${idx}" class="w-full px-3.5 py-2.5 text-left hover:bg-white/5 transition-colors flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1 space-y-0.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHtml(item.title)}</span>
+              ${item.year ? `<span class="text-[10px] text-muted">(${item.year})</span>` : ''}
+              ${item.source ? `<span class="px-1.5 py-0.5 rounded bg-white/5 border border-subtle text-[10px] text-amber-300 font-semibold">${escapeHtml(item.source)}</span>` : ''}
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+              <span class="text-sky-300 font-bold">${escapeHtml(item.engine || 'PC')}</span>
+              <span>•</span>
+              <span class="truncate">${escapeHtml(item.genre || 'PC Game')}</span>
+              ${item.steamReview ? `<span>•</span><span class="text-emerald-400 font-semibold">★ ${escapeHtml(item.steamReview)}</span>` : ''}
+            </div>
+          </div>
+          <div class="shrink-0">${metaBadgeHtml(item.meta, item.communityRating, item.source)}</div>
+        </button>
+      `).join('');
+      dd.classList.remove('hidden');
+    }
+
+    document.addEventListener('input', (e) => {
+      if (!e.target || e.target.id !== 'editorAutoSearch') return;
+      const dd = document.getElementById('editorAutoDropdown');
+      if (!dd) return;
+      const raw = e.target.value.trim();
+      if (raw.length < 1) { dd.classList.add('hidden'); dd.innerHTML = ''; return; }
+      renderEditorAutoDropdown(raw, []);
+      clearTimeout(_editorAutoTimer);
+      if (raw.length >= 2) {
+        _editorAutoTimer = setTimeout(async () => {
+          const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+          try {
+            if (isHttp) {
+              const apiRes = await fetch(`/api/search-games?q=${encodeURIComponent(raw)}`);
+              if (apiRes.ok) {
+                const apiData = await apiRes.json();
+                const curInp = document.getElementById('editorAutoSearch');
+                if (!curInp || curInp.value.trim() !== raw) return;
+                if (Array.isArray(apiData.items) && apiData.items.length) {
+                  renderEditorAutoDropdown(raw, apiData.items);
+                  return;
+                }
+              }
+            }
+            const csRes = await fetch(`https://www.cheapshark.com/api/1.0/games?title=${encodeURIComponent(raw)}&limit=12`);
+            if (!csRes.ok) return;
+            const csData = await csRes.json();
+            const curInp = document.getElementById('editorAutoSearch');
+            if (!curInp || curInp.value.trim() !== raw) return;
+            const live = (Array.isArray(csData) ? csData : []).map((x) => ({
+              title: x.external,
+              series: '',
+              engine: 'Khác',
+              genre: 'PC Game',
+              meta: 0,
+              year: '',
+              source: x.steamAppID ? 'Steam' : 'PC',
+              appId: x.steamAppID || '',
+              thumb: x.steamAppID ? `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${x.steamAppID}/header.jpg` : (x.thumb || '')
+            }));
+            renderEditorAutoDropdown(raw, live);
+          } catch (_) {}
+        }, 250);
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      const edDd = document.getElementById('editorAutoDropdown');
+      if (edDd && !e.target.closest('#editorAutoSearch') && !e.target.closest('#editorAutoDropdown')) {
+        edDd.classList.add('hidden');
+      }
+      const pickEd = e.target.closest('[data-pick-editor-idx]');
+      if (!pickEd) return;
+      const idx = Number(pickEd.getAttribute('data-pick-editor-idx'));
+      const picked = _editorAutoList[idx];
+      if (!picked) return;
+      if (edDd) edDd.classList.add('hidden');
+      const autoInp = document.getElementById('editorAutoSearch');
+      if (autoInp) autoInp.value = picked.title || '';
+
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null && String(v).trim() !== '') el.value = String(v).trim(); };
+      const applyCover = (u) => {
+        if (!u) return;
+        const cInp = document.getElementById('editCoverUrl');
+        const cImg = document.getElementById('editCoverPreview');
+        const cWrap = document.getElementById('editCoverPreviewWrap');
+        if (cInp) cInp.value = u;
+        if (cImg && cWrap) { cImg.src = toFastSrc(u); cWrap.classList.remove('hidden'); }
+      };
+
+      setVal('editTitle', picked.title);
+      if (picked.developer) setVal('editDeveloper', picked.developer);
+      if (picked.releaseDate || picked.year) setVal('editReleaseFull', picked.releaseDate || picked.year);
+      if (picked.meta) setVal('editScore', picked.meta);
+      const mappedEng = mapEngineToEditorSelect(picked.engine);
+      if (mappedEng) setVal('editEngine', mappedEng);
+      const plat = picked.source ? `PC (${picked.source})` : 'PC (Steam)';
+      setVal('editPlatformSpec', plat);
+      const stUrl = picked.storeUrl || (picked.appId ? `https://store.steampowered.com/app/${picked.appId}/` : '');
+      if (stUrl) setVal('editSteamUrl', stUrl);
+      if (picked.summary) setVal('editSummary', picked.summary);
+      applyGenresToEditor(picked.genre || '', mappedEng || picked.engine, picked.source || 'Steam');
+
+      const initShots = Array.isArray(picked.screenshots) && picked.screenshots.length
+        ? [...picked.screenshots]
+        : (picked.thumb ? [picked.thumb] : []);
+      if (initShots.length) {
+        applyCover(picked.thumb || initShots[0]);
+        editorScreenshots = initShots.slice(0, 15);
+        renderEditorShots();
+      }
+
+      const stEl = document.getElementById('editorAutoStatus');
+      const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+      if (!isHttp) {
+        if (stEl) { stEl.textContent = '✓ Đã điền nhanh từ danh mục — chỉnh sửa tùy thích!'; stEl.classList.remove('hidden'); }
+        return;
+      }
+
+      const reqId = ++_editorAutoReqId;
+      if (stEl) {
+        stEl.textContent = '⏳ Đang tải ảnh, trailer, dung lượng & chi tiết...';
+        stEl.className = 'text-[11px] text-amber-300 font-semibold';
+        stEl.classList.remove('hidden');
+      }
+
+      const qs = (picked.appId ? `appId=${encodeURIComponent(picked.appId)}&` : '')
+        + `title=${encodeURIComponent(picked.title)}`
+        + `&engine=${encodeURIComponent(picked.engine || '')}`
+        + `&source=${encodeURIComponent(picked.source || '')}`
+        + (picked.storeUrl ? `&storeUrl=${encodeURIComponent(picked.storeUrl)}` : '');
+
+      fetch(`/api/game-media?${qs}`)
+        .then((r) => r.ok ? r.json() : null)
+        .then((d) => {
+          if (reqId !== _editorAutoReqId) return;
+          if (d) {
+            if (d.coverUrl) applyCover(d.coverUrl);
+            else if (Array.isArray(d.screenshots) && d.screenshots.length) applyCover(d.screenshots[0]);
+            if (d.trailerUrl) setVal('editVideoUrl', d.trailerUrl);
+            if (Array.isArray(d.screenshots) && d.screenshots.length) {
+              const merged = [...d.screenshots];
+              for (const u of initShots) { if (u && !merged.includes(u) && merged.length < 15) merged.push(u); }
+              editorScreenshots = merged.slice(0, 15);
+              renderEditorShots();
+            }
+            if (d.developer) setVal('editDeveloper', d.developer);
+            if (d.releaseDate) setVal('editReleaseFull', d.releaseDate);
+            if (d.gameVersion) setVal('editVersion', d.gameVersion);
+            if (d.storageSize) setVal('editSize', d.storageSize);
+            if (d.meta) setVal('editScore', d.meta);
+            if (d.engine) {
+              const mEng = mapEngineToEditorSelect(d.engine);
+              if (mEng) setVal('editEngine', mEng);
+            }
+            if (d.platforms) setVal('editPlatformSpec', d.platforms);
+            if (d.languages) setVal('editLanguageSpec', `${d.languages}; Việt hóa (ROBIN VH)`);
+            if (d.summary) setVal('editSummary', d.summary);
+            if (d.storeUrl) setVal('editSteamUrl', d.storeUrl);
+            if (d.genre) applyGenresToEditor(d.genre, mapEngineToEditorSelect(d.engine || picked.engine), picked.source || 'Steam');
+          }
+          if (stEl) {
+            const shotCnt = editorScreenshots.length;
+            const hasVid = !!(document.getElementById('editVideoUrl') && document.getElementById('editVideoUrl').value.trim());
+            stEl.textContent = `✓ Đã tự điền (${shotCnt} ảnh${hasVid ? ' + trailer' : ''}) — bạn chỉnh sửa tùy thích!`;
+            stEl.className = 'text-[11px] text-emerald-400 font-semibold';
+          }
+        })
+        .catch(() => {
+          if (reqId !== _editorAutoReqId) return;
+          if (stEl) {
+            stEl.textContent = '✓ Đã điền cơ bản — bạn chỉnh sửa thêm tùy thích!';
+            stEl.className = 'text-[11px] text-emerald-400 font-semibold';
+          }
+        });
+    });
     let _steamSearchTimer = null;
 
     function renderVoteDropdown(rawQuery, liveItems = []) {
