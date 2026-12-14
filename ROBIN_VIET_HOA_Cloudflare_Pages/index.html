@@ -3235,7 +3235,7 @@
       const cached = item.url ? state.liveArticleCache[item.url] : null;
       const isLoading = state.liveArticleLoading && !cached;
       const title = (cached && cached.title) || item.title;
-      const cover = (cached && cached.cover) || item.cover || '';
+      const cover = (item.catKey === 'f95_new' && item.cover) ? item.cover : ((cached && cached.cover) || item.cover || '');
       const excerpt = (cached && cached.excerpt) || item.excerpt || '';
       const author = (cached && cached.author) || item.source || 'Tin Game';
       const dateStr = (cached && cached.date) || item.date || 'Mới nhất';

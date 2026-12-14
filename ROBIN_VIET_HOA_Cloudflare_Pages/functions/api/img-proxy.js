@@ -54,13 +54,25 @@ export async function onRequestGet({ request }) {
     fetchHeaders['Referer'] = 'https://www.dlsite.com/';
   }
 
-  // Tao danh sach mirror neu la Steam CDN
+  // Tao danh sach mirror & fallback kich thuoc anh neu la Steam CDN
   const candidates = [parsed.toString()];
   if (parsed.hostname.endsWith('steamstatic.com')) {
+    const pathLower = parsed.pathname.toLowerCase();
+    // Neu la anh capsule/header cua Steam, them fallback cung thu muc hash (khong bao gio 404)
+    if (/\/(?:header|capsule_616x353|capsule_231x87|capsule_sm_120)[^/]*\.jpg$/i.test(pathLower)) {
+      const variants = ['header.jpg', 'capsule_616x353.jpg', 'capsule_231x87.jpg', 'capsule_sm_120.jpg'];
+      for (const v of variants) {
+        const altPath = parsed.pathname.replace(/\/(?:header|capsule_616x353|capsule_231x87|capsule_sm_120)[^/]*\.jpg$/i, '/' + v);
+        if (altPath !== parsed.pathname) {
+          const u = new URL(parsed.toString());
+          u.pathname = altPath;
+          candidates.push(u.toString());
+        }
+      }
+    }
     const mirrors = [
       'shared.fastly.steamstatic.com',
       'cdn.akamai.steamstatic.com',
-      'cdn.cloudflare.steamstatic.com',
       'shared.akamai.steamstatic.com'
     ];
     for (const m of mirrors) {

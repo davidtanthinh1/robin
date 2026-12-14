@@ -510,14 +510,16 @@ async function handleDetailRequest(url, env) {
       let priceStr = '';
 
       if (parsedHost.includes('f95zone.to')) {
-        const bbM = html.match(/<div class="bbWrapper">([\s\S]*?)<\/div>\s*<div class="js-selectToQuoteEnd">/i)
-          || html.match(/<div class="bbWrapper">([\s\S]*?)<\/div>/i);
+        // Lay toan bo bai gioi thieu dau tien trong thread F95Zone (khong bi cat som boi </div> con)
+        const firstArtM = html.match(/<article[^>]*class="[^"]*message-body[^"]*"[^>]*>([\s\S]*?)<\/article>/i);
+        const artHtml = firstArtM ? firstArtM[1] : html;
+        const bbM = artHtml.match(/<div class="bbWrapper">([\s\S]*?)(?:<div class="js-selectToQuoteEnd">|<\/article>|$)/i);
         if (bbM) bodyRaw = bbM[1];
-        // Thu thap tat ca anh attachments HD tu F95Zone
+        // Thu thap tat ca anh attachments HD tu F95Zone (ca src, data-src, href)
         const shotSet = new Set();
-        for (const am of (bodyRaw || html).matchAll(/https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/gi)) {
+        for (const am of (bodyRaw || artHtml).matchAll(/https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"'\s<>)]+\.(?:jpg|jpeg|png|webp)/gi)) {
           const full = normF95Url(am[0]);
-          if (full && !/avatar|icon|logo|smilie/i.test(full)) shotSet.add(toProxy(full));
+          if (full && !/avatar|icon|logo|smilie|emoji/i.test(full)) shotSet.add(toProxy(full));
         }
         extraShots = [...shotSet].slice(0, 15);
         tags = [...html.matchAll(/<a[^>]+class="[^"]*tagItem[^"]*"[^>]*>([\s\S]*?)<\/a>/gi)]
@@ -558,12 +560,17 @@ async function handleDetailRequest(url, env) {
 
       const cleaned = bodyRaw ? sanitizeReaderHtml(bodyRaw, targetUrl) : { html: '', images: [] };
       const allShots = [...new Set([...extraShots, ...cleaned.images])].slice(0, 15);
-      const coverUrl = ogImgM ? decodeEntities(ogImgM[1]) : '';
+      const rawOgImg = ogImgM ? decodeEntities(ogImgM[1]) : '';
+      // Khong lay logo mac dinh cua dien dan (vd logo F95Zone) de de len anh game that
+      const isGenericLogo = !rawOgImg || /\/assets\/logo|f95.*logo|site-logo|default[-_]?og|favicon/i.test(rawOgImg);
+      const safeCover = !isGenericLogo
+        ? toProxy(rawOgImg.startsWith('//') ? 'https:' + rawOgImg : rawOgImg)
+        : (allShots[0] || '');
       return Response.json({
         kind: 'game_catalog',
         sourceLabel: parsedHost.replace(/^www\./, ''),
         title: stripHtml(ogTitleM ? ogTitleM[1] : ''),
-        cover: coverUrl ? toProxy(coverUrl.startsWith('//') ? 'https:' + coverUrl : coverUrl) : (allShots[0] || ''),
+        cover: safeCover,
         excerpt: ogDescM ? decodeEntities(ogDescM[1]) : '',
         author: devName,
         date: '',
@@ -775,7 +782,7 @@ export async function onRequestGet({ request, env }) {
               const priceTxt = priceM ? stripHtml(priceM[1]) : '';
               const imgTagM = block.match(/<img[^>]+src="([^"]+)"/i);
               const steamCover = imgTagM
-                ? decodeEntities(imgTagM[1]).replace(/capsule_sm_120(?:_alt_assets_\d+)?/i, 'capsule_616x353').replace(/\?.*$/, '')
+                ? decodeEntities(imgTagM[1]).replace(/capsule_sm_120(?:_alt_assets_\d+)?/i, 'header').replace(/\?.*$/, '')
                 : `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${aid}/header.jpg`;
               seenIds.add(aid);
               steamItems.push({
@@ -1026,7 +1033,7 @@ export async function onRequestGet({ request, env }) {
           const priceTxt = priceM ? stripHtml(priceM[1]) : '';
           const imgTagM = block.match(/<img[^>]+src="([^"]+)"/i);
           const steamCover = imgTagM
-            ? decodeEntities(imgTagM[1]).replace(/capsule_sm_120(?:_alt_assets_\d+)?/i, 'capsule_616x353').replace(/\?.*$/, '')
+            ? decodeEntities(imgTagM[1]).replace(/capsule_sm_120(?:_alt_assets_\d+)?/i, 'header').replace(/\?.*$/, '')
             : `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${aid}/header.jpg`;
           items.push({
             id: 'steam18-' + aid,
