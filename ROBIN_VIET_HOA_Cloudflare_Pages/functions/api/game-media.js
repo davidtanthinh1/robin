@@ -334,6 +334,8 @@ const GENRE_VI = {
   'survival horror': 'Kinh Dị Sinh Tồn',
   'psychological horror': 'Kinh Dị Tâm Lý',
   'psychological': 'Tâm Lý',
+  'thriller': 'Giật Gân',
+  'psychological': 'Tâm Lý',
   'suspense': 'Giật Gân',
   'thriller': 'Giật Gân',
   'survival': 'Sinh Tồn',
@@ -350,15 +352,15 @@ const GENRE_VI = {
   'souls-like': 'Soulslike',
   'soulslike': 'Soulslike',
   'hack and slash': 'Chặt Chém',
-  'character action game': 'Hành Động Chặt Chém',
+  'character action game': 'Chặt Chém',
   'beat \'em up': 'Đấm Đá',
   'fighting': 'Đối Kháng',
   '2d fighter': 'Đối Kháng 2D',
   '3d fighter': 'Đối Kháng 3D',
   'shooter': 'Bắn Súng',
-  'fps': 'Bắn Súng FPS',
-  'third-person shooter': 'Bắn Súng Góc Nhìn 3',
-  'tactical shooter': 'Bắn Súng Chiến Thuật',
+  'fps': 'Bắn Súng',
+  'third-person shooter': 'Bắn Súng',
+  'tactical shooter': 'Bắn Súng',
   'boomer shooter': 'Bắn Súng Cổ Điển',
   'bullet hell': 'Đạn Mưa',
   'shoot \'em up': 'Bắn Máy Bay',
@@ -367,7 +369,11 @@ const GENRE_VI = {
   'crime': 'Tội Phạm',
   'visual novel': 'Visual Novel',
   'kinetic novel': 'Truyện Tuyến Tính',
-  'interactive fiction': 'Tương Tác Cốt Truyện',
+  'interactive fiction': 'Lựa Chọn Cốt Truyện',
+  'fmv': 'FMV / Điện Ảnh',
+  'full motion video': 'FMV / Điện Ảnh',
+  'interactive movie': 'FMV / Điện Ảnh',
+  'live action': 'FMV / Điện Ảnh',
   'choose your own adventure': 'Lựa Chọn Cốt Truyện',
   'choices matter': 'Lựa Chọn Cốt Truyện',
   'multiple endings': 'Nhiều Kết Thúc',
@@ -404,8 +410,8 @@ const GENRE_VI = {
   'virtual reality': 'Thực Tế Ảo',
   'time travel': 'Du Hành Thời Gian',
   'fantasy': 'Giả Tưởng',
-  'dark fantasy': 'Giả Tưởng U Ám',
-  'urban fantasy': 'Giả Tưởng Đô Thị',
+  'dark fantasy': 'Giả Tưởng',
+  'urban fantasy': 'Giả Tưởng',
   'magic': 'Phép Thuật',
   'supernatural': 'Siêu Nhiên',
   'superpowers': 'Siêu Năng Lực',
@@ -424,7 +430,7 @@ const GENRE_VI = {
   'pirates': 'Hải Tặc',
   'ninja': 'Ninja',
   'samurai': 'Samurai',
-  'martial arts': 'Võ Hiệp',
+  'martial arts': 'Kiếm Hiệp',
   'wuxia': 'Kiếm Hiệp',
   'lovecraftian': 'Kinh Dị Vũ Trụ',
   'noir': 'Noir',
@@ -433,8 +439,8 @@ const GENRE_VI = {
   'racing': 'Đua Xe',
   'driving': 'Lái Xe',
   'card game': 'Thẻ Bài',
-  'card battler': 'Đấu Thẻ Bài',
-  'deckbuilding': 'Xây Bộ Bài',
+  'card battler': 'Thẻ Bài',
+  'deckbuilding': 'Thẻ Bài',
   'board game': 'Board Game',
   'tower defense': 'Thủ Thành',
   'rhythm': 'Âm Nhạc',
@@ -445,8 +451,8 @@ const GENRE_VI = {
   'walking simulator': 'Khám Phá Cốt Truyện',
   'indie': 'Indie',
   'casual': 'Giải Trí',
-  'cozy': 'Thư Giãn',
-  'relaxing': 'Thư Giãn',
+  'cozy': 'Đời Thường',
+  'relaxing': 'Đời Thường',
   'pixel graphics': 'Pixel Art',
   'isometric': 'Góc Nhìn Isometric',
   'top-down': 'Góc Nhìn Từ Trên',
@@ -471,6 +477,121 @@ const SKIP_GENERIC_TAGS = new Set([
 
 const EDITION_SUFFIX_RE = /(definitive|remaster|remake|complete|goty|gameoftheyear|hd|director|anniversary|collection|edition|enhanced|ultimate|gold|royal|reload|reboot|deluxe|special)/i;
 const JUNK_STEAM_RE = /\b(soundtrack|ost|demo|playtest|prologue|artbook|art book|dlc|season pass|expansion|beta|benchmark|dedicated server|sdk|tool)\b/i;
+
+
+const F95_TAG_MAP = {
+  '3dcg': '3DCG',
+  '2dcg': '2DCG',
+  'visual novel': 'Visual Novel',
+  'vn': 'Visual Novel',
+  'kinetic novel': 'Kinetic Novel',
+  'sandbox': 'Sandbox',
+  'dating sim': 'Dating Sim',
+  'romance': 'Romance',
+  'rpg': 'RPG',
+  'jrpg': 'RPG',
+  'action rpg': 'RPG',
+  'adventure': 'Adventure',
+  'simulation': 'Simulation',
+  'harem': 'Harem',
+  'slice of life': 'Slice of Life',
+  'daily life': 'Slice of Life',
+  'school': 'School',
+  'school setting': 'School',
+  'high school': 'School',
+  'college': 'School',
+  'university': 'School',
+  'fantasy': 'Fantasy',
+  'dark fantasy': 'Fantasy',
+  'urban fantasy': 'Fantasy',
+  'sci-fi': 'Sci-Fi',
+  'science fiction': 'Sci-Fi',
+  'cyberpunk': 'Sci-Fi',
+  'superpowers': 'Superpowers',
+  'supernatural': 'Superpowers',
+  'magic': 'Fantasy',
+  'comedy': 'Comedy',
+  'funny': 'Comedy',
+  'humor': 'Comedy',
+  'drama': 'Drama',
+  'mystery': 'Mystery',
+  'detective': 'Mystery',
+  'horror': 'Horror',
+  'psychological horror': 'Horror',
+  'parody': 'Parody',
+  'action': 'Action',
+  'strategy': 'Strategy',
+  'tactical': 'Strategy',
+  'management': 'Management',
+  'point & click': 'Point & Click',
+  'point and click': 'Point & Click',
+  'trainer': 'Trainer',
+  'animated': 'Animated',
+  'animation': 'Animated',
+  'voiced': 'Voiced',
+  'voice acting': 'Voiced',
+  'male protagonist': 'Male Protagonist',
+  'female protagonist': 'Female Protagonist',
+  'multiple endings': 'Multiple Endings',
+  'choice-driven': 'Choice-Driven',
+  'choices matter': 'Choice-Driven',
+  'branching plot': 'Choice-Driven',
+  'interactive fiction': 'Choice-Driven',
+  'milf': 'MILF',
+  'corruption': 'Corruption',
+  'ntr': 'NTR / Netorare',
+  'netorare': 'NTR / Netorare',
+  'netori': 'Netori',
+  'monster girl': 'Monster Girl',
+  'furry': 'Furry',
+  'bdsm': 'BDSM',
+  'completed': 'Completed',
+  'complete': 'Completed',
+  'linear': 'Linear',
+  'turn based combat': 'Turn-Based Combat',
+  'turn-based combat': 'Turn-Based Combat',
+  'turn-based': 'Turn-Based Combat',
+  'puzzle': 'Puzzle',
+  'side-scroller': 'Side-Scroller',
+  'sidescroller': 'Side-Scroller',
+  'platformer': 'Side-Scroller',
+  'incest': 'Incest',
+  'cheating': 'Cheating',
+  'blackmail': 'Blackmail',
+  'mind control': 'Mind Control',
+  'hypnosis': 'Mind Control',
+  'femdom': 'Femdom',
+  'futa/trans': 'Futa / Trans',
+  'futa': 'Futa / Trans',
+  'futanari': 'Futa / Trans',
+  'shemale': 'Futa / Trans'
+};
+
+function buildF95Genres(f95Tags, vnTags, maxCount = 12) {
+  const out = [];
+  const push = (val) => {
+    if (!val) return;
+    const clean = String(val).trim();
+    if (!clean || out.includes(clean)) return;
+    out.push(clean);
+  };
+  const all = [
+    ...(Array.isArray(f95Tags) ? f95Tags : []),
+    ...(Array.isArray(vnTags) ? vnTags : [])
+  ];
+  for (const raw of all) {
+    const k = String(raw || '').trim().toLowerCase();
+    if (!k) continue;
+    const mapped = F95_TAG_MAP[k];
+    if (mapped) {
+      push(mapped);
+      if (out.length >= maxCount) break;
+    }
+  }
+  if (!out.length) push('Visual Novel');
+  if (!out.includes('18+')) out.push('18+');
+  return out.join(' · ');
+}
 
 function buildMultiGenres(steamGenres, spyTags, extraTags, isNsfw, maxCount = 9) {
   const out = [];
@@ -644,6 +765,8 @@ export async function onRequestGet({ request, env }) {
   const addSrc = (s) => { if (s && !dataSources.includes(s)) dataSources.push(s); };
 
   const preferVndb = engine.includes('ren') || engine.includes('kirikiri') || source.includes('f95') || source.includes('vndb') || source.includes('itch');
+  const f95RawTags = [];
+  const collectedVnTags = [];
 
   const fetchFromVndb = async (genresOnly = false) => {
     if (!title) return;
@@ -757,7 +880,10 @@ export async function onRequestGet({ request, env }) {
             .sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0))
             .map((t) => t.name)
         : [];
-      const builtVnGenre = buildMultiGenres(['Visual Novel'], null, vnTagNames, isNsfw, 8);
+      if (vnTagNames.length) collectedVnTags.push(...vnTagNames);
+      const builtVnGenre = isNsfw
+        ? buildF95Genres(f95RawTags, collectedVnTags, 12)
+        : buildMultiGenres(['Visual Novel'], null, vnTagNames, isNsfw, 10);
       if (builtVnGenre) genre = builtVnGenre;
       if (!detectedEngine && preferVndb && !genresOnly) detectedEngine = "Ren'Py";
     } catch (_) {}
@@ -829,6 +955,8 @@ export async function onRequestGet({ request, env }) {
                   if (!communityRating && Number(best.rating) > 0) communityRating = Math.round(Number(best.rating) * 10) / 10;
                   if (Number(best.likes) > 0) f95Likes = Number(best.likes);
                   if (Number(best.views) > 0) f95Views = Number(best.views);
+                  if (Array.isArray(best.tags)) f95RawTags.push(...best.tags.map((x) => String(x || '').trim()).filter(Boolean));
+                  if (Array.isArray(best.prefixes)) f95RawTags.push(...best.prefixes.map((x) => String(x || '').trim()).filter(Boolean));
                   if (!gameVersion && best.version) {
                     const vStr = String(best.version).trim();
                     const vLbl = /^v/i.test(vStr) ? vStr : (/^\d/.test(vStr) ? `v${vStr}` : vStr);
@@ -917,6 +1045,33 @@ export async function onRequestGet({ request, env }) {
           pushF95Img(im[0]);
           if (screenshots.length >= 15) break;
         }
+        // Trich xuat toan bo F95Zone official tags (<a class="tagItem">), prefixes (Completed, VN...) va dong Genre: trong bai dau
+        const tagItemRe = /<a[^>]+class="[^"]*tagItem[^"]*"[^>]*>([\s\S]*?)<\/a>/gi;
+        let tm;
+        while ((tm = tagItemRe.exec(html)) !== null) {
+          const tVal = stripHtml(tm[1]).trim();
+          if (tVal) f95RawTags.push(tVal);
+        }
+        const titleBlkM = html.match(/<h1[^>]*class="[^"]*p-title-value[^"]*"[^>]*>([\s\S]*?)<\/h1>/i);
+        if (titleBlkM) {
+          const prefRe = /<span[^>]+class="[^"]*label[^"]*"[^>]*>([\s\S]*?)<\/span>/gi;
+          let pm;
+          while ((pm = prefRe.exec(titleBlkM[1])) !== null) {
+            const pVal = stripHtml(pm[1]).trim();
+            if (pVal) f95RawTags.push(pVal);
+          }
+        }
+        const opGenreM = plain.match(/\bGenre\s*:\s*([^\n\r]{2,240})/i);
+        if (opGenreM) {
+          for (const part of opGenreM[1].split(/[,|•·]+/)) {
+            const c = part.trim();
+            if (c && c.length <= 40) f95RawTags.push(c);
+          }
+        }
+        if (f95RawTags.length) {
+          genre = buildF95Genres(f95RawTags, collectedVnTags, 12);
+        }
+
         const f95Mods = extractF95VoteMods(postHtml);
         if (f95Mods.length) mods = f95Mods;
       } catch (_) {}
@@ -1028,11 +1183,18 @@ export async function onRequestGet({ request, env }) {
     }
 
     if (screenshots.length < 4 && appId) {
-      const [ar, spyRes, cmdRes, newsRes] = await Promise.all([
+      const [ar, spyRes, cmdRes, newsRes, storePageRes] = await Promise.all([
         fetch(`https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&l=english`, { headers }).catch(() => null),
         fetch(`https://steamspy.com/api.php?request=appdetails&appid=${encodeURIComponent(appId)}`, { headers }).catch(() => null),
         fetch(`https://api.steamcmd.net/v1/info/${encodeURIComponent(appId)}`, { headers }).catch(() => null),
-        fetch(`https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${encodeURIComponent(appId)}&count=10&maxlength=260&feeds=steam_community_announcements`, { headers }).catch(() => null)
+        fetch(`https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${encodeURIComponent(appId)}&count=10&maxlength=260&feeds=steam_community_announcements`, { headers }).catch(() => null),
+        fetch(`https://store.steampowered.com/app/${encodeURIComponent(appId)}/?l=english`, {
+          headers: {
+            ...headers,
+            'Accept': 'text/html,application/xhtml+xml',
+            'Cookie': 'birthtime=631152001; lastagecheckage=1-January-1990; wants_mature_content=1; mature_content=1'
+          }
+        }).catch(() => null)
       ]);
 
       let data = null;
@@ -1197,7 +1359,24 @@ export async function onRequestGet({ request, env }) {
         } catch (_) {}
       }
 
-      genre = buildMultiGenres(steamGenres, spyTags, null, isNsfw, 9);
+      const steamPageTags = [];
+      if (storePageRes && storePageRes.ok) {
+        try {
+          const spHtml = await storePageRes.text();
+          const appTagRe = /<a[^>]+class="[^"]*app_tag[^"]*"[^>]*>([\s\S]*?)<\/a>/gi;
+          let atm;
+          while ((atm = appTagRe.exec(spHtml)) !== null && steamPageTags.length < 20) {
+            const tClean = stripHtml(atm[1]).replace(/\s+/g, ' ').trim();
+            if (tClean && tClean !== '+' && !steamPageTags.includes(tClean)) steamPageTags.push(tClean);
+          }
+          if (steamPageTags.some((t) => ['hentai', 'nsfw', 'adult only', 'eroge'].includes(t.toLowerCase()))) {
+            isNsfw = true;
+          }
+        } catch (_) {}
+      }
+      genre = isNsfw
+        ? buildF95Genres([...steamPageTags, ...steamGenres], Object.keys(spyTags || {}), 12)
+        : buildMultiGenres(steamGenres, spyTags, steamPageTags, isNsfw, 11);
       detectedEngine = detectEngineFromSteam(data, spyTags, cmdApp, title);
     }
 

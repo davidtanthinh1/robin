@@ -865,16 +865,16 @@
     ];
     const VOTE_GENRE_TAGS = [
       'Hành Động', 'Nhập Vai (RPG)', 'JRPG', 'Nhập Vai Hành Động', 'Phiêu Lưu', 'Thế Giới Mở',
-      'Kinh Dị', 'Kinh Dị Sinh Tồn', 'Sinh Tồn', 'Bắn Súng', 'Chặt Chém', 'Chiến Thuật',
-      'Theo Lượt', 'Visual Novel', 'Lãng Mạn', 'Hẹn Hò', 'Đời Thường', 'Học Đường', 'Harem',
+      'Kinh Dị', 'Kinh Dị Tâm Lý', 'Kinh Dị Sinh Tồn', 'Sinh Tồn', 'Bắn Súng', 'Chặt Chém', 'Chiến Thuật',
+      'Theo Lượt', 'Visual Novel', 'FMV / Điện Ảnh', 'Lãng Mạn', 'Hẹn Hò', 'Đời Thường', 'Học Đường', 'Harem',
       'Trinh Thám', 'Chính Kịch', 'Tâm Lý', 'Giật Gân', 'Mô Phỏng', 'Sandbox', 'Xây Dựng',
       'Quản Lý', 'Nông Trại', 'Giải Đố', 'Metroidvania', 'Roguelike', 'Soulslike', 'Lén Lút',
       'Đối Kháng', 'Thẻ Bài', 'Cốt Truyện Sâu', 'Lựa Chọn Cốt Truyện', 'Nhiều Kết Thúc',
       'Khoa Học Viễn Tưởng', 'Cyberpunk', 'Giả Tưởng', 'Siêu Nhiên', 'Du Hành Thời Gian',
-      'Xuyên Không', 'Hậu Tận Thế', 'Kiếm Hiệp', 'Hài Hước', 'Pixel Art', 'Co-op', 'Indie'
+      'Xuyên Không', 'Hậu Tận Thế', 'Kiếm Hiệp', 'Hài Hước', 'Anime', 'Pixel Art', 'Co-op', 'Indie'
     ];
     function splitGenreTags(str) {
-      return String(str || '').split(/[·,|/]+/).map((s) => s.trim()).filter(Boolean);
+      return String(str || '').split(/[·,|]+/).map((s) => s.trim()).filter(Boolean);
     }
     function renderVoteMetaInfo(it, opts = {}) {
       if (!it) return '';
@@ -1350,6 +1350,7 @@
       { key: 'Chiến Thuật', vi: 'Chiến Thuật', en: 'Strategy' },
       { key: 'Theo Lượt', vi: 'Theo Lượt', en: 'Turn-Based' },
       { key: 'Visual Novel', vi: 'Visual Novel', en: 'Visual Novel' },
+      { key: 'FMV / Điện Ảnh', vi: 'FMV / Điện Ảnh Tương Tác', en: 'FMV / Interactive Movie' },
       { key: 'Mô Phỏng', vi: 'Mô Phỏng', en: 'Simulation' },
       { key: 'Bắn Súng', vi: 'Bắn Súng (FPS/TPS)', en: 'Shooter' },
       { key: 'Chặt Chém', vi: 'Chặt Chém', en: 'Hack & Slash' },
@@ -1410,6 +1411,16 @@
       { key: 'Monster Girl', vi: 'Monster Girl', en: 'Monster Girl' },
       { key: 'Furry', vi: 'Furry', en: 'Furry' },
       { key: 'BDSM', vi: 'BDSM', en: 'BDSM' },
+      { key: 'Linear', vi: 'Linear (Tuyến Tính)', en: 'Linear' },
+      { key: 'Turn-Based Combat', vi: 'Turn-Based Combat', en: 'Turn-Based Combat' },
+      { key: 'Puzzle', vi: 'Puzzle (Giải Đố)', en: 'Puzzle' },
+      { key: 'Side-Scroller', vi: 'Side-Scroller', en: 'Side-Scroller' },
+      { key: 'Incest', vi: 'Incest', en: 'Incest' },
+      { key: 'Cheating', vi: 'Cheating', en: 'Cheating' },
+      { key: 'Blackmail', vi: 'Blackmail', en: 'Blackmail' },
+      { key: 'Mind Control', vi: 'Mind Control', en: 'Mind Control' },
+      { key: 'Femdom', vi: 'Femdom', en: 'Femdom' },
+      { key: 'Futa / Trans', vi: 'Futa / Trans', en: 'Futa / Trans' },
       { key: 'Completed', vi: 'Completed (Đã Hoàn Thành)', en: 'Completed' }
     ];
 
@@ -4618,7 +4629,9 @@
                 ${(() => {
                   const activeTags = splitGenreTags(sel ? sel.genre : '');
                   const is18Prop = state.nsfwMode || state.proposeNsfw || (sel && isVoteItemNsfw(sel));
-                  const pool = is18Prop ? F95_GENRES_LIST.map((x) => x.key) : VOTE_GENRE_TAGS;
+                  const basePool = is18Prop ? F95_GENRES_LIST.map((x) => x.key) : VOTE_GENRE_TAGS;
+                  const extraActive = activeTags.filter((t) => t !== '18+' && !basePool.some((b) => b.toLowerCase() === t.toLowerCase()));
+                  const pool = [...basePool, ...extraActive];
                   return pool.map((tg) => {
                     const on = activeTags.some((x) => x.toLowerCase() === tg.toLowerCase());
                     const activeCls = is18Prop
