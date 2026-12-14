@@ -3319,6 +3319,18 @@
                   </div>
                 ` : bodyHtml ? `
                   <div class="robin-reader-body">${bodyHtml}</div>
+                  ${cached && cached.kind === 'vietgame_preview' ? `
+                    <div class="mt-6 rounded-2xl bg-gradient-to-r from-amber-500/10 via-emerald-500/5 to-transparent border border-amber-400/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div class="space-y-1">
+                        <div class="text-sm font-extrabold text-white">${meta.isTrimmed ? 'Đọc tiếp phần còn lại của bài viết tại Vietgame.asia' : 'Nguồn bài viết: Vietgame.asia'}</div>
+                        <p class="text-xs text-slate-400">Bấm nút bên cạnh để xem bản gốc đầy đủ và ủng hộ tác giả trên Vietgame.asia.</p>
+                      </div>
+                      <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="btn-accent inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold shadow-lg shrink-0">
+                        <span>Xem bài gốc tại Vietgame.asia</span>
+                        <i data-lucide="external-link" class="w-4 h-4"></i>
+                      </a>
+                    </div>
+                  ` : ''}
                 ` : `
                   <div class="space-y-6">
                     <!-- Thanh thong tin nhanh bai viet -->
@@ -3398,7 +3410,7 @@
                     <span class="text-[11px] text-muted">Bấm vào ảnh để phóng to</span>
                   </div>
                   <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    ${shots.slice(0, 15).map((src, i) => `
+                    ${shots.slice(0, 24).map((src, i) => `
                       <button type="button" data-live-shot="${i}" class="group relative aspect-video rounded-xl overflow-hidden border border-subtle hover:border-amber-400 bg-black">
                         <img src="${toFastSrc(src)}" alt="" decoding="async" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
                       </button>

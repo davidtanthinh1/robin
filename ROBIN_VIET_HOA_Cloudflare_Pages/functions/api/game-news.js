@@ -317,7 +317,7 @@ async function handleDetailRequest(url, env) {
           }
           const cleaned = sanitizeReaderHtml(descRaw, targetUrl);
           const shots = Array.isArray(d.screenshots)
-            ? d.screenshots.slice(0, 15).map((s) => toProxy(s.path_full || s.path_thumbnail)).filter(Boolean)
+            ? d.screenshots.slice(0, 25).map((s) => toProxy(s.path_full || s.path_thumbnail)).filter(Boolean)
             : [];
           const priceStr = d.is_free
             ? 'Miễn phí'
@@ -373,54 +373,53 @@ async function handleDetailRequest(url, env) {
         const authorM = html.match(/class="[^"]*article-header__bylines[^"]*"[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i)
           || html.match(/<meta[^>]+name="author"[^>]+content="([^"]+)"/i);
 
-        // Che do tom tat giau thong tin nhung ton trong ban quyen (khong copy toan van bai bao):
-        // Lay metadata, 2 doan mo dau ngan, muc luc cac y chinh (h2/h3), thoi luong doc, so anh & trailer YouTube cong khai
+        // Vietgame.asia: giu ~60-65% noi dung chinh cua bai viet (khong cat qua 50%) + giu day du tat ca hinh anh minh hoa & trailer YouTube
         const artM = html.match(/<article[^>]*class="[^"]*\barticle\b[^"]*"[^>]*>([\s\S]*?)<\/article>/i);
         const artScope = artM ? artM[1] : html;
-        const cleanScope = artScope
+        const bodyChunks = [...artScope.matchAll(/<div[^>]*class="[^"]*article-body[^"]*"[^>]*>([\s\S]*?)<\/div>(?=\s*(?:<div[^>]*class="[^"]*(?:ad-banner|article-body)|<section|<footer|<\/article))/gi)]
+          .map((x) => x[1]);
+        const cleanScope = (bodyChunks.length ? bodyChunks.join('\n') : artScope)
           .replace(/<header[^>]*class="[^"]*article-header[^"]*"[^>]*>[\s\S]*?<\/header>/gi, '')
+          .replace(/<figure[^>]*class="[^"]*article-hero[^"]*"[^>]*>[\s\S]*?<\/figure>/gi, '')
           .replace(/<div[^>]*class="[^"]*ad-banner[^"]*"[^>]*>[\s\S]*?<\/div>/gi, '')
           .replace(/<aside[^>]*class="[^"]*ad-slot[^"]*"[^>]*>[\s\S]*?<\/aside>/gi, '')
           .replace(/<section[^>]*class="[^"]*author-card[^"]*"[^>]*>[\s\S]*?<\/section>/gi, '');
 
+        const cleanedFull = sanitizeReaderHtml(cleanScope, targetUrl);
         const coverRaw = ogImgM ? normVietgameImg(ogImgM[1]) : '';
         const tags = [...artScope.matchAll(/<a[^>]+href="\/tag\/[^"]+"[^>]*>([\s\S]*?)<\/a>/gi)]
-          .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 8);
+          .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 10);
 
-        // Muc luc cac y chinh tu H2/H3
-        const outline = [...cleanScope.matchAll(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/gi)]
-          .map((x) => stripHtml(x[1]).replace(/^[+•\-–—\s]+/, '').trim())
-          .filter((t) => t.length >= 4 && !/^(bài viết liên quan|tin liên quan|bình luận|chia sẻ)$/i.test(t))
-          .slice(0, 8);
+        // Tach cac khoi block (p, h2, h3, figure, ul, ol, blockquote, video) de giu ~60-65% text nhung giu FULL toan bo anh & video
+        const blockRe = /<(p|h2|h3|figure|ul|ol|blockquote|div\s+class="robin-reader-video")\b[^>]*>[\s\S]*?<\/(?:p|h2|h3|figure|ul|ol|blockquote|div)>/gi;
+        const blocks = [...cleanedFull.html.matchAll(blockRe)].map((m) => m[0]);
+        const textBlocks = blocks.filter((b) => !/^<(?:figure|div\s+class="robin-reader-video")/i.test(b));
+        const totalTextChars = textBlocks.reduce((acc, b) => acc + stripHtml(b).length, 0);
+        const targetChars = Math.max(600, Math.round(totalTextChars * 0.65));
 
-        // 1-2 doan mo dau ngan (gioi han <= 460 ky tu)
-        const allPs = [...cleanScope.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)]
-          .map((x) => stripHtml(x[1]).trim())
-          .filter((p) => p.length >= 35 && !/^ảnh[:\s]/i.test(p));
-        const leadParagraphs = [];
-        let leadChars = 0;
-        for (const p of allPs) {
-          if (leadParagraphs.length >= 2) break;
-          if (leadChars + p.length > 480 && leadParagraphs.length > 0) break;
-          leadParagraphs.push(p.length > 360 ? p.slice(0, 357) + '...' : p);
-          leadChars += p.length;
+        const keptBlocks = [];
+        let accChars = 0;
+        let trimmed = false;
+        for (const b of blocks) {
+          const isMedia = /^<(?:figure|div\s+class="robin-reader-video")/i.test(b);
+          if (isMedia) {
+            // Luon giu day du anh & video trong bai
+            keptBlocks.push(b);
+          } else if (!trimmed) {
+            keptBlocks.push(b);
+            accChars += stripHtml(b).length;
+            if (accChars >= targetChars && textBlocks.length >= 4) {
+              trimmed = true;
+            }
+          }
         }
+        const previewHtml = keptBlocks.length ? keptBlocks.join('\n') : cleanedFull.html;
 
-        // Uoc tinh thoi luong doc & so anh minh hoa trong bai goc
         const wordCount = stripHtml(cleanScope).split(/\s+/).filter(Boolean).length;
         const readMinutes = Math.max(1, Math.round(wordCount / 220));
-        const photoCount = (cleanScope.match(/<figure[^>]*class="[^"]*article-image/gi) || []).length
-          || Math.max(0, (cleanScope.match(/<img\b/gi) || []).length - 1);
-
-        // Trailer YouTube cong khai (neu co nhung trong bai)
-        const ytSet = new Set();
-        for (const ym of cleanScope.matchAll(/(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/gi)) {
-          ytSet.add(ym[1]);
-        }
-        const youtubeIds = [...ytSet].slice(0, 2);
 
         return Response.json({
-          kind: 'summary_only',
+          kind: 'vietgame_preview',
           sourceLabel: 'Vietgame.asia',
           title: cleanVietgameTitle(stripHtml(ogTitleM ? ogTitleM[1] : '')),
           cover: coverRaw ? toProxy(coverRaw) : '',
@@ -428,15 +427,13 @@ async function handleDetailRequest(url, env) {
           author: authorM ? stripHtml(authorM[1]) : 'Vietgame.asia',
           date: timeM ? (stripHtml(timeM[2]) || fmtDateVi(timeM[1])) : '',
           sourceUrl: targetUrl,
-          bodyHtml: '',
-          images: [],
+          bodyHtml: previewHtml,
+          images: cleanedFull.images.slice(0, 20),
           meta: {
             tags,
-            outline,
-            leadParagraphs,
             readMinutes,
-            photoCount,
-            youtubeIds
+            photoCount: cleanedFull.images.length,
+            isTrimmed: trimmed
           }
         }, { headers: { 'Cache-Control': 'public, max-age=600' } });
       }
@@ -460,8 +457,8 @@ async function handleDetailRequest(url, env) {
         const vn = d && Array.isArray(d.results) && d.results[0];
         if (vn) {
           const devs = Array.isArray(vn.developers) ? vn.developers.map((x) => x.name).filter(Boolean).join(', ') : 'VNDB';
-          const shots = Array.isArray(vn.screenshots) ? vn.screenshots.slice(0, 15).map((s) => toProxy(s.url)).filter(Boolean) : [];
-          const tags = Array.isArray(vn.tags) ? vn.tags.slice(0, 15).map((t) => t.name).filter(Boolean) : [];
+          const shots = Array.isArray(vn.screenshots) ? vn.screenshots.slice(0, 25).map((s) => toProxy(s.url)).filter(Boolean) : [];
+          const tags = Array.isArray(vn.tags) ? vn.tags.slice(0, 20).map((t) => t.name).filter(Boolean) : [];
           const star5 = vn.rating ? Math.min(5, Math.round((Number(vn.rating) / 20) * 10) / 10) : null;
           return Response.json({
             kind: 'vndb',
@@ -521,9 +518,9 @@ async function handleDetailRequest(url, env) {
           const full = normF95Url(am[0]);
           if (full && !/avatar|icon|logo|smilie|emoji/i.test(full)) shotSet.add(toProxy(full));
         }
-        extraShots = [...shotSet].slice(0, 15);
+        extraShots = [...shotSet].slice(0, 25);
         tags = [...html.matchAll(/<a[^>]+class="[^"]*tagItem[^"]*"[^>]*>([\s\S]*?)<\/a>/gi)]
-          .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 14);
+          .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 20);
         const devM = (bodyRaw || '').match(/Developer\s*:?\s*<\/b>\s*([^<\n]{2,60})/i)
           || (bodyRaw || '').match(/Developer\s*:\s*([^<\n]{2,60})/i);
         if (devM) devName = stripHtml(devM[1]);
@@ -536,12 +533,12 @@ async function handleDetailRequest(url, env) {
           const u = sm[0].startsWith('//') ? 'https:' + sm[0] : sm[0];
           shotSet.add(toProxy(u));
         }
-        extraShots = [...shotSet].slice(0, 15);
+        extraShots = [...shotSet].slice(0, 25);
         const makerM = html.match(/<span[^>]+class="[^"]*maker_name[^"]*"[^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i);
         if (makerM) devName = stripHtml(makerM[1]);
         tags = [...html.matchAll(/<div[^>]+class="[^"]*main_genre[^"]*"[^>]*>([\s\S]*?)<\/div>/gi)]
           .flatMap((x) => [...x[1].matchAll(/<a[^>]*>([\s\S]*?)<\/a>/gi)].map((a) => stripHtml(a[1])))
-          .filter(Boolean).slice(0, 14);
+          .filter(Boolean).slice(0, 20);
         const priceM = html.match(/<strong[^>]+class="[^"]*price[^"]*"[^>]*>([\s\S]*?)<\/strong>/i);
         if (priceM) priceStr = stripHtml(priceM[1]);
       } else if (parsedHost.includes('itch.io')) {
@@ -551,15 +548,15 @@ async function handleDetailRequest(url, env) {
         for (const sm of html.matchAll(/https?:\/\/img\.itch\.zone\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/gi)) {
           if (!/315x250|favicon|avatar/i.test(sm[0])) shotSet.add(toProxy(sm[0]));
         }
-        extraShots = [...shotSet].slice(0, 15);
+        extraShots = [...shotSet].slice(0, 25);
         const authM = html.match(/<td>Author<\/td>\s*<td><a[^>]*>([\s\S]*?)<\/a>/i);
         if (authM) devName = stripHtml(authM[1]);
         tags = [...html.matchAll(/<a[^>]+href="https?:\/\/itch\.io\/games\/tag-[^"]+"[^>]*>([\s\S]*?)<\/a>/gi)]
-          .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 14);
+          .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 20);
       }
 
       const cleaned = bodyRaw ? sanitizeReaderHtml(bodyRaw, targetUrl) : { html: '', images: [] };
-      const allShots = [...new Set([...extraShots, ...cleaned.images])].slice(0, 15);
+      const allShots = [...new Set([...extraShots, ...cleaned.images])].slice(0, 25);
       const rawOgImg = ogImgM ? decodeEntities(ogImgM[1]) : '';
       // Khong lay logo mac dinh cua dien dan (vd logo F95Zone) de de len anh game that
       const isGenericLogo = !rawOgImg || /\/assets\/logo|f95.*logo|site-logo|default[-_]?og|favicon/i.test(rawOgImg);
