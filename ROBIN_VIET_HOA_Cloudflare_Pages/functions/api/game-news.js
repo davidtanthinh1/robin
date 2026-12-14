@@ -8,12 +8,16 @@
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
 
-const toProxy = (u) => {
+const NEED_PROXY_RE = /(f95zone\.to|dlsite\.jp|dlsite\.com)/i;
+
+const toProxy = (u, forceProxy = false) => {
   if (!u || typeof u !== 'string') return '';
   const clean = u.trim();
   if (!clean) return '';
-  if (clean.startsWith('/api/img-proxy?')) return clean;
-  if (clean.startsWith('data:')) return clean;
+  if (clean.startsWith('/api/img-proxy?') || clean.startsWith('data:')) return clean;
+  if (!forceProxy && /^https?:\/\//i.test(clean) && !NEED_PROXY_RE.test(clean)) {
+    return clean; // Tai truc tiep tu CDN goc (Vietgame, Steam, VNDB, Itch) -> nhanh gap 10x, khong nghen Cloudflare Worker!
+  }
   return `/api/img-proxy?url=${encodeURIComponent(clean)}`;
 };
 
@@ -118,6 +122,17 @@ function cleanVietgameTitle(title) {
   return String(title || '')
     .replace(/\s*[-–—|]\s*(Tin Game|Đánh Giá Game|Giới Thiệu Game|Hướng Dẫn Game|Lịch Phát Hành Game|Chuyên Đề)\s*$/i, '')
     .trim();
+}
+
+const HOT_TOPIC_RE = /(gta|grand theft auto|witcher|final fantasy|resident evil|elden ring|cyberpunk|path of exile|persona|monster hunter|silent hill|hollow knight|silksong|valorant|league of legends|steam|game awards|việt hóa|miễn phí|cấu hình|ra mắt|lịch phát hành|đánh giá|capcom|fromsoftware|rockstar|sony|nintendo|playstation|xbox|black myth|wuchang|assassins? creed|zelda|mario|god of war|metal gear|dragon ball|naruto|one piece|triệu|kỷ lục|công bố|rò rỉ|bản 1\.0)/i;
+
+function calcVietgameHotScore(item) {
+  const now = Date.now();
+  const ageDays = item.ts ? Math.max(0, (now - item.ts) / 86400000) : 30;
+  let score = Math.max(0, 100 - ageDays * 4); // Rat uu tien tin moi trong vai ngay qua
+  if (HOT_TOPIC_RE.test(item.title || '') || HOT_TOPIC_RE.test(item.excerpt || '')) score += 32;
+  if (item.badge === 'Lịch Phát Hành' || item.badge === 'Đánh Giá') score += 18;
+  return score;
 }
 
 function parseVietgameCardsFromHtml(html, defaultCatLabel) {
@@ -291,7 +306,7 @@ async function handleDetailRequest(url, env) {
       const r = await fetchWithTimeout(
         `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(steamAppId)}&cc=VN&l=vietnamese`,
         { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
-        6000
+        8000
       );
       if (r && r.ok) {
         const json = await r.json();
@@ -362,7 +377,7 @@ async function handleDetailRequest(url, env) {
     try {
       const r = await fetchWithTimeout(targetUrl, {
         headers: { 'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml' }
-      }, 6500);
+      }, 8500);
       if (r && r.ok) {
         const html = await r.text();
         const ogTitleM = html.match(/<meta[^>]+property="og:title"[^>]+content="([^"]+)"/i)
@@ -491,7 +506,7 @@ async function handleDetailRequest(url, env) {
     } else if (parsedHost.includes('dlsite.com')) {
       hdrs.Cookie = 'adultchecked=1; locale=en_US';
     }
-    const r = await fetchWithTimeout(targetUrl, { headers: hdrs }, 6500);
+    const r = await fetchWithTimeout(targetUrl, { headers: hdrs }, 8500);
     if (r && r.ok) {
       const html = await r.text();
       const ogTitleM = html.match(/<meta[^>]+property="og:title"[^>]+content="([^"]+)"/i)
@@ -588,8 +603,22 @@ async function handleDetailRequest(url, env) {
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
+  const bypassCache = url.searchParams.has('t');
+  const cache = (typeof caches !== 'undefined' && caches.default) ? caches.default : null;
+  const cacheKey = new Request(url.toString(), { method: 'GET' });
+  if (cache && !bypassCache) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) return hit;
+    } catch (_) {}
+  }
+
   if (url.searchParams.get('detail') === '1') {
-    return handleDetailRequest(url, env);
+    const resp = await handleDetailRequest(url, env);
+    if (cache && resp && resp.ok) {
+      try { await cache.put(cacheKey, resp.clone()); } catch (_) {}
+    }
+    return resp;
   }
 
   const mode = (url.searchParams.get('mode') || 'sfw').toLowerCase() === 'nsfw' ? 'nsfw' : 'sfw';
@@ -690,7 +719,14 @@ export async function onRequestGet({ request, env }) {
       ];
 
       await Promise.allSettled(vgSubTasks);
-      const sortedVg = [...vgMap.values()].sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 32);
+      const sortedVg = [...vgMap.values()]
+        .map((it) => {
+          const hs = calcVietgameHotScore(it);
+          const isHot = page === 1 && hs >= 115;
+          return { ...it, hotScore: hs, badge: isHot && it.badge === 'Tin Game' ? '🔥 Tin Hot' : it.badge };
+        })
+        .sort((a, b) => (page === 1 ? (b.hotScore - a.hotScore) : ((b.ts || 0) - (a.ts || 0))))
+        .slice(0, 32);
       items.push(...sortedVg);
     })());
 
@@ -711,9 +747,9 @@ export async function onRequestGet({ request, env }) {
             if (!r || !r.ok) return;
             const d = await r.json();
             const buckets = [
-              { list: (d && d.coming_soon && d.coming_soon.items) || [], label: 'Sắp ra mắt nổi bật trên Steam', badge: 'Sắp ra mắt', rank: 1 },
-              { list: (d && d.new_releases && d.new_releases.items) || [], label: 'Mới phát hành nổi bật trên Steam', badge: 'Mới ra mắt', rank: 2 },
-              { list: (d && d.top_sellers && d.top_sellers.items) || [], label: 'Đang bán chạy trên Steam VN', badge: 'Bán chạy', rank: 3 }
+              { list: (d && d.top_sellers && d.top_sellers.items) || [], label: 'Đang bán chạy & Trending trên Steam VN', badge: '🔥 Trending', rank: 1 },
+              { list: (d && d.coming_soon && d.coming_soon.items) || [], label: 'Sắp ra mắt được mong chờ trên Steam', badge: 'Sắp ra mắt', rank: 2 },
+              { list: (d && d.new_releases && d.new_releases.items) || [], label: 'Mới phát hành nổi bật trên Steam', badge: 'Mới ra mắt', rank: 3 }
             ];
             for (const bk of buckets) {
               for (const g of bk.list.slice(0, 10)) {
@@ -828,25 +864,30 @@ export async function onRequestGet({ request, env }) {
           if (!r || !r.ok) return;
           const d = await r.json();
           const rows = (d && d.msg && Array.isArray(d.msg.data)) ? d.msg.data : [];
-          for (const g of rows.slice(0, 24)) {
+          // Uu tien game F95Zone HOT / Trending (nhieu luot thich & rating cao) len truoc o trang 1
+          const rankedRows = page === 1
+            ? [...rows].sort((a, b) => ((Number(b.likes) || 0) + (Number(b.rating) || 0) * 150) - ((Number(a.likes) || 0) + (Number(a.rating) || 0) * 150))
+            : rows;
+          for (const g of rankedRows.slice(0, 24)) {
             if (!g || !g.title) continue;
             const cover = normF95Url(g.cover || '');
             const rating = Number(g.rating) ? Math.min(5, Math.round(Number(g.rating) * 10) / 10) : 0;
             const likes = Number(g.likes) || 0;
             const ver = g.version ? String(g.version).trim() : '';
             const dev = g.creator ? String(g.creator).trim() : 'F95Zone Dev';
+            const isHotF95 = likes >= 400 || rating >= 4.2;
             items.push({
               id: 'f95-' + (g.thread_id || hashId('f', g.title)),
               title: ver ? `${g.title} (${ver})` : g.title,
               gameTitle: g.title,
               url: g.thread_id ? `https://f95zone.to/threads/${g.thread_id}/` : 'https://f95zone.to/sam/latest_alpha/',
-              cover: cover ? toProxy(cover) : '',
+              cover: cover ? toProxy(cover, true) : '',
               date: g.date ? String(g.date).trim() : 'Mới cập nhật',
               ts: Date.now() - items.length * 1000,
               excerpt: `Phát triển bởi ${dev}${ver ? ` · Bản mới: ${ver}` : ''}${rating ? ` · ★ ${rating.toFixed(1)}/5 F95` : ''}${likes ? ` · ${likes.toLocaleString('en-US')} lượt thích` : ''}.`,
               source: 'F95Zone Live',
               catKey: 'f95_new',
-              badge: ver || 'Mới cập nhật',
+              badge: isHotF95 ? `🔥 ${ver || 'Hot'}` : (ver || 'Mới cập nhật'),
               isNsfw: true,
               isGameRelease: true
             });
@@ -1004,7 +1045,7 @@ export async function onRequestGet({ request, env }) {
     tasks.push((async () => {
       try {
         const r = await fetchWithTimeout(
-          `https://store.steampowered.com/search/results/?query&start=${(page - 1) * 24}&count=24&dynamic_data=&sort_by=Released_DESC&category1=998&tags=12095&infinite=1&cc=VN&l=vietnamese`,
+          `https://store.steampowered.com/search/results/?query&start=${(page - 1) * 24}&count=24&dynamic_data=&sort_by=${page === 1 ? 'Reviews_DESC' : 'Released_DESC'}&filter=popularnew&category1=998&tags=12095&infinite=1&cc=VN&l=vietnamese`,
           { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
           4500
         );
@@ -1055,7 +1096,7 @@ export async function onRequestGet({ request, env }) {
     // 5. Itch.io NSFW Newest RSS (trang 1)
     if (page === 1) tasks.push((async () => {
       try {
-        const r = await fetchWithTimeout('https://itch.io/games/newest/nsfw.xml', {
+        const r = await fetchWithTimeout('https://itch.io/games/popular/nsfw.xml', {
           headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
         }, 4500);
         if (!r || !r.ok) return;
@@ -1099,7 +1140,7 @@ export async function onRequestGet({ request, env }) {
     await Promise.allSettled(tasks);
   }
 
-  return Response.json(
+  const finalResp = Response.json(
     {
       mode,
       page,
@@ -1109,8 +1150,12 @@ export async function onRequestGet({ request, env }) {
     },
     {
       headers: {
-        'Cache-Control': 'public, max-age=300'
+        'Cache-Control': 'public, max-age=300, s-maxage=300'
       }
     }
   );
+  if (cache && !bypassCache && items.length > 0) {
+    try { await cache.put(cacheKey, finalResp.clone()); } catch (_) {}
+  }
+  return finalResp;
 }

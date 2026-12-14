@@ -941,10 +941,37 @@
       }
     }
 
+    function imgFallbackToProxy(imgEl) {
+      if (!imgEl || imgEl.dataset.proxied) return;
+      const cur = imgEl.getAttribute('src') || '';
+      if (!cur || cur.startsWith('/api/img-proxy?') || cur.startsWith('data:')) return;
+      imgEl.dataset.proxied = '1';
+      imgEl.src = '/api/img-proxy?url=' + encodeURIComponent(cur);
+    }
+
     async function fetchLiveGameNews(modeArg, force = false) {
       const mode = modeArg || (state.nsfwMode ? 'nsfw' : 'sfw');
       if (!force && state.liveNewsLoaded[mode]) return;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+      // Doc cache nhanh 5 phut tu sessionStorage de hien tuc thi 0ms
+      const ssKey = 'robin_live_news_v2_' + mode;
+      if (!force) {
+        try {
+          const raw = sessionStorage.getItem(ssKey);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.items) && parsed.items.length && (Date.now() - (parsed.savedAt || 0)) < 300000) {
+              if (mode === 'nsfw') state.liveNewsNsfw = parsed.items;
+              else state.liveNewsSfw = parsed.items;
+              state.liveNewsLoaded[mode] = true;
+              state.liveNewsPage[mode] = 1;
+              state.liveNewsHasMore[mode] = true;
+              if (state.view === 'news' || state.view === 'home') render();
+              return;
+            }
+          }
+        } catch (_) {}
+      }
       state.liveNewsLoading = true;
       if (state.view === 'news') render();
       try {
@@ -957,6 +984,7 @@
           state.liveNewsLoaded[mode] = true;
           state.liveNewsPage[mode] = 1;
           state.liveNewsHasMore[mode] = d && d.hasMore !== false && list.length > 0;
+          try { sessionStorage.setItem(ssKey, JSON.stringify({ savedAt: Date.now(), items: list })); } catch (_) {}
         }
       } catch (_) {}
       state.liveNewsLoading = false;
@@ -965,7 +993,17 @@
 
     async function loadMoreLiveGameNews() {
       const mode = state.nsfwMode ? 'nsfw' : 'sfw';
+      const curListAll = mode === 'nsfw' ? (state.liveNewsNsfw || []) : (state.liveNewsSfw || []);
+      const filteredNow = state.newsCat && state.newsCat !== 'all'
+        ? curListAll.filter((x) => x.catKey === state.newsCat)
+        : curListAll;
+      if (state.liveNewsLimit < filteredNow.length) {
+        state.liveNewsLimit += 18;
+        if (state.view === 'news') render();
+        return;
+      }
       if (state.liveNewsLoadingMore || state.liveNewsLoading || !state.liveNewsHasMore[mode]) return;
+      state.liveNewsLimit += 18;
       const nextPage = (state.liveNewsPage[mode] || 1) + 1;
       state.liveNewsLoadingMore = true;
       if (state.view === 'news') render();
@@ -1261,6 +1299,7 @@
       liveNewsSfw: [], liveNewsNsfw: [], liveNewsLoaded: { sfw: false, nsfw: false }, liveNewsLoading: false,
       selectedLiveNewsId: '', liveArticleCache: {}, liveArticleLoading: false,
       liveNewsPage: { sfw: 1, nsfw: 1 }, liveNewsHasMore: { sfw: true, nsfw: true }, liveNewsLoadingMore: false,
+      liveNewsLimit: 18,
       votes: Array.isArray(embedded.votes) ? embedded.votes : createDefaultVotes(),
       userVotedIds: []
     };
@@ -3170,7 +3209,7 @@
             </div>
           ` : `
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              ${filtered.map((art) => art.isRobin ? `
+              ${filtered.slice(0, state.liveNewsLimit || 18).map((art) => art.isRobin ? `
                 <article class="tiem-card overflow-hidden flex flex-col cursor-pointer group relative" data-open-article="${art.id}">
                   ${canEdit ? `<button type="button" data-edit-news="${art.id}" class="absolute top-3 right-3 z-20 px-2.5 py-1 rounded-lg bg-accent text-xs font-bold flex items-center gap-1 shadow"><i data-lucide="pencil" class="w-3 h-3"></i> Sửa</button>` : ''}
                   <div class="aspect-video bg-surface-2 relative overflow-hidden">
@@ -3187,7 +3226,7 @@
                 </article>` : `
                 <article class="tiem-card overflow-hidden flex flex-col group relative">
                   <div data-open-live-news="${escapeHtml(art.id)}" class="aspect-video bg-surface-2 relative overflow-hidden block cursor-pointer">
-                    ${art.cover ? `<img src="${toFastSrc(art.cover)}" alt="${escapeHtml(art.title)}" loading="lazy" class="card-img w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty flex items-center justify-center text-muted text-xs">Tin Game</div>`}
+                    ${art.cover ? `<img src="${toFastSrc(art.cover)}" alt="${escapeHtml(art.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="card-img w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty flex items-center justify-center text-muted text-xs">Tin Game</div>`}
                     <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md text-[10px] font-extrabold uppercase ${art.isNsfw ? 'bg-rose-600/90 text-white' : (art.catKey === 'vietgame' ? 'bg-emerald-500 text-slate-950' : (art.catKey === 'steam_new' ? 'bg-sky-500 text-slate-950' : 'bg-indigo-500 text-white'))}">${escapeHtml(art.source || 'Tin Game')}</span>
                     ${art.badge ? `<span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-black/75 border border-white/15 text-[10px] font-bold text-amber-300">${escapeHtml(art.badge)}</span>` : ''}
                   </div>
@@ -3209,12 +3248,12 @@
             </div>
             ${activeCat !== 'robin' ? `
               <div class="pt-4 flex flex-col items-center gap-2">
-                ${state.liveNewsHasMore[modeKey] ? `
+                ${(state.liveNewsLimit < filtered.length || state.liveNewsHasMore[modeKey]) ? `
                   <button type="button" data-load-more-news ${state.liveNewsLoadingMore ? 'disabled' : ''} class="px-6 py-3 rounded-2xl bg-surface hover:bg-surface-2 border border-amber-400/40 hover:border-amber-400 text-xs sm:text-sm font-extrabold text-amber-300 inline-flex items-center gap-2 shadow-lg transition disabled:opacity-60">
                     <i data-lucide="${state.liveNewsLoadingMore ? 'loader-2' : 'chevrons-down'}" class="w-4 h-4 ${state.liveNewsLoadingMore ? 'animate-spin' : ''}"></i>
-                    <span>${state.liveNewsLoadingMore ? 'Đang tải thêm bài viết cũ hơn...' : `Xem thêm bài viết cũ hơn (Trang ${(state.liveNewsPage[modeKey] || 1) + 1})`}</span>
+                    <span>${state.liveNewsLoadingMore ? 'Đang tải thêm bài viết cũ hơn...' : 'Xem thêm bài viết cũ hơn'}</span>
                   </button>
-                  <span class="text-[11px] text-muted">Đang hiển thị ${filtered.length} bài viết · Bấm để tải thêm tin cũ hơn</span>
+                  <span class="text-[11px] text-muted">Đang hiển thị ${Math.min(state.liveNewsLimit || 18, filtered.length)} / ${filtered.length}+ bài viết · Bấm để xem thêm</span>
                 ` : `
                   <div class="px-4 py-2 rounded-xl bg-surface border border-subtle text-xs text-muted">Đã hiển thị tất cả ${filtered.length} bài viết hiện có</div>
                 `}
@@ -3287,7 +3326,7 @@
 
                 <div class="lg:col-span-5">
                   <div class="aspect-video rounded-2xl overflow-hidden border border-strong bg-black shadow-2xl">
-                    ${cover ? `<img src="${toFastSrc(cover)}" alt="${escapeHtml(title)}" decoding="async" class="w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty"></div>`}
+                    ${cover ? `<img src="${toFastSrc(cover)}" alt="${escapeHtml(title)}" decoding="async" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty"></div>`}
                   </div>
                 </div>
               </div>
@@ -3444,7 +3483,7 @@
                     ${otherLive.map((on) => `
                       <button type="button" data-open-live-news="${escapeHtml(on.id)}" class="w-full flex items-center gap-3 p-2 rounded-xl bg-surface-2/60 hover:bg-slate-800 border border-subtle text-left transition-colors group">
                         <div class="w-16 aspect-video rounded-lg overflow-hidden shrink-0 bg-black">
-                          ${on.cover ? `<img src="${toFastSrc(on.cover)}" alt="" decoding="async" loading="lazy" class="w-full h-full object-cover" />` : ''}
+                          ${on.cover ? `<img src="${toFastSrc(on.cover)}" alt="" decoding="async" loading="lazy" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="w-full h-full object-cover" />` : ''}
                         </div>
                         <div class="min-w-0 flex-1">
                           <div class="text-xs font-bold text-white group-hover:text-accent line-clamp-2">${escapeHtml(on.title)}</div>
@@ -3593,7 +3632,7 @@
                     ${otherNews.map((on) => `
                       <button type="button" data-open-article="${on.id}" class="w-full flex items-center gap-3 p-2 rounded-xl bg-surface-2/60 hover:bg-slate-800 border border-subtle text-left transition-colors group">
                         <div class="w-16 aspect-video rounded-lg overflow-hidden shrink-0 bg-black">
-                          ${on.cover ? `<img src="${toFastSrc(on.cover)}" alt="" decoding="async" loading="lazy" class="w-full h-full object-cover" />` : ''}
+                          ${on.cover ? `<img src="${toFastSrc(on.cover)}" alt="" decoding="async" loading="lazy" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="w-full h-full object-cover" />` : ''}
                         </div>
                         <div class="min-w-0 flex-1">
                           <div class="text-xs font-bold text-white group-hover:text-accent line-clamp-2">${on.title}</div>
@@ -4651,7 +4690,7 @@
       if (le) { state.libEngine = le.getAttribute('data-lib-engine'); render(); return; }
 
       const nc = e.target.closest('[data-news-cat]');
-      if (nc) { state.newsCat = nc.getAttribute('data-news-cat'); render(); return; }
+      if (nc) { state.newsCat = nc.getAttribute('data-news-cat'); state.liveNewsLimit = 18; render(); return; }
 
       const revNsfw = e.target.closest('[data-reveal-nsfw]');
       if (revNsfw) {
