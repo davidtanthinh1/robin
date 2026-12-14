@@ -1374,9 +1374,12 @@ export async function onRequestGet({ request, env }) {
           }
         } catch (_) {}
       }
+      // Game thuong: uu tien 100% tag truc tiep tu Steam Store (app_tag + genres), chi dung SteamSpy du phong khi Steam Store khong tra ve tag
       genre = isNsfw
-        ? buildF95Genres([...steamPageTags, ...steamGenres], Object.keys(spyTags || {}), 12)
-        : buildMultiGenres(steamGenres, spyTags, steamPageTags, isNsfw, 11);
+        ? buildF95Genres(steamPageTags.length ? [...steamPageTags, ...steamGenres] : [...steamGenres, ...Object.keys(spyTags || {})], [], 12)
+        : (steamPageTags.length
+            ? buildMultiGenres([], null, [...steamPageTags, ...steamGenres], isNsfw, 10)
+            : buildMultiGenres(steamGenres, spyTags, null, isNsfw, 9));
       detectedEngine = detectEngineFromSteam(data, spyTags, cmdApp, title);
     }
 
