@@ -1561,7 +1561,7 @@
           <div class="absolute top-4 inset-x-4 sm:inset-x-5 flex items-center justify-between gap-2 z-10">
             <span class="px-3 py-1.5 rounded-full bg-black/55  border border-white/15 text-[11px] font-semibold text-white flex items-center gap-1.5">
               <i data-lucide="tag" class="w-3 h-3 text-emerald-400"></i>
-              <span>${escapeHtml(g.status || 'Đã Việt Hóa')} • ${escapeHtml(g.version || 'v1.0')}</span>
+              <span>${escapeHtml(g.status === 'free' ? 'Miễn Phí' : g.status === 'early' ? 'Trải Nghiệm Sớm' : (g.status || 'Đã Việt Hóa'))} • ${escapeHtml(g.version || 'v1.0')}</span>
             </span>
 
             ${total > 1 ? `
@@ -2326,7 +2326,7 @@
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-muted">Trạng thái</span>
-                    <span class="font-bold text-emerald-400 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${escapeHtml(g.status || 'Đã Việt Hóa')}</span>
+                    <span class="font-bold text-emerald-400 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${escapeHtml(g.status === 'free' ? 'Miễn Phí' : g.status === 'early' ? 'Trải Nghiệm Sớm' : (g.status || 'Đã Việt Hóa'))}</span>
                   </div>
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-muted">Engine</span>
@@ -2346,7 +2346,9 @@
                 <div class="space-y-3">
                   <div class="flex items-center justify-between">
                     <span class="text-xs font-bold text-white flex items-center gap-1.5"><i data-lucide="bar-chart-2" class="w-3.5 h-3.5 text-emerald-400"></i><span>Đánh giá chi tiết</span></span>
-                    <span class="text-[11px] text-muted">ROBIN QA</span>
+                    <button type="button" data-detail-tab="reviews" class="text-[11px] font-semibold text-emerald-400 hover:underline">
+                      ${catScores[0] && catScores[0].count > 0 ? `${catScores[0].count} đánh giá` : 'Chấm điểm →'}
+                    </button>
                   </div>
                   <div class="space-y-2.5">
                     ${catScores.map((cs) => `
