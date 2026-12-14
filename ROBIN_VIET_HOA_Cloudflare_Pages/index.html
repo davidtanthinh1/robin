@@ -1252,8 +1252,18 @@
     }
 
     const _blobUrlCache = new Map();
+    function upgradeToHdUrl(u) {
+      if (!u || typeof u !== 'string') return u || '';
+      return u
+        .replace(/https?:\/\/preview\.f95zone\.to\//gi, 'https://attachments.f95zone.to/')
+        .replace(/preview\.f95zone\.to%2F/gi, 'attachments.f95zone.to%2F')
+        .replace(/\/thumb\//gi, '/')
+        .replace(/%2Fthumb%2F/gi, '%2F')
+        .replace(/\.600x338\.(jpg|jpeg|png|webp)/gi, '.1920x1080.$1')
+        .replace(/\.600x338%2E(jpg|jpeg|png|webp)/gi, '.1920x1080.$1');
+    }
     function toFastSrc(src) {
-      if (!src || typeof src !== 'string' || !src.startsWith('data:image/')) return src || '';
+      if (!src || typeof src !== 'string' || !src.startsWith('data:image/')) return upgradeToHdUrl(src || '');
       const cached = _blobUrlCache.get(src);
       if (cached) return cached;
       try {
@@ -4674,12 +4684,44 @@
       return (y >= 1975 && y <= maxY) ? y : 0;
     }
 
+    const SERIES_TO_DEV = {
+      'persona': 'ATLUS', 'shin megami tensei': 'ATLUS', 'metaphor': 'ATLUS',
+      'resident evil': 'Capcom', 'monster hunter': 'Capcom', 'devil may cry': 'Capcom', 'ace attorney': 'Capcom', "dragon's dogma": 'Capcom',
+      'final fantasy': 'Square Enix', 'dragon quest': 'Square Enix', 'nier': 'PlatinumGames / Square Enix', 'octopath': 'Square Enix', 'kingdom hearts': 'Square Enix',
+      'trails': 'Nihon Falcom', 'ys': 'Nihon Falcom',
+      "assassin's creed": 'Ubisoft', 'far cry': 'Ubisoft',
+      'yakuza': 'Ryu Ga Gotoku Studio', 'like a dragon': 'Ryu Ga Gotoku Studio',
+      'elden ring': 'FromSoftware', 'dark souls': 'FromSoftware', 'sekiro': 'FromSoftware', 'bloodborne': 'FromSoftware', 'armored core': 'FromSoftware',
+      'the witcher': 'CD PROJEKT RED', 'cyberpunk': 'CD PROJEKT RED',
+      'red dead': 'Rockstar Games', 'grand theft auto': 'Rockstar Games', 'gta': 'Rockstar Games',
+      'zelda': 'Nintendo', 'mario': 'Nintendo', 'fire emblem': 'Intelligent Systems', 'xenoblade': 'Monolith Soft',
+      'steins;gate': 'MAGES.', 'science adventure': 'MAGES.',
+      "baldur's gate": 'Larian Studios', 'divinity': 'Larian Studios',
+      'caribdis': 'Caribdis', 'dr. pinkcake': 'Dr. PinkCake', 'being a dik': 'Dr. PinkCake',
+      'god of war': 'Santa Monica Studio', 'the last of us': 'Naughty Dog', 'ghost of tsushima': 'Sucker Punch',
+      'silent hill': 'Konami', 'metal gear': 'Konami', 'tales of': 'Bandai Namco', 'elden': 'FromSoftware',
+      'hollow knight': 'Team Cherry', 'hades': 'Supergiant Games', 'stardew valley': 'ConcernedApe'
+    };
+    function inferSuggestDev(item) {
+      if (!item) return '';
+      if (item.developer) return item.developer;
+      const hay = `${item.series || ''} ${item.title || ''}`.toLowerCase();
+      for (const [k, dev] of Object.entries(SERIES_TO_DEV)) {
+        if (hay.includes(k)) return dev;
+      }
+      return '';
+    }
+
     function sortSuggestListNewest(list, rawQuery) {
       const qN = normText(rawQuery);
       const qSing = normText(String(rawQuery || '').replace(/\b([a-z]{4,})s\b/gi, '$1'));
       return list.map((it) => {
         const cy = parseSuggestYear(it);
-        return (it.year && !cy) ? Object.assign({}, it, { year: '' }) : it;
+        const infDev = inferSuggestDev(it);
+        const needY = !!(it.year && !cy);
+        const needD = !!(infDev && !it.developer);
+        if (needY || needD) return Object.assign({}, it, needY ? { year: '' } : {}, needD ? { developer: infDev } : {});
+        return it;
       }).sort((a, b) => {
         const an = normText(a.title);
         const bn = normText(b.title);

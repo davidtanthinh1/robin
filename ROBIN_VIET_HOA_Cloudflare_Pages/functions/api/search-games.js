@@ -270,7 +270,7 @@ export async function onRequestGet({ request, env }) {
         };
         const normF95Img = (u) => {
           if (!u || typeof u !== 'string') return '';
-          if (u.startsWith('http://') || u.startsWith('https://')) return u;
+          if (u.startsWith('http://') || u.startsWith('https://')) return u.replace(/https?:\/\/preview\.f95zone\.to\//i, 'https://attachments.f95zone.to/').replace('/thumb/', '/');
           if (u.startsWith('//')) return 'https:' + u;
           return 'https://attachments.f95zone.to' + (u.startsWith('/') ? u : '/' + u);
         };
@@ -501,7 +501,7 @@ export async function onRequestGet({ request, env }) {
         const cookieVal = String(env.F95_COOKIE).includes('=') ? String(env.F95_COOKIE).trim() : `xf_user=${String(env.F95_COOKIE).trim()}`;
         const normF95 = (u) => {
           if (!u || typeof u !== 'string') return '';
-          if (u.startsWith('http://') || u.startsWith('https://')) return u;
+          if (u.startsWith('http://') || u.startsWith('https://')) return u.replace(/https?:\/\/preview\.f95zone\.to\//i, 'https://attachments.f95zone.to/').replace('/thumb/', '/');
           if (u.startsWith('//')) return 'https:' + u;
           return 'https://attachments.f95zone.to' + (u.startsWith('/') ? u : '/' + u);
         };
@@ -601,8 +601,31 @@ export async function onRequestGet({ request, env }) {
     return bScore - aScore;
   });
 
+  const topItems = results.slice(0, 24);
+  // Bo sung ten Dev/Studio cho toi da 8 game Steam top dau chua co developer (chi ~80 bytes/app, timeout 900ms)
+  const needDev = topItems.filter((it) => it && it.appId && !it.developer).slice(0, 8);
+  if (needDev.length) {
+    await Promise.allSettled(needDev.map(async (it) => {
+      try {
+        const ctrl = new AbortController();
+        const tm = setTimeout(() => ctrl.abort(), 900);
+        const r = await fetch(
+          `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(it.appId)}&filters=developers`,
+          { headers, signal: ctrl.signal }
+        );
+        clearTimeout(tm);
+        if (!r.ok) return;
+        const j = await r.json();
+        const devs = j && j[it.appId] && j[it.appId].success && j[it.appId].data && j[it.appId].data.developers;
+        if (Array.isArray(devs) && devs.length) {
+          it.developer = devs.filter(Boolean).slice(0, 2).join(', ');
+        }
+      } catch (_) {}
+    }));
+  }
+
   return Response.json(
-    { items: results.slice(0, 24) },
+    { items: topItems },
     {
       headers: {
         'Cache-Control': 'no-store'

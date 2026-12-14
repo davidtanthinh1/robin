@@ -677,7 +677,7 @@ export async function onRequestGet({ request, env }) {
     };
     const seenF95Img = new Set();
     const pushF95Img = (rawU) => {
-      const full = normF95Img(rawU).replace('/thumb/', '/');
+      const full = normF95Img(rawU).replace(/https?:\/\/preview\.f95zone\.to\//i, 'https://attachments.f95zone.to/').replace('/thumb/', '/');
       if (!full || seenF95Img.has(full)) return;
       seenF95Img.add(full);
       if (!coverUrl) coverUrl = toProxy(full);
@@ -943,7 +943,7 @@ export async function onRequestGet({ request, env }) {
           }
           if (Array.isArray(data.screenshots)) {
             for (const sc of data.screenshots) {
-              pushImg(sc.path_thumbnail || sc.path_full);
+              pushImg(sc.path_full || sc.path_thumbnail);
               if (screenshots.length >= 15) break;
             }
           }
@@ -974,7 +974,10 @@ export async function onRequestGet({ request, env }) {
           }
           if (data.supported_languages) languages = parseSteamLanguages(data.supported_languages);
           if (data.is_free) price = 'Miễn phí';
-          else if (data.price_overview && data.price_overview.final_formatted) price = data.price_overview.final_formatted;
+          else if (data.price_overview && data.price_overview.final_formatted) {
+            const disc = Number(data.price_overview.discount_percent) || 0;
+            price = disc > 0 ? `${data.price_overview.final_formatted} (-${disc}%)` : data.price_overview.final_formatted;
+          }
           if (data.platforms && typeof data.platforms === 'object') {
             const plats = [];
             if (data.platforms.windows) plats.push('Windows');
