@@ -1,5 +1,5 @@
 // Cloudflare Pages Function: /api/game-media?appId=<id>&title=<name>&engine=<eng>&source=<src>
-// Tu dong lay 6-10 anh gameplay/visual + tu dong nhan dien Engine (Steam + SteamCMD + Studio), 6-9 The loai tieng Viet tinh te (Steam + SteamSpy + VNDB + F95Zone, loc sach tag 18+ tho tuc), Diem & Phan loai 18+
+// Tu dong lay 6-10 anh gameplay/visual + tu dong nhan dien Engine (Steam + SteamCMD + Studio), 6-9 The loai tieng Viet tinh te, Diem, Phan loai 18+ va thong tin chi tiet tu 7 nguon (Studio, Ngay phat hanh, Ngon ngu, Gia, Nen tang, Mo ta, Link goc)
 const toProxy = (u) => {
   if (!u || typeof u !== 'string') return '';
   if (u.startsWith('/api/img-proxy?')) return u;
@@ -8,9 +8,71 @@ const toProxy = (u) => {
 
 const normKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-// Danh sach the loai & chu de sach, tinh te (loc bo hoan toan cac tag 18+ tho tuc/qua lo)
+const stripHtml = (s) => String(s || '')
+  .replace(/<br\s*\/?>/gi, ' ')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/&quot;/g, '"')
+  .replace(/&amp;/g, '&')
+  .replace(/&#39;/g, "'")
+  .replace(/&lt;/g, '<')
+  .replace(/&gt;/g, '>')
+  .replace(/&nbsp;/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+const stripBbcode = (s) => String(s || '')
+  .replace(/\[url=[^\]]*\](.*?)\[\/url\]/gi, '$1')
+  .replace(/\[\/?[a-z]+(?:=[^\]]*)?\]/gi, '')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+const truncate = (s, max = 230) => {
+  const t = String(s || '').trim();
+  if (!t || t.length <= max) return t;
+  return t.slice(0, max - 1).replace(/\s+\S*$/, '') + '…';
+};
+
+const LANG_VI = {
+  'english': 'Anh', 'en': 'Anh',
+  'japanese': 'Nhật', 'ja': 'Nhật',
+  'simplified chinese': 'Trung (Giản)', 'zh-hans': 'Trung (Giản)',
+  'traditional chinese': 'Trung (Phồn)', 'zh-hant': 'Trung (Phồn)', 'zh': 'Trung',
+  'korean': 'Hàn', 'ko': 'Hàn',
+  'vietnamese': 'Việt', 'vi': 'Việt',
+  'french': 'Pháp', 'fr': 'Pháp',
+  'german': 'Đức', 'de': 'Đức',
+  'spanish - spain': 'Tây Ban Nha', 'spanish - latin america': 'Tây Ban Nha', 'es': 'Tây Ban Nha',
+  'russian': 'Nga', 'ru': 'Nga',
+  'italian': 'Ý', 'it': 'Ý',
+  'portuguese - brazil': 'Bồ Đào Nha', 'portuguese - portugal': 'Bồ Đào Nha', 'pt-br': 'Bồ Đào Nha', 'pt': 'Bồ Đào Nha',
+  'thai': 'Thái', 'th': 'Thái'
+};
+
+function parseSteamLanguages(rawHtml) {
+  if (!rawHtml) return '';
+  const clean = stripHtml(rawHtml).replace(/languages with full audio support/gi, '').replace(/\*/g, '');
+  const parts = clean.split(',').map((x) => x.trim()).filter(Boolean);
+  const out = [];
+  for (const p of parts) {
+    const mapped = LANG_VI[p.toLowerCase()];
+    if (mapped && !out.includes(mapped)) out.push(mapped);
+  }
+  if (!out.length) return '';
+  const shown = out.slice(0, 5).join(' · ');
+  return parts.length > 5 ? `${shown} (+${parts.length - 5})` : shown;
+}
+
+function parseVndbLanguages(arr) {
+  if (!Array.isArray(arr) || !arr.length) return '';
+  const out = [];
+  for (const code of arr) {
+    const mapped = LANG_VI[String(code || '').toLowerCase()];
+    if (mapped && !out.includes(mapped)) out.push(mapped);
+  }
+  return out.slice(0, 5).join(' · ');
+}
+
 const GENRE_VI = {
-  // Core Genres
   'action': 'Hành Động',
   'adventure': 'Phiêu Lưu',
   'rpg': 'Nhập Vai (RPG)',
@@ -42,8 +104,6 @@ const GENRE_VI = {
   'open world': 'Thế Giới Mở',
   'open-world action': 'Thế Giới Mở',
   'open world survival craft': 'Sinh Tồn Thế Giới Mở',
-
-  // Horror, Action, Combat
   'horror': 'Kinh Dị',
   'survival horror': 'Kinh Dị Sinh Tồn',
   'psychological horror': 'Kinh Dị Tâm Lý',
@@ -79,8 +139,6 @@ const GENRE_VI = {
   'stealth': 'Lén Lút',
   'parkour': 'Parkour',
   'crime': 'Tội Phạm',
-
-  // Narrative, Visual Novel, VNDB & F95Zone tasteful themes
   'visual novel': 'Visual Novel',
   'kinetic novel': 'Truyện Tuyến Tính',
   'interactive fiction': 'Tương Tác Cốt Truyện',
@@ -111,8 +169,6 @@ const GENRE_VI = {
   'funny': 'Hài Hước',
   'parody': 'Hài Châm Biếm',
   'anime': 'Anime',
-
-  // Settings & Themes
   'sci-fi': 'Khoa Học Viễn Tưởng',
   'science fiction': 'Khoa Học Viễn Tưởng',
   'cyberpunk': 'Cyberpunk',
@@ -147,8 +203,6 @@ const GENRE_VI = {
   'lovecraftian': 'Kinh Dị Vũ Trụ',
   'noir': 'Noir',
   'western': 'Viễn Tây',
-
-  // Other Gameplay Styles
   'sports': 'Thể Thao',
   'racing': 'Đua Xe',
   'driving': 'Lái Xe',
@@ -334,6 +388,15 @@ export async function onRequestGet({ request, env }) {
   let isNsfw = false;
   let steamReview = '';
   let communityRating = 0;
+  let summary = '';
+  let developer = '';
+  let releaseDate = '';
+  let languages = '';
+  let price = '';
+  let platforms = '';
+  let storeUrl = '';
+  const dataSources = [];
+  const addSrc = (s) => { if (s && !dataSources.includes(s)) dataSources.push(s); };
 
   const preferVndb = engine.includes('ren') || engine.includes('kirikiri') || source.includes('f95') || source.includes('vndb') || source.includes('itch');
 
@@ -349,8 +412,8 @@ export async function onRequestGet({ request, env }) {
         body: JSON.stringify({
           filters: ['search', '=', title],
           fields: genresOnly
-            ? 'title,image.sexual,tags.name,tags.rating,tags.category'
-            : 'title,rating,image.url,image.sexual,screenshots.url,screenshots.sexual,tags.name,tags.rating,tags.category',
+            ? 'id,title,released,description,languages,developers.name,image.sexual,tags.name,tags.rating,tags.category'
+            : 'id,title,rating,released,description,languages,developers.name,image.url,image.sexual,screenshots.url,screenshots.sexual,tags.name,tags.rating,tags.category',
           results: 5
         })
       });
@@ -360,6 +423,7 @@ export async function onRequestGet({ request, env }) {
       if (!rows.length) return;
       const tKey = normKey(title);
       const best = rows.find((x) => normKey(x.title) === tKey) || rows[0];
+      addSrc('VNDB');
       if (!genresOnly) {
         const seen = new Set();
         const pushImg = (u) => {
@@ -380,7 +444,15 @@ export async function onRequestGet({ request, env }) {
         }
       }
       if (source.includes('f95')) isNsfw = true;
-      // Chi lay tag thuoc nhom 'cont' (noi dung/the loai), bo qua hoan toan nhom 'ero' (18+ tho tuc)
+      if (!summary && best.description) summary = truncate(stripBbcode(best.description), 230);
+      if (!developer && Array.isArray(best.developers) && best.developers.length) {
+        developer = best.developers.map((d) => d.name).filter(Boolean).slice(0, 2).join(', ');
+      }
+      if (!releaseDate && best.released) releaseDate = String(best.released);
+      if (!languages && Array.isArray(best.languages)) languages = parseVndbLanguages(best.languages);
+      if (!storeUrl && best.id) storeUrl = `https://vndb.org/${best.id}`;
+      if (!platforms) platforms = 'PC';
+
       const vnTagNames = Array.isArray(best.tags)
         ? best.tags
             .filter((t) => t && t.category === 'cont' && Number(t.rating) >= 1.5)
@@ -393,12 +465,16 @@ export async function onRequestGet({ request, env }) {
     } catch (_) {}
   };
 
-  // F95Zone Live da tra san 10 anh gameplay -> giu nguyen 10 anh, bat 18+, dong thoi bo sung them the loai tinh te tu VNDB
   if (source === 'f95zone live') {
     isNsfw = true;
+    addSrc('F95Zone');
     await fetchFromVndb(true);
     return Response.json(
-      { appId: '', screenshots: [], meta: 0, genre, engine: '', isNsfw: true, steamReview: '', communityRating: 0 },
+      {
+        appId: '', screenshots: [], meta: 0, genre, engine: '', isNsfw: true,
+        steamReview: '', communityRating: 0,
+        summary, developer, releaseDate, languages, price, platforms: platforms || 'PC', storeUrl, dataSources
+      },
       { headers: { 'Cache-Control': 'no-store' } }
     );
   }
@@ -447,6 +523,8 @@ export async function onRequestGet({ request, env }) {
         const entry = ad && ad[appId];
         if (entry && entry.success && entry.data) {
           data = entry.data;
+          addSrc('Steam');
+          storeUrl = `https://store.steampowered.com/app/${appId}`;
           const seen = new Set();
           const pushImg = (u) => {
             if (!u || typeof u !== 'string' || seen.has(u)) return;
@@ -462,9 +540,29 @@ export async function onRequestGet({ request, env }) {
           }
           if (data.metacritic && data.metacritic.score) {
             meta = Number(data.metacritic.score) || 0;
+            addSrc('Metacritic');
           }
           if (Array.isArray(data.genres) && data.genres.length) {
             steamGenres = data.genres.map((g) => g.description);
+          }
+          if (data.short_description) summary = truncate(stripHtml(data.short_description), 230);
+          if (Array.isArray(data.developers) && data.developers.length) {
+            developer = data.developers.slice(0, 2).join(', ');
+          } else if (Array.isArray(data.publishers) && data.publishers.length) {
+            developer = data.publishers.slice(0, 2).join(', ');
+          }
+          if (data.release_date && data.release_date.date) {
+            releaseDate = data.release_date.coming_soon ? `Sắp ra mắt (${data.release_date.date})` : String(data.release_date.date);
+          }
+          if (data.supported_languages) languages = parseSteamLanguages(data.supported_languages);
+          if (data.is_free) price = 'Miễn phí';
+          else if (data.price_overview && data.price_overview.final_formatted) price = data.price_overview.final_formatted;
+          if (data.platforms && typeof data.platforms === 'object') {
+            const plats = [];
+            if (data.platforms.windows) plats.push('Windows');
+            if (data.platforms.mac) plats.push('macOS');
+            if (data.platforms.linux) plats.push('Linux');
+            platforms = plats.join(' · ');
           }
           const descIds = data.content_descriptors && Array.isArray(data.content_descriptors.ids) ? data.content_descriptors.ids : [];
           if (descIds.includes(3) || descIds.includes(4)) isNsfw = true;
@@ -480,6 +578,7 @@ export async function onRequestGet({ request, env }) {
           const neg = Number(spy && spy.negative) || 0;
           const tot = pos + neg;
           if (tot > 0) {
+            addSrc('SteamSpy');
             const pct = Math.round((pos / tot) * 100);
             const lbl = (pct >= 95 && tot >= 50) ? 'Cực kỳ tích cực'
               : pct >= 80 ? 'Rất tích cực'
@@ -503,6 +602,7 @@ export async function onRequestGet({ request, env }) {
         try {
           const cd = await cmdRes.json();
           cmdApp = cd && cd.data && cd.data[appId] ? cd.data[appId] : null;
+          if (cmdApp) addSrc('SteamCMD');
         } catch (_) {}
       }
 
@@ -510,7 +610,6 @@ export async function onRequestGet({ request, env }) {
       detectedEngine = detectEngineFromSteam(data, spyTags, cmdApp, title);
     }
 
-    // Fallback: Metacritic direct game detail for console-only / non-Steam games
     if (!screenshots.length && title && !preferVndb) {
       try {
         const slug = title.toLowerCase().replace(/['’:]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -523,6 +622,8 @@ export async function onRequestGet({ request, env }) {
             const md = await mr.json();
             const it = md && md.data && md.data.item;
             if (it) {
+              addSrc('Metacritic');
+              if (!storeUrl) storeUrl = `https://www.metacritic.com/game/${encodeURIComponent(slug)}/`;
               const seen = new Set();
               if (Array.isArray(it.images)) {
                 for (const im of it.images) {
@@ -534,6 +635,16 @@ export async function onRequestGet({ request, env }) {
               }
               if (!meta && it.criticScoreSummary && it.criticScoreSummary.score) {
                 meta = Number(it.criticScoreSummary.score) || 0;
+              }
+              if (!summary && it.description) summary = truncate(stripHtml(it.description), 230);
+              if (!releaseDate && (it.releaseDateText || it.premiereYear)) {
+                releaseDate = String(it.releaseDateText || it.premiereYear);
+              }
+              if (!developer && it.production && Array.isArray(it.production.companies) && it.production.companies.length) {
+                developer = it.production.companies.map((c) => c.name).filter(Boolean).slice(0, 2).join(', ');
+              }
+              if (!platforms && Array.isArray(it.platforms) && it.platforms.length) {
+                platforms = it.platforms.map((p) => p.name).filter(Boolean).slice(0, 4).join(' · ');
               }
               if (!genre && Array.isArray(it.genres) && it.genres.length) {
                 genre = buildMultiGenres(it.genres.map((g) => g.name), null, null, isNsfw, 7);
@@ -557,6 +668,7 @@ export async function onRequestGet({ request, env }) {
         const rd = await rr.json();
         const g = rd && Array.isArray(rd.results) && rd.results[0];
         if (g) {
+          addSrc('RAWG');
           const seen = new Set(screenshots);
           const pushImg = (u) => {
             const p = toProxy(u);
@@ -572,6 +684,7 @@ export async function onRequestGet({ request, env }) {
             }
           }
           if (!meta && g.metacritic) meta = Number(g.metacritic) || 0;
+          if (!releaseDate && g.released) releaseDate = String(g.released);
           if (!genre && Array.isArray(g.genres) && g.genres.length) {
             const rawgTags = Array.isArray(g.tags) ? g.tags.slice(0, 12).map((x) => x.name) : [];
             genre = buildMultiGenres(g.genres.map((x) => x.name), null, rawgTags, isNsfw, 9);
@@ -590,7 +703,15 @@ export async function onRequestGet({ request, env }) {
       engine: detectedEngine,
       isNsfw,
       steamReview,
-      communityRating
+      communityRating,
+      summary,
+      developer,
+      releaseDate,
+      languages,
+      price,
+      platforms,
+      storeUrl,
+      dataSources
     },
     {
       headers: {
