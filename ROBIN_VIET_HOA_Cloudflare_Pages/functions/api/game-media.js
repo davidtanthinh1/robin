@@ -395,6 +395,7 @@ export async function onRequestGet({ request, env }) {
   let price = '';
   let platforms = '';
   let storeUrl = '';
+  let gameVersion = '';
   const dataSources = [];
   const addSrc = (s) => { if (s && !dataSources.includes(s)) dataSources.push(s); };
 
@@ -412,8 +413,8 @@ export async function onRequestGet({ request, env }) {
         body: JSON.stringify({
           filters: ['search', '=', title],
           fields: genresOnly
-            ? 'id,title,released,description,languages,developers.name,image.sexual,tags.name,tags.rating,tags.category'
-            : 'id,title,rating,released,description,languages,developers.name,image.url,image.sexual,screenshots.url,screenshots.sexual,tags.name,tags.rating,tags.category',
+            ? 'id,title,released,devstatus,description,languages,developers.name,image.sexual,tags.name,tags.rating,tags.category'
+            : 'id,title,rating,released,devstatus,description,languages,developers.name,image.url,image.sexual,screenshots.url,screenshots.sexual,tags.name,tags.rating,tags.category',
           results: 5
         })
       });
@@ -449,6 +450,9 @@ export async function onRequestGet({ request, env }) {
         developer = best.developers.map((d) => d.name).filter(Boolean).slice(0, 2).join(', ');
       }
       if (!releaseDate && best.released) releaseDate = String(best.released);
+      if (!gameVersion && typeof best.devstatus === 'number') {
+        gameVersion = best.devstatus === 0 ? 'Bản đầy đủ' : best.devstatus === 1 ? 'Đang phát triển' : 'Tạm dừng';
+      }
       if (!languages && Array.isArray(best.languages)) languages = parseVndbLanguages(best.languages);
       if (!storeUrl && best.id) storeUrl = `https://vndb.org/${best.id}`;
       if (!platforms) platforms = 'PC';
@@ -473,7 +477,7 @@ export async function onRequestGet({ request, env }) {
       {
         appId: '', screenshots: [], meta: 0, genre, engine: '', isNsfw: true,
         steamReview: '', communityRating: 0,
-        summary, developer, releaseDate, languages, price, platforms: platforms || 'PC', storeUrl, dataSources
+        summary, developer, releaseDate, languages, price, platforms: platforms || 'PC', storeUrl, gameVersion, dataSources
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
@@ -602,7 +606,22 @@ export async function onRequestGet({ request, env }) {
         try {
           const cd = await cmdRes.json();
           cmdApp = cd && cd.data && cd.data[appId] ? cd.data[appId] : null;
-          if (cmdApp) addSrc('SteamCMD');
+          if (cmdApp) {
+            addSrc('SteamCMD');
+            const pub = cmdApp.depots && cmdApp.depots.branches && cmdApp.depots.branches.public;
+            if (pub && pub.buildid) {
+              const ts = Number(pub.timeupdated || pub.timebuildupdated || 0);
+              let dtStr = '';
+              if (ts > 0) {
+                const dt = new Date(ts * 1000);
+                const dd = String(dt.getUTCDate()).padStart(2, '0');
+                const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+                dtStr = ` (${dd}/${mm}/${dt.getUTCFullYear()})`;
+              }
+              const descVer = (pub.description && /v?\d+\.\d+/i.test(pub.description)) ? `${pub.description.trim()} · ` : '';
+              gameVersion = `${descVer}Build ${pub.buildid}${dtStr}`;
+            }
+          }
         } catch (_) {}
       }
 
@@ -711,6 +730,7 @@ export async function onRequestGet({ request, env }) {
       price,
       platforms,
       storeUrl,
+      gameVersion,
       dataSources
     },
     {

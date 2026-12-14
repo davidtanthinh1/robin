@@ -303,6 +303,8 @@ export async function onRequestGet({ request, env }) {
             steamReview: likes > 0 ? `${likes.toLocaleString('en-US')} lượt thích F95` : 'F95Zone Live',
             year: '',
             isNsfw: true,
+            gameVersion: g.version ? String(g.version).trim() : '',
+            storeUrl: g.thread_id ? `https://f95zone.to/threads/${g.thread_id}/` : '',
             source: 'F95Zone Live'
           });
         }

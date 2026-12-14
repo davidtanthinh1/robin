@@ -623,6 +623,7 @@
       if (!it) return '';
       const chips = [];
       if (it.developer) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">🏢</span> ${escapeHtml(it.developer)}</span>`);
+      if (it.gameVersion) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/30 text-[11px] text-violet-200 font-semibold"><span>🏷️</span> ${escapeHtml(it.gameVersion)}</span>`);
       if (it.releaseDate) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">📅</span> ${escapeHtml(it.releaseDate)}</span>`);
       if (it.languages) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-400/25 text-[11px] text-sky-200"><span>🌐</span> ${escapeHtml(it.languages)}</span>`);
       if (it.platforms) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">💻</span> ${escapeHtml(it.platforms)}</span>`);
@@ -3037,7 +3038,8 @@
                   if (d.languages) state.proposeSelected.languages = d.languages;
                   if (d.price) state.proposeSelected.price = d.price;
                   if (d.platforms) state.proposeSelected.platforms = d.platforms;
-                  if (d.storeUrl) state.proposeSelected.storeUrl = d.storeUrl;
+                  if (d.storeUrl && !state.proposeSelected.storeUrl) state.proposeSelected.storeUrl = d.storeUrl;
+                  if (d.gameVersion && !state.proposeSelected.gameVersion) state.proposeSelected.gameVersion = d.gameVersion;
                   if (Array.isArray(d.dataSources) && d.dataSources.length) state.proposeSelected.dataSources = d.dataSources;
                   if (d.genre) {
                     const curG = String(state.proposeSelected.genre || '').trim();
@@ -3414,6 +3416,7 @@
           price: (sel && sel.price) || '',
           platforms: (sel && sel.platforms) || '',
           storeUrl: (sel && sel.storeUrl) || '',
+          gameVersion: (sel && sel.gameVersion) || '',
           dataSources: (sel && Array.isArray(sel.dataSources)) ? sel.dataSources : [],
           votes: 1,
           status: 'voting'
