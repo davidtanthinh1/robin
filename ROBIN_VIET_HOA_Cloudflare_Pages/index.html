@@ -5808,7 +5808,7 @@
       if (state.heroAutoPlay) {
         const ms = Math.max(2500, (Number(state.ui.heroIntervalSec) || 5) * 1000);
         heroTimer = setInterval(() => {
-          if (state.view === 'home' && !state.editMode) {
+          if (state.view === 'home' && !document.hidden) {
             const len = getHeroPool().length;
             if (len > 1) { stepHeroSlide(1); }
           }
