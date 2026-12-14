@@ -1,5 +1,5 @@
 // Cloudflare Pages Function: /api/game-media?appId=<id>&title=<name>&engine=<eng>&source=<src>
-// Tu dong lay 7-10 anh gameplay/visual + tu dong nhan dien Engine, The loai tieng Viet, Diem SteamSpy & Phan loai 18+
+// Tu dong lay 7-10 anh gameplay/visual + tu dong nhan dien day du Engine, nhieu The loai tieng Viet (4-6 tag), Diem SteamSpy & Phan loai 18+
 const toProxy = (u) => {
   if (!u || typeof u !== 'string') return '';
   if (u.startsWith('/api/img-proxy?')) return u;
@@ -13,35 +13,152 @@ const GENRE_VI = {
   'adventure': 'Phiêu Lưu',
   'rpg': 'Nhập Vai (RPG)',
   'action rpg': 'Nhập Vai Hành Động',
+  'action-adventure': 'Hành Động Phiêu Lưu',
   'jrpg': 'JRPG',
+  'crpg': 'CRPG',
   'strategy': 'Chiến Thuật',
+  'tactical': 'Chiến Thuật',
+  'tactical rpg': 'Nhập Vai Chiến Thuật',
+  'turn-based': 'Theo Lượt',
+  'turn-based combat': 'Theo Lượt',
+  'turn-based strategy': 'Chiến Thuật Theo Lượt',
+  'turn-based tactics': 'Chiến Thuật Theo Lượt',
+  'rts': 'Chiến Thuật Thời Gian Thực',
   'simulation': 'Mô Phỏng',
-  'indie': 'Indie',
-  'casual': 'Giải Trí',
-  'sports': 'Thể Thao',
-  'racing': 'Đua Xe',
+  'life sim': 'Mô Phỏng Cuộc Sống',
+  'farming sim': 'Nông Trại',
+  'management': 'Quản Lý',
+  'city builder': 'Xây Dựng Thành Phố',
+  'base building': 'Xây Dựng',
+  'building': 'Xây Dựng',
+  'crafting': 'Chế Tạo',
+  'sandbox': 'Sandbox',
+  'open world': 'Thế Giới Mở',
+  'open-world action': 'Thế Giới Mở',
   'horror': 'Kinh Dị',
+  'survival horror': 'Kinh Dị Sinh Tồn',
+  'psychological horror': 'Kinh Dị Tâm Lý',
   'survival': 'Sinh Tồn',
   'visual novel': 'Visual Novel',
+  'dating sim': 'Hẹn Hò',
+  'romance': 'Lãng Mạn',
+  'otome': 'Otome',
+  'anime': 'Anime',
   'puzzle': 'Giải Đố',
   'platformer': 'Đi Cảnh',
+  '2d platformer': 'Đi Cảnh 2D',
+  '3d platformer': 'Đi Cảnh 3D',
+  'metroidvania': 'Metroidvania',
+  'roguelike': 'Roguelike',
+  'roguelite': 'Roguelike',
+  'action roguelike': 'Hành Động Roguelike',
+  'souls-like': 'Soulslike',
+  'soulslike': 'Soulslike',
+  'hack and slash': 'Chặt Chém',
+  'beat \'em up': 'Đấm Đá',
   'fighting': 'Đối Kháng',
   'shooter': 'Bắn Súng',
-  'open-world action': 'Hành Động · Thế Giới Mở',
+  'fps': 'Bắn Súng FPS',
+  'third-person shooter': 'Bắn Súng Góc Nhìn 3',
+  'stealth': 'Lén Lút',
+  'story rich': 'Cốt Truyện Sâu',
+  'choices matter': 'Lựa Chọn Cốt Truyện',
+  'multiple endings': 'Nhiều Kết Thúc',
+  'mystery': 'Trinh Thám',
+  'detective': 'Trinh Thám',
+  'sci-fi': 'Khoa Học Viễn Tưởng',
+  'cyberpunk': 'Cyberpunk',
+  'fantasy': 'Giả Tưởng',
+  'dark fantasy': 'Giả Tưởng U Ám',
+  'post-apocalyptic': 'Hậu Tận Thế',
+  'zombies': 'Zombie',
+  'comedy': 'Hài Hước',
+  'funny': 'Hài Hước',
+  'drama': 'Chính Kịch',
+  'historical': 'Lịch Sử',
+  'martial arts': 'Võ Hiệp',
+  'wuxia': 'Kiếm Hiệp',
+  'sports': 'Thể Thao',
+  'racing': 'Đua Xe',
+  'card game': 'Thẻ Bài',
+  'deckbuilding': 'Xây Bộ Bài',
+  'tower defense': 'Thủ Thành',
+  'rhythm': 'Âm Nhạc',
+  'indie': 'Indie',
+  'casual': 'Giải Trí',
+  'pixel graphics': 'Pixel Art',
+  'co-op': 'Co-op',
+  'online co-op': 'Co-op',
+  'multiplayer': 'Chơi Mạng',
   'massively multiplayer': 'MMO',
   'free to play': 'Miễn Phí',
-  'early access': 'Early Access'
+  'early access': 'Early Access',
+  'hentai': '18+',
+  'nsfw': '18+',
+  'sexual content': '18+',
+  'adult only': '18+',
+  'eroge': '18+'
 };
 
-function translateGenres(list) {
-  if (!Array.isArray(list) || !list.length) return '';
+const SKIP_GENERIC_TAGS = new Set([
+  'singleplayer', 'single-player', 'great soundtrack', 'atmospheric', 'controller',
+  'full controller support', 'steam achievements', 'difficult', '3d', '2d',
+  'first-person', 'third person', 'female protagonist', 'character customization',
+  'gore', 'violent', 'blood', 'mature', 'nudity', 'exploration', 'combat',
+  'classic', 'remake', 'remaster', 'masterpiece', 'short', 'cute', 'colorful',
+  'dark', 'stylized', 'realistic', 'replay value', 'moddable', 'early access'
+]);
+
+function buildMultiGenres(steamGenres, spyTags, extraTags, isNsfw, maxCount = 6) {
   const out = [];
-  for (const raw of list) {
-    const k = String(raw || '').trim().toLowerCase();
-    const mapped = GENRE_VI[k] || String(raw || '').trim();
-    if (mapped && !out.includes(mapped)) out.push(mapped);
-    if (out.length >= 2) break;
+  const push = (val) => {
+    if (!val) return;
+    const clean = String(val).trim();
+    if (!clean || out.includes(clean)) return;
+    out.push(clean);
+  };
+
+  if (Array.isArray(steamGenres)) {
+    for (const raw of steamGenres) {
+      const k = String(raw || '').trim().toLowerCase();
+      if (k === 'free to play' || k === 'early access') continue;
+      const mapped = GENRE_VI[k] || String(raw || '').trim();
+      push(mapped);
+      if (out.length >= 3) break;
+    }
   }
+
+  if (spyTags && typeof spyTags === 'object') {
+    const sorted = Object.entries(spyTags)
+      .sort((a, b) => (Number(b[1]) || 0) - (Number(a[1]) || 0))
+      .map(([k]) => k);
+    for (const raw of sorted) {
+      const k = String(raw || '').trim().toLowerCase();
+      if (SKIP_GENERIC_TAGS.has(k)) continue;
+      const mapped = GENRE_VI[k];
+      if (mapped && mapped !== '18+') {
+        push(mapped);
+        if (out.length >= maxCount) break;
+      }
+    }
+  }
+
+  if (Array.isArray(extraTags)) {
+    for (const raw of extraTags) {
+      const k = String(raw || '').trim().toLowerCase();
+      const mapped = GENRE_VI[k];
+      if (mapped && mapped !== '18+') {
+        push(mapped);
+        if (out.length >= maxCount) break;
+      }
+    }
+  }
+
+  if (isNsfw && !out.includes('18+')) {
+    if (out.length >= maxCount) out[maxCount - 1] = '18+';
+    else out.push('18+');
+  }
+
   return out.join(' · ');
 }
 
@@ -58,12 +175,37 @@ function detectEngineFromSteam(data, spyTags, title) {
   const low = blob.toLowerCase();
   const tagKeys = spyTags && typeof spyTags === 'object' ? Object.keys(spyTags).map((x) => x.toLowerCase()) : [];
 
+  // Visual Novel / RPG Maker / Indie specialized engines
   if (tagKeys.includes('rpgmaker') || /rpg\s*maker/i.test(blob)) return 'RPG Maker';
+  if (/wolf\s*rpg/i.test(blob)) return 'Wolf RPG';
   if (/ren'?py/i.test(blob)) return "Ren'Py";
   if (/kirikiri/i.test(blob)) return 'KiriKiri';
-  if (/re\s*engine/i.test(blob) || (low.includes('capcom') && /resident evil|monster hunter|devil may cry 5|dragon'?s dogma 2|kunitsu-gami|street fighter 6|pragmata|onimusha/i.test(low))) return 'RE Engine';
+  if (/tyrano/i.test(blob)) return 'Tyrano';
+  if (/\bgodot\b/i.test(blob)) return 'Godot';
+  if (/gamemaker|game\s*maker\s*studio/i.test(blob)) return 'GameMaker';
+
+  // Major AAA proprietary engines
+  if (/re\s*engine/i.test(blob) || (low.includes('capcom') && /resident evil (2|3|4|7|village|9)|monster hunter (rise|wilds)|devil may cry 5|dragon'?s dogma 2|kunitsu-gami|street fighter 6|pragmata|onimusha/i.test(low))) return 'RE Engine';
+  if (/mt\s*framework/i.test(blob) || (low.includes('capcom') && /monster hunter:?\s*world|dragon'?s dogma:?\s*dark arisen|devil may cry 4|resident evil (5|6|0|revelations)/i.test(low))) return 'MT Framework';
+  if (/dragon\s*engine/i.test(blob) || (low.includes('ryu ga gotoku') && /yakuza (kiwami 2|6)|like a dragon|judgment|lost judgment/i.test(low))) return 'Dragon Engine';
+  if (/frostbite/i.test(blob) || (low.includes('electronic arts') && /battlefield|need for speed|dead space|dragon age|star wars battlefront|fifa|ea sports fc|mass effect:?\s*andromeda/i.test(low))) return 'Frostbite';
+  if (/creation\s*engine/i.test(blob) || (low.includes('bethesda game studios') && /skyrim|fallout (4|76)|starfield|oblivion/i.test(low))) return 'Creation Engine';
+  if (/redengine/i.test(blob) || (low.includes('cd projekt') && /witcher (2|3)|cyberpunk 2077/i.test(low))) return 'REDengine';
+  if (/\banvil\b|ubisoft anvil/i.test(blob) || (low.includes('ubisoft') && /assassin'?s creed|prince of persia|for honor|immortals fenyx|rainbow six/i.test(low))) return 'Anvil';
+  if (/snowdrop/i.test(blob) || (low.includes('ubisoft') && /the division|avatar:?\s*frontiers|star wars outlaws/i.test(low))) return 'Snowdrop';
+  if (/\brage\b.*rockstar|rockstar advanced game engine/i.test(blob) || (low.includes('rockstar') && /grand theft auto (iv|v|vi|4|5|6)|red dead redemption|max payne 3/i.test(low))) return 'RAGE';
+  if (/decima/i.test(blob) || /death stranding|horizon zero dawn|horizon forbidden west/i.test(low)) return 'Decima';
+  if (/source\s*2|\bsource\b\s*engine/i.test(blob) || (low.includes('valve') && /half-life|portal|counter-strike|dota 2|left 4 dead|team fortress|deadlock/i.test(low))) return 'Source / Source 2';
+  if (/cryengine/i.test(blob) || /crysis|kingdom come:?\s*deliverance|hunt:?\s*showdown/i.test(low)) return 'CryEngine';
+  if (/id\s*tech/i.test(blob) || (low.includes('id software') || /doom (eternal|the dark ages)|wolfenstein ii|indiana jones and the great circle/i.test(low))) return 'id Tech';
+  if (/katana\s*engine/i.test(blob) || (low.includes('koei tecmo') && /wo long|rise of the ronin|wild hearts|dynasty warriors:?\s*origins|fate\/samurai remnant/i.test(low))) return 'Katana Engine';
+  if (low.includes('nihon falcom') || /the legend of heroes|trails (in|of|through)|ys (viii|ix|x)/i.test(low)) return 'Falcom Engine';
+  if (/luminous\s*engine/i.test(blob) || /final fantasy xv|forspoken/i.test(low)) return 'Luminous';
+
+  // Unreal Engine & Unity
   if (/unreal\s*engine\s*5|\bue\s*5\b/i.test(blob)) return 'UE5';
   if (/unreal\s*engine\s*4|\bue\s*4\b/i.test(blob)) return 'UE4';
+  if (/unreal\s*engine\s*3|\bue\s*3\b/i.test(blob)) return 'UE3';
   if (/unreal\s*engine|unreal®/i.test(blob)) {
     const rel = String((data && data.release_date && data.release_date.date) || '');
     const yr = (rel.match(/\b(20\d{2})\b/) || [])[1];
@@ -114,7 +256,7 @@ export async function onRequestGet({ request, env }) {
         },
         body: JSON.stringify({
           filters: ['search', '=', title],
-          fields: 'title,rating,image.url,image.sexual,screenshots.url,screenshots.sexual',
+          fields: 'title,rating,image.url,image.sexual,screenshots.url,screenshots.sexual,tags.name,tags.rating',
           results: 5
         })
       });
@@ -142,7 +284,14 @@ export async function onRequestGet({ request, env }) {
         }
       }
       if (preferVndb) isNsfw = true;
-      if (!genre) genre = isNsfw ? 'Visual Novel · 18+' : 'Visual Novel';
+      const vnTagNames = Array.isArray(best.tags)
+        ? best.tags
+            .filter((t) => Number(t.rating) >= 1.8)
+            .sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0))
+            .map((t) => t.name)
+        : [];
+      const builtVnGenre = buildMultiGenres(['Visual Novel'], null, vnTagNames, isNsfw, 5);
+      if (builtVnGenre) genre = builtVnGenre;
       if (!detectedEngine && preferVndb) detectedEngine = "Ren'Py";
     } catch (_) {}
   };
@@ -178,6 +327,7 @@ export async function onRequestGet({ request, env }) {
       ]);
 
       let data = null;
+      let steamGenres = [];
       if (ar && ar.ok) {
         const ad = await ar.json();
         const entry = ad && ad[appId];
@@ -200,7 +350,7 @@ export async function onRequestGet({ request, env }) {
             meta = Number(data.metacritic.score) || 0;
           }
           if (Array.isArray(data.genres) && data.genres.length) {
-            genre = translateGenres(data.genres.map((g) => g.description));
+            steamGenres = data.genres.map((g) => g.description);
           }
           const descIds = data.content_descriptors && Array.isArray(data.content_descriptors.ids) ? data.content_descriptors.ids : [];
           if (descIds.includes(3) || descIds.includes(4)) isNsfw = true;
@@ -230,16 +380,12 @@ export async function onRequestGet({ request, env }) {
             if (tLow.some((k) => ['hentai', 'nsfw', 'sexual content', 'adult only', 'eroge'].includes(k))) {
               isNsfw = true;
             }
-            if (!genre) {
-              const topTags = Object.keys(spyTags).slice(0, 2);
-              genre = translateGenres(topTags);
-            }
           }
         } catch (_) {}
       }
 
+      genre = buildMultiGenres(steamGenres, spyTags, null, isNsfw, 6);
       detectedEngine = detectEngineFromSteam(data, spyTags, title);
-      if (isNsfw && genre && !genre.includes('18+')) genre = `${genre} · 18+`;
     }
 
     if (!screenshots.length && !preferVndb) {
@@ -271,7 +417,8 @@ export async function onRequestGet({ request, env }) {
           }
           if (!meta && g.metacritic) meta = Number(g.metacritic) || 0;
           if (!genre && Array.isArray(g.genres) && g.genres.length) {
-            genre = translateGenres(g.genres.map((x) => x.name));
+            const rawgTags = Array.isArray(g.tags) ? g.tags.slice(0, 8).map((x) => x.name) : [];
+            genre = buildMultiGenres(g.genres.map((x) => x.name), null, rawgTags, isNsfw, 6);
           }
         }
       }
