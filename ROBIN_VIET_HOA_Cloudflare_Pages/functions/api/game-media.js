@@ -11,14 +11,30 @@ const normKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const stripHtml = (s) => String(s || '')
   .replace(/<br\s*\/?>/gi, ' ')
   .replace(/<[^>]+>/g, ' ')
+  .replace(/&#(?:8203|8204|8205|65279);|&zwj;|&zwnj;|[\u200B-\u200D\uFEFF]/gi, '')
   .replace(/&quot;/g, '"')
   .replace(/&amp;/g, '&')
-  .replace(/&#39;/g, "'")
+  .replace(/&#0*39;|&apos;|&rsquo;|&lsquo;/g, "'")
+  .replace(/&ldquo;|&rdquo;/g, '"')
+  .replace(/&hellip;/g, '...')
+  .replace(/&mdash;|&#8212;/g, '—')
+  .replace(/&ndash;|&#8211;/g, '–')
   .replace(/&lt;/g, '<')
   .replace(/&gt;/g, '>')
   .replace(/&nbsp;/g, ' ')
+  .replace(/&#(\d+);/g, (_, n) => {
+    const code = Number(n);
+    return (code >= 32 && code !== 8203) ? String.fromCharCode(code) : '';
+  })
   .replace(/\s+/g, ' ')
   .trim();
+
+const fmtCompactNum = (n) => {
+  const num = Number(n) || 0;
+  if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+  if (num >= 10000) return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+  return num.toLocaleString('en-US');
+};
 
 const stripBbcode = (s) => String(s || '')
   .replace(/\[url=[^\]]*\](.*?)\[\/url\]/gi, '$1')
@@ -668,6 +684,9 @@ export async function onRequestGet({ request, env }) {
       screenshots.push(toProxy(full));
     };
 
+    let f95Likes = 0;
+    let f95Views = 0;
+    let f95Reviews = 0;
     const parseF95Thread = async () => {
       if (!env || !env.F95_COOKIE) return;
       try {
@@ -709,7 +728,8 @@ export async function onRequestGet({ request, env }) {
                   }
                   if (!developer && best.creator) developer = String(best.creator).trim();
                   if (!communityRating && Number(best.rating) > 0) communityRating = Math.round(Number(best.rating) * 10) / 10;
-                  if (!steamReview && Number(best.likes) > 0) steamReview = `${Number(best.likes).toLocaleString('en-US')} lượt thích F95`;
+                  if (Number(best.likes) > 0) f95Likes = Number(best.likes);
+                  if (Number(best.views) > 0) f95Views = Number(best.views);
                   if (!gameVersion && best.version) {
                     const vStr = String(best.version).trim();
                     const vLbl = /^v/i.test(vStr) ? vStr : (/^\d/.test(vStr) ? `v${vStr}` : vStr);
@@ -733,6 +753,9 @@ export async function onRequestGet({ request, env }) {
         });
         if (!tr.ok) return;
         const html = await tr.text();
+        const revM = html.match(/Reviews\s*\(\s*(\d[\d,]*)\s*\)/i)
+          || html.match(/data-tab=["']reviews["'][^>]*>[\s\S]{0,120}?(\d[\d,]*)/i);
+        if (revM) f95Reviews = Number(revM[1].replace(/,/g, '')) || 0;
         const postMatch = html.match(/<div class="bbWrapper">([\s\S]*?)<\/div>\s*<div class="js-selectToQuoteEnd"/i)
           || html.match(/<article[^>]*class="[^"]*message-body[^"]*"[^>]*>([\s\S]*?)<\/article>/i);
         const postHtml = postMatch ? postMatch[1] : html.slice(0, 40000);
@@ -799,6 +822,13 @@ export async function onRequestGet({ request, env }) {
     };
 
     await parseF95Thread();
+    {
+      const statParts = [];
+      if (f95Reviews > 0) statParts.push(`${f95Reviews.toLocaleString('en-US')} đánh giá`);
+      if (f95Likes > 0) statParts.push(`${f95Likes.toLocaleString('en-US')} thích`);
+      if (f95Views > 0) statParts.push(`${fmtCompactNum(f95Views)} xem`);
+      if (statParts.length) steamReview = `${statParts.join(' · ')} F95`;
+    }
     // Neu F95Zone khong lay du anh (VD: cookie het han), lay them anh tu VNDB de khong bi trong anh!
     await fetchFromVndb(screenshots.length >= 6);
     return Response.json(

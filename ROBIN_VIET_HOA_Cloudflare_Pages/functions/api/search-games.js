@@ -284,6 +284,9 @@ export async function onRequestGet({ request, env }) {
         for (const g of rows) {
           const rating = Number(g.rating) || 0;
           const likes = Number(g.likes) || 0;
+          const views = Number(g.views) || 0;
+          const fmtV = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : (n >= 1e4 ? (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : n.toLocaleString('en-US'));
+          const f95StatStr = [likes > 0 ? `${likes.toLocaleString('en-US')} thích` : '', views > 0 ? `${fmtV(views)} xem` : ''].filter(Boolean).join(' · ');
           const prefixArr = Array.isArray(g.prefixes) ? g.prefixes : [];
           const eng = mapF95Engine(prefixArr);
           const cover = normF95Img(g.cover || '');
@@ -305,7 +308,7 @@ export async function onRequestGet({ request, env }) {
             genre: (Array.isArray(g.tags) ? g.tags.filter((t) => typeof t === 'string' && isNaN(Number(t))).slice(0, 2).join(' · ') : '') || 'Visual Novel · 18+',
             meta: 0,
             communityRating: rating > 0 ? Math.round(rating * 10) / 10 : 0,
-            steamReview: likes > 0 ? `${likes.toLocaleString('en-US')} lượt thích F95` : 'F95Zone Live',
+            steamReview: f95StatStr ? `${f95StatStr} F95` : 'F95Zone Live',
             year: '',
             isNsfw: true,
             gameVersion: [g.version ? String(g.version).trim() : '', g.date ? `Cập nhật ${String(g.date).trim()}` : ''].filter(Boolean).join(' · '),
@@ -526,6 +529,9 @@ export async function onRequestGet({ request, env }) {
           }
           const rating = Number(g.rating) || 0;
           const likes = Number(g.likes) || 0;
+          const views = Number(g.views) || 0;
+          const fmtV = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : (n >= 1e4 ? (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : n.toLocaleString('en-US'));
+          const f95StatStr = [likes > 0 ? `${likes.toLocaleString('en-US')} thích` : '', views > 0 ? `${fmtV(views)} xem` : ''].filter(Boolean).join(' · ');
           const ym = String(g.date || '').match(/\b(19[7-9]\d|20\d{2})\b/);
           f95Items.push({
             title: g.title,
@@ -538,7 +544,7 @@ export async function onRequestGet({ request, env }) {
             genre: (Array.isArray(g.tags) ? g.tags.filter((t) => typeof t === 'string' && isNaN(Number(t))).slice(0, 3).join(' · ') : '') || 'Visual Novel · 18+',
             meta: 0,
             communityRating: rating > 0 ? Math.round(rating * 10) / 10 : 0,
-            steamReview: likes > 0 ? `${likes.toLocaleString('en-US')} lượt thích F95` : `Dev: ${g.creator || q}`,
+            steamReview: f95StatStr ? `${f95StatStr} F95` : `Dev: ${g.creator || q}`,
             year: ym ? ym[1] : '',
             isNsfw: true,
             gameVersion: [g.version ? String(g.version).trim() : '', g.date ? `Cập nhật ${String(g.date).trim()}` : ''].filter(Boolean).join(' · '),

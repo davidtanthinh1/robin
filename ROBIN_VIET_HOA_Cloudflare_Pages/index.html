@@ -1299,6 +1299,7 @@
     }
 
     function formatRichText(text) {
+      text = String(text || '').replace(/&#(?:8203|8204|8205|65279);|[\u200B-\u200D\uFEFF]/gi, '');
       if (!text) return '';
       const blocks = String(text).replace(/\r\n/g, '\n').split(/\n\s*\n/);
       return blocks.map((blk) => {
