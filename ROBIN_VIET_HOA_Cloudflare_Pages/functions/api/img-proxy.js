@@ -7,7 +7,8 @@ const ALLOWED_HOSTS = [
   'itch.zone',
   'rawg.io',
   'cheapshark.com',
-  'vndb.org'
+  'vndb.org',
+  'metacritic.com'
 ];
 
 function isAllowedHost(hostname) {
