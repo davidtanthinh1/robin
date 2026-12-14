@@ -5718,16 +5718,26 @@
       const qvBtn = e.target.closest('[data-quick-vote-title]');
       if (qvBtn) {
         const gTitle = qvBtn.getAttribute('data-quick-vote-title') || '';
-        state.view = 'vote';
-        render();
-        setTimeout(() => {
-          const inp = document.getElementById('proposeGameName');
-          if (inp && gTitle) {
-            inp.value = gTitle;
-            inp.focus();
-            inp.dispatchEvent(new Event('input', { bubbles: true }));
-          }
-        }, 60);
+        const targetUrl = new URL(window.location.href);
+        targetUrl.search = '';
+        targetUrl.searchParams.set('view', 'vote');
+        if (gTitle) targetUrl.searchParams.set('propose', gTitle);
+        if (state.nsfwMode) targetUrl.searchParams.set('nsfw', '1');
+        const win = window.open(targetUrl.toString(), '_blank', 'noopener');
+        if (!win) {
+          state.view = 'vote';
+          render();
+          setTimeout(() => {
+            const inp = document.getElementById('proposeGameName');
+            if (inp && gTitle) {
+              inp.value = gTitle;
+              inp.focus();
+              inp.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          }, 60);
+        } else {
+          showToast(`Đã mở trang Đề xuất "${gTitle}" ở tab mới!`);
+        }
         return;
       }
 
@@ -7488,6 +7498,30 @@
     });
 
     syncCloudCommunity();
+    (function initUrlDeepLink() {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        if (sp.get('nsfw') === '1' && !state.nsfwMode) {
+          state.nsfwMode = true;
+          if (typeof syncNsfwModeUi === 'function') syncNsfwModeUi();
+        }
+        if (sp.get('view') === 'vote') {
+          const pTitle = (sp.get('propose') || '').trim();
+          state.view = 'vote';
+          render();
+          if (pTitle) {
+            setTimeout(() => {
+              const inp = document.getElementById('proposeGameName');
+              if (inp) {
+                inp.value = pTitle;
+                inp.focus();
+                inp.dispatchEvent(new Event('input', { bubbles: true }));
+              }
+            }, 120);
+          }
+        }
+      } catch (_) {}
+    })();
   </script>
 </body>
 </html>

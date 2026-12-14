@@ -8,7 +8,7 @@
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
 
-const NEED_PROXY_RE = /(f95zone\.to|dlsite\.jp|dlsite\.com|steamstatic\.com|steampowered\.com|steamusercontent\.com|akamaihd\.net)/i;
+const NEED_PROXY_RE = /(f95zone\.to|dlsite\.jp|dlsite\.com|vndb\.org|steamstatic\.com|steampowered\.com|steamusercontent\.com|akamaihd\.net)/i;
 
 const toProxy = (u, forceProxy = false) => {
   if (!u || typeof u !== 'string') return '';
@@ -631,7 +631,7 @@ async function handleDetailRequest(url, env) {
         headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
         body: JSON.stringify({
           filters: ['id', '=', vndbM[1]],
-          fields: 'id,title,alttitle,released,rating,votecount,length_minutes,image.url,screenshots.url,developers.name,description,tags.name'
+          fields: 'id,title,alttitle,released,rating,votecount,length_minutes,image.url,image.thumbnail,screenshots.thumbnail,screenshots.url,developers.name,description,tags.name'
         })
       }, 5000);
       if (r && r.ok) {
@@ -639,7 +639,7 @@ async function handleDetailRequest(url, env) {
         const vn = d && Array.isArray(d.results) && d.results[0];
         if (vn) {
           const devs = Array.isArray(vn.developers) ? vn.developers.map((x) => x.name).filter(Boolean).join(', ') : 'VNDB';
-          const shots = Array.isArray(vn.screenshots) ? vn.screenshots.slice(0, 25).map((s) => toProxy(s.url)).filter(Boolean) : [];
+          const shots = Array.isArray(vn.screenshots) ? vn.screenshots.slice(0, 18).map((s) => toProxy(s.thumbnail || s.url)).filter(Boolean) : [];
           const tags = Array.isArray(vn.tags) ? vn.tags.slice(0, 20).map((t) => t.name).filter(Boolean) : [];
           const star5 = vn.rating ? Math.min(5, Math.round((Number(vn.rating) / 20) * 10) / 10) : null;
           return Response.json({
@@ -1114,78 +1114,86 @@ export async function onRequestGet({ request, env }) {
       } catch (_) {}
     })());
 
-    // 3. DLsite R18 (RSS + fallback HTML trang moi phat hanh — trang 1)
-    if (page === 1) tasks.push((async () => {
+    // 3. DLsite R18 (RSS trang 1 + phan trang HTML cho page >= 2)
+    tasks.push((async () => {
       try {
-        const dlFeeds = [
-          'https://www.dlsite.com/maniax/new/=/rss',
-          'https://www.dlsite.com/ecchi-eng/new/=/rss'
-        ];
-        let xml = '';
-        for (const fUrl of dlFeeds) {
-          const r = await fetchWithTimeout(fUrl, {
-            headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
-          }, 4500).catch(() => null);
-          if (r && r.ok) {
-            const txt = await r.text();
-            if (txt && txt.includes('<item')) { xml = txt; break; }
+        let added = 0;
+        if (page === 1) {
+          const dlFeeds = [
+            'https://www.dlsite.com/maniax/new/=/rss',
+            'https://www.dlsite.com/ecchi-eng/new/=/rss'
+          ];
+          let xml = '';
+          for (const fUrl of dlFeeds) {
+            const r = await fetchWithTimeout(fUrl, {
+              headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
+            }, 4000).catch(() => null);
+            if (r && r.ok) {
+              const txt = await r.text();
+              if (txt && txt.includes('<item')) { xml = txt; break; }
+            }
+          }
+          if (xml) {
+            const itemRe = /<item[^>]*>([\s\S]*?)<\/item>/gi;
+            let m;
+            while ((m = itemRe.exec(xml)) !== null && added < 20) {
+              const block = m[1];
+              const getTag = (tag) => {
+                const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+                return tm ? tm[1] : '';
+              };
+              const title = stripHtml(getTag('title'));
+              const link = stripHtml(getTag('link'));
+              if (!title || !link) continue;
+              const pubDate = getTag('dc:date') || getTag('pubDate');
+              const descRaw = getTag('description') || getTag('content:encoded');
+              let cover = '';
+              const imgM = descRaw.match(/<img[^>]+src="([^"]+)"/i) || block.match(/https?:\/\/img\.dlsite\.jp\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i);
+              if (imgM) cover = imgM[1] || imgM[0];
+              if (cover.startsWith('//')) cover = 'https:' + cover;
+              const cleanTitle = title.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || title;
+              items.push({
+                id: hashId('dlsite', link),
+                title,
+                gameTitle: cleanTitle,
+                url: link,
+                cover: cover ? toProxy(cover) : '',
+                date: fmtDateVi(pubDate) || 'Mới phát hành',
+                ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
+                excerpt: stripHtml(descRaw).slice(0, 180) || 'Tựa game Doujin / RPG Maker / Unity 18+ mới phát hành trên DLsite R18.',
+                source: 'DLsite R18',
+                catKey: 'dlsite_18',
+                badge: 'DLsite Mới',
+                isNsfw: true,
+                isGameRelease: true
+              });
+              added++;
+            }
           }
         }
-        if (xml) {
-          const itemRe = /<item[^>]*>([\s\S]*?)<\/item>/gi;
-          let m;
-          let cnt = 0;
-          while ((m = itemRe.exec(xml)) !== null && cnt < 16) {
-            const block = m[1];
-            const getTag = (tag) => {
-              const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
-              return tm ? tm[1] : '';
-            };
-            const title = stripHtml(getTag('title'));
-            const link = stripHtml(getTag('link'));
-            if (!title || !link) continue;
-            const pubDate = getTag('dc:date') || getTag('pubDate');
-            const descRaw = getTag('description') || getTag('content:encoded');
-            let cover = '';
-            const imgM = descRaw.match(/<img[^>]+src="([^"]+)"/i) || block.match(/https?:\/\/img\.dlsite\.jp\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i);
-            if (imgM) cover = imgM[1] || imgM[0];
-            if (cover.startsWith('//')) cover = 'https:' + cover;
-            const cleanTitle = title.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || title;
-            items.push({
-              id: hashId('dlsite', link),
-              title,
-              gameTitle: cleanTitle,
-              url: link,
-              cover: cover ? toProxy(cover) : '',
-              date: fmtDateVi(pubDate) || 'Mới phát hành',
-              ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
-              excerpt: stripHtml(descRaw).slice(0, 180) || 'Tựa game Doujin / RPG Maker / Unity 18+ mới phát hành trên DLsite R18.',
-              source: 'DLsite R18',
-              catKey: 'dlsite_18',
-              badge: 'DLsite Mới',
-              isNsfw: true,
-              isGameRelease: true
-            });
-            cnt++;
-          }
-        } else {
-          // Fallback HTML parse tu trang game moi cua DLsite Maniax
-          const r = await fetchWithTimeout('https://www.dlsite.com/maniax/new', {
-            headers: { 'User-Agent': UA, 'Accept': 'text/html', 'Cookie': 'adultchecked=1' }
-          }, 4500).catch(() => null);
-          if (r && r.ok) {
+        if (added === 0) {
+          // Phan trang HTML DLsite Maniax cho page >= 2 (va fallback cho page 1)
+          const pageUrls = page === 1
+            ? ['https://www.dlsite.com/maniax/new']
+            : [
+                `https://www.dlsite.com/maniax/fsr/=/order/release_d/page/${page}/per_page/30`,
+                `https://www.dlsite.com/maniax/works/type/=/work_type_category/game/order/release_d/page/${page}`
+              ];
+          for (const pUrl of pageUrls) {
+            const r = await fetchWithTimeout(pUrl, {
+              headers: { 'User-Agent': UA, 'Accept': 'text/html', 'Cookie': 'adultchecked=1; locale=en-us' }
+            }, 4500).catch(() => null);
+            if (!r || !r.ok) continue;
             const html = await r.text();
-            const cardRe = /<dt class="work_name"[\s\S]*?<a[^>]+href="(https:\/\/www\.dlsite\.com\/maniax\/work\/=\/product_id\/(RJ\d+)\.html)"[^>]*>([\s\S]*?)<\/a>/gi;
+            const cardRe = /<a[^>]+href="(https?:\/\/www\.dlsite\.com\/maniax\/work\/=\/product_id\/(RJ\d+)\.html)"[^>]*>([\s\S]*?)<\/a>/gi;
             const seenRj = new Set();
             let m;
-            let cnt = 0;
-            while ((m = cardRe.exec(html)) !== null && cnt < 16) {
+            while ((m = cardRe.exec(html)) !== null && added < 24) {
               const link = m[1];
               const rj = m[2];
-              if (seenRj.has(rj)) continue;
+              const title = stripHtml(m[3]).trim();
+              if (!title || title.length < 2 || seenRj.has(rj)) continue;
               seenRj.add(rj);
-              const title = stripHtml(m[3]);
-              if (!title) continue;
               const num = Number(rj.slice(2));
               const bucket = Math.ceil(num / 1000) * 1000;
               const bucketStr = 'RJ' + String(bucket).padStart(rj.length - 2, '0');
@@ -1196,17 +1204,18 @@ export async function onRequestGet({ request, env }) {
                 gameTitle: title,
                 url: link,
                 cover: toProxy(cover),
-                date: 'Mới phát hành',
-                ts: Date.now() - cnt * 2000,
-                excerpt: `Mã ${rj} · Tựa game Doujin / RPG Maker / Unity 18+ mới phát hành trên DLsite R18.`,
+                date: page > 1 ? `Trang ${page}` : 'Mới phát hành',
+                ts: Date.now() - (page * 100 + added) * 2000,
+                excerpt: `Mã ${rj} · Tựa game Doujin / RPG Maker / Unity 18+ trên DLsite R18.`,
                 source: 'DLsite R18',
                 catKey: 'dlsite_18',
                 badge: rj,
                 isNsfw: true,
                 isGameRelease: true
               });
-              cnt++;
+              added++;
             }
+            if (added > 0) break;
           }
         }
       } catch (_) {}
@@ -1264,46 +1273,96 @@ export async function onRequestGet({ request, env }) {
       } catch (_) {}
     })());
 
-    // 5. Itch.io NSFW Newest RSS (trang 1)
-    if (page === 1) tasks.push((async () => {
+    // 5. Itch.io NSFW Popular (RSS trang 1 + phan trang JSON/HTML cho page >= 2)
+    tasks.push((async () => {
       try {
-        const r = await fetchWithTimeout('https://itch.io/games/popular/nsfw.xml', {
-          headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
-        }, 4500);
-        if (!r || !r.ok) return;
-        const xml = await r.text();
-        const itemRe = /<item>([\s\S]*?)<\/item>/gi;
-        let m;
-        let cnt = 0;
-        while ((m = itemRe.exec(xml)) !== null && cnt < 16) {
-          const block = m[1];
-          const getTag = (tag) => {
-            const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
-            return tm ? tm[1] : '';
-          };
-          const rawTitle = stripHtml(getTag('title'));
-          const link = stripHtml(getTag('link'));
-          if (!rawTitle || !link) continue;
-          const pubDate = getTag('pubDate');
-          const descRaw = getTag('description');
-          const imgM = descRaw.match(/<img[^>]+src="([^"]+)"/i);
-          const cleanTitle = rawTitle.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || rawTitle;
-          items.push({
-            id: hashId('itch18', link),
-            title: rawTitle,
-            gameTitle: cleanTitle,
-            url: link,
-            cover: imgM ? toProxy(imgM[1]) : '',
-            date: fmtDateVi(pubDate) || 'Mới đăng',
-            ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
-            excerpt: stripHtml(descRaw).slice(0, 170) || 'Game Indie / Ren\'Py 18+ mới đăng chính chủ từ nhà phát triển trên Itch.io.',
-            source: 'Itch.io 18+',
-            catKey: 'itch_18',
-            badge: 'Itch.io Mới',
-            isNsfw: true,
-            isGameRelease: true
-          });
-          cnt++;
+        if (page === 1) {
+          const r = await fetchWithTimeout('https://itch.io/games/popular/nsfw.xml', {
+            headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
+          }, 4500);
+          if (!r || !r.ok) return;
+          const xml = await r.text();
+          const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+          let m;
+          let cnt = 0;
+          while ((m = itemRe.exec(xml)) !== null && cnt < 24) {
+            const block = m[1];
+            const getTag = (tag) => {
+              const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+              return tm ? tm[1] : '';
+            };
+            const rawTitle = stripHtml(getTag('title'));
+            const link = stripHtml(getTag('link'));
+            if (!rawTitle || !link) continue;
+            const pubDate = getTag('pubDate');
+            const descRaw = getTag('description');
+            const imgM = descRaw.match(/<img[^>]+src="([^"]+)"/i);
+            const cleanTitle = rawTitle.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || rawTitle;
+            items.push({
+              id: hashId('itch18', link),
+              title: rawTitle,
+              gameTitle: cleanTitle,
+              url: link,
+              cover: imgM ? toProxy(imgM[1]) : '',
+              date: fmtDateVi(pubDate) || 'Mới đăng',
+              ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
+              excerpt: stripHtml(descRaw).slice(0, 170) || "Game Indie / Ren'Py 18+ mới đăng chính chủ từ nhà phát triển trên Itch.io.",
+              source: 'Itch.io 18+',
+              catKey: 'itch_18',
+              badge: 'Itch.io Mới',
+              isNsfw: true,
+              isGameRelease: true
+            });
+            cnt++;
+          }
+        } else {
+          let htmlContent = '';
+          const rj = await fetchWithTimeout(`https://itch.io/games/popular/nsfw?page=${page}&format=json`, {
+            headers: { 'User-Agent': UA, 'Accept': 'application/json' }
+          }, 4500).catch(() => null);
+          if (rj && rj.ok) {
+            const jd = await rj.json().catch(() => null);
+            if (jd && typeof jd.content === 'string') htmlContent = jd.content;
+          }
+          if (!htmlContent) {
+            const rh = await fetchWithTimeout(`https://itch.io/games/popular/nsfw?page=${page}`, {
+              headers: { 'User-Agent': UA, 'Accept': 'text/html' }
+            }, 4500).catch(() => null);
+            if (rh && rh.ok) htmlContent = await rh.text();
+          }
+          if (!htmlContent) return;
+          const cells = htmlContent.split(/<div[^>]+class="[^"]*game_cell\b/i).slice(1);
+          let cnt = 0;
+          for (const cell of cells) {
+            if (cnt >= 24) break;
+            const titleM = cell.match(/<a[^>]+class="[^"]*title[^"]*"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i)
+              || cell.match(/<a[^>]+href="(https?:\/\/[^"]+\.itch\.io\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+            if (!titleM) continue;
+            const link = decodeEntities(titleM[1]).trim();
+            const rawTitle = stripHtml(titleM[2]).trim();
+            if (!rawTitle || !link) continue;
+            const imgM = cell.match(/data-lazy_src="(https?:\/\/[^"]+)"/i) || cell.match(/<img[^>]+src="(https?:\/\/[^"]+)"/i);
+            const txtM = cell.match(/<div class="game_text"[^>]*>([\s\S]*?)<\/div>/i);
+            const authorM = cell.match(/<div class="game_author"[^>]*>([\s\S]*?)<\/div>/i);
+            const priceM = cell.match(/<div class="price_value"[^>]*>([\s\S]*?)<\/div>/i);
+            const cleanTitle = rawTitle.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || rawTitle;
+            items.push({
+              id: hashId('itch18', link),
+              title: rawTitle,
+              gameTitle: cleanTitle,
+              url: link,
+              cover: imgM ? toProxy(decodeEntities(imgM[1])) : '',
+              date: `Trang ${page}`,
+              ts: Date.now() - (page * 100 + cnt) * 2000,
+              excerpt: (txtM ? stripHtml(txtM[1]).slice(0, 170) : '') || (authorM ? `Phát triển bởi ${stripHtml(authorM[1])} trên Itch.io 18+.` : "Game Indie / Ren'Py 18+ nổi bật trên Itch.io."),
+              source: 'Itch.io 18+',
+              catKey: 'itch_18',
+              badge: priceM ? stripHtml(priceM[1]) : 'Itch.io 18+',
+              isNsfw: true,
+              isGameRelease: true
+            });
+            cnt++;
+          }
         }
       } catch (_) {}
     })());
