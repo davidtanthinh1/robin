@@ -397,47 +397,68 @@ export async function onRequestGet({ request, env }) {
   // 6. Tim theo ten Dev / Studio tren Steam (Developer & Publisher, sap xep tu moi nhat)
   tasks.push((async () => {
     try {
-      const parseSteamHtmlRows = (htmlStr, roleLabel) => {
+      const parseSteamHtmlRows = (htmlStr, roleLabel, devLabel, isDevHit = true) => {
         if (!htmlStr) return;
-        const rowRe = /<a[^>]+data-ds-appid="(\d+)"[^>]*>[\s\S]*?<span class="title">([\s\S]*?)<\/span>[\s\S]*?<div class="col search_released[^>]*>([\s\S]*?)<\/div>/gi;
+        const blockRe = /<a[^>]+data-ds-appid="(\d+)(?:,\d+)*"[^>]*>[\s\S]*?<\/a>/gi;
         let m;
         let cnt = 0;
-        while ((m = rowRe.exec(htmlStr)) !== null && cnt < 16) {
+        while ((m = blockRe.exec(htmlStr)) !== null && cnt < 30) {
           const aid = m[1];
-          const tName = decodeEntities(m[2].replace(/<[^>]+>/g, '').trim());
+          const block = m[0];
+          const tm = block.match(/<span class="title">([\s\S]*?)<\/span>/i);
+          if (!tm) continue;
+          const tName = decodeEntities(tm[1].replace(/<[^>]+>/g, '').trim());
           if (!tName || JUNK_RE.test(tName)) continue;
-          const relRaw = decodeEntities(m[3].replace(/<[^>]+>/g, '').trim());
+          const rm = block.match(/<div class="col search_released[^>]*>([\s\S]*?)<\/div>/i);
+          const relRaw = rm ? decodeEntities(rm[1].replace(/<[^>]+>/g, '').trim()) : '';
           const ym = relRaw.match(/\b(19[7-9]\d|20\d{2})\b/);
+          const revM = block.match(/data-tooltip-html="([^"]+)"/i);
+          let steamRevStr = devLabel ? `${roleLabel}: ${devLabel}` : 'Steam Store';
+          if (revM) {
+            const pctM = revM[1].match(/(\d+)%/);
+            if (pctM) steamRevStr = `${pctM[1]}% tích cực Steam`;
+          }
           steamItems.push({
             title: tName,
             appId: aid,
             thumb: `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${aid}/header.jpg`,
-            series: q,
-            developer: q,
+            series: devLabel || '',
+            developer: devLabel || '',
             engine: 'Khác',
             genre: 'Steam Game',
             meta: 0,
             communityRating: 0,
-            steamReview: `${roleLabel}: ${q}`,
+            steamReview: steamRevStr,
             year: ym ? ym[1] : '',
-            matchedByDev: true,
+            matchedByDev: isDevHit,
             source: 'Steam Live'
           });
           cnt++;
         }
       };
-      const [devRes, pubRes] = await Promise.all([
-        fetch(`https://store.steampowered.com/search/results/?query&start=0&count=15&dynamic_data=&sort_by=Released_DESC&category1=998&developer=${encodeURIComponent(q)}&infinite=1&cc=US&l=english`, { headers }).catch(() => null),
-        fetch(`https://store.steampowered.com/search/results/?query&start=0&count=10&dynamic_data=&sort_by=Released_DESC&category1=998&publisher=${encodeURIComponent(q)}&infinite=1&cc=US&l=english`, { headers }).catch(() => null)
-      ]);
-      if (devRes && devRes.ok) {
-        const dd = await devRes.json().catch(() => null);
-        if (dd && dd.results_html) parseSteamHtmlRows(dd.results_html, 'Dev');
+      // Steam developer=/publisher= la case-sensitive (VD: "ATLUS" khac "atlus"), nen thu ca ban goc + Title Case + UPPERCASE + term=
+      const qTitle = q.replace(/\b([a-z])/g, (ch) => ch.toUpperCase());
+      const qUpper = q.toUpperCase();
+      const caseVariants = Array.from(new Set([q, qTitle, qUpper]));
+      const steamUrls = [];
+      for (const v of caseVariants) {
+        steamUrls.push({ url: `https://store.steampowered.com/search/results/?query&start=0&count=30&dynamic_data=&category1=998&developer=${encodeURIComponent(v)}&infinite=1&cc=US&l=english`, role: 'Dev', dev: v, isDev: true });
       }
-      if (pubRes && pubRes.ok) {
-        const pd = await pubRes.json().catch(() => null);
-        if (pd && pd.results_html) parseSteamHtmlRows(pd.results_html, 'Studio');
+      for (const v of Array.from(new Set([qTitle, qUpper]))) {
+        steamUrls.push({ url: `https://store.steampowered.com/search/results/?query&start=0&count=25&dynamic_data=&category1=998&publisher=${encodeURIComponent(v)}&infinite=1&cc=US&l=english`, role: 'Studio', dev: v, isDev: true });
       }
+      // Kem them term= (khong phan biet hoa thuong, tim ca Dev/Publisher/Franchise nhu Catherine Classic cua ATLUS)
+      steamUrls.push({ url: `https://store.steampowered.com/search/results/?term=${encodeURIComponent(q)}&start=0&count=25&dynamic_data=&category1=998&infinite=1&cc=US&l=english`, role: 'Steam', dev: '', isDev: true });
+
+      const steamResList = await Promise.all(
+        steamUrls.map((cfg) => fetch(cfg.url, { headers }).then((r) => (r && r.ok ? r.json() : null)).catch(() => null))
+      );
+      steamResList.forEach((dd, i) => {
+        if (dd && dd.results_html) {
+          const cfg = steamUrls[i];
+          parseSteamHtmlRows(dd.results_html, cfg.role, cfg.dev, cfg.isDev);
+        }
+      });
     } catch (_) {}
   })());
 
@@ -487,7 +508,7 @@ export async function onRequestGet({ request, env }) {
           engine: 'Khác',
           genre: is18 ? 'Visual Novel · 18+' : 'Visual Novel',
           meta: 0,
-          communityRating: vn.rating ? Math.round((Number(vn.rating) / 10) * 10) / 10 : 0,
+          communityRating: vn.rating ? Math.min(5, Math.round((Number(vn.rating) / 20) * 10) / 10) : 0,
           steamReview: devName ? `Dev: ${devName}` : 'VNDB Live',
           year: ym ? ym[1] : '',
           isNsfw: is18,
@@ -605,7 +626,7 @@ export async function onRequestGet({ request, env }) {
     return bScore - aScore;
   });
 
-  const topItems = results.slice(0, 24);
+  const topItems = results.slice(0, 40);
   // Bo sung ten Dev/Studio cho toi da 8 game Steam top dau chua co developer (chi ~80 bytes/app, timeout 900ms)
   const needDev = topItems.filter((it) => it && it.appId && !it.developer).slice(0, 8);
   if (needDev.length) {

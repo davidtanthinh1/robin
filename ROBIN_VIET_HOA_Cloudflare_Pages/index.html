@@ -3243,9 +3243,10 @@
             : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
         return `<span class="px-2 py-0.5 rounded-md border text-[10px] font-black ${cls}">META ${n}</span>`;
       }
-      const cr = Number(communityRating);
-      if (cr > 0) {
-        const tag = /f95/i.test(source) ? 'F95' : (/itch/i.test(source) ? 'Itch' : 'Đánh giá');
+      const crRaw = Number(communityRating);
+      if (crRaw > 0) {
+        const cr = Math.min(5, crRaw > 10 ? (crRaw / 20) : (crRaw > 5 ? (crRaw / 2) : crRaw));
+        const tag = /f95/i.test(source) ? 'F95' : (/itch/i.test(source) ? 'Itch' : (/vndb/i.test(source) ? 'VNDB' : 'Đánh giá'));
         return `<span class="px-2 py-0.5 rounded-md border bg-amber-500/15 text-amber-300 border-amber-400/35 text-[10px] font-black">★ ${cr.toFixed(1)}/5 ${tag}</span>`;
       }
       return '';
@@ -4702,7 +4703,7 @@
           merged.push(it);
         }
       });
-      _editorAutoList = sortSuggestListNewest(merged, rawQuery).slice(0, 24);
+      _editorAutoList = sortSuggestListNewest(merged, rawQuery).slice(0, 40);
       if (!_editorAutoList.length) {
         dd.innerHTML = `<div class="px-4 py-3 text-xs text-muted">Không thấy gợi ý khớp — bạn vẫn có thể tự nhập tay ở các ô bên dưới.</div>`;
         dd.classList.remove('hidden');
@@ -5026,7 +5027,7 @@
     }
 
     const SERIES_TO_DEV = {
-      'persona': 'ATLUS', 'shin megami tensei': 'ATLUS', 'metaphor': 'ATLUS',
+      'persona': 'ATLUS', 'shin megami tensei': 'ATLUS', 'metaphor': 'ATLUS', 'catherine': 'ATLUS', 'soul hackers': 'ATLUS', 'etrian odyssey': 'ATLUS', 'unicorn overlord': 'ATLUS / Vanillaware',
       'resident evil': 'Capcom', 'monster hunter': 'Capcom', 'devil may cry': 'Capcom', 'ace attorney': 'Capcom', "dragon's dogma": 'Capcom',
       'final fantasy': 'Square Enix', 'dragon quest': 'Square Enix', 'nier': 'PlatinumGames / Square Enix', 'octopath': 'Square Enix', 'kingdom hearts': 'Square Enix',
       'trails': 'Nihon Falcom', 'ys': 'Nihon Falcom',
@@ -5097,7 +5098,7 @@
           merged.push(it);
         }
       });
-      _liveVoteList = sortSuggestListNewest(merged, rawQuery).slice(0, 24);
+      _liveVoteList = sortSuggestListNewest(merged, rawQuery).slice(0, 40);
 
       const extFooter = `
         <div class="px-4 py-2.5 bg-surface-2/90 flex flex-wrap items-center justify-between gap-2 text-[11px]">
