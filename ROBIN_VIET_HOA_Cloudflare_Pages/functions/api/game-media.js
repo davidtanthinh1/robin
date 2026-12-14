@@ -1,7 +1,5 @@
 // Cloudflare Pages Function: /api/game-media?appId=<id>&title=<name>&engine=<eng>&source=<src>
-// Lay dung 7-10 anh gameplay/visual cua GAME GOC:
-// - Game Ren'Py / VNDB / F95Zone / Itch.io -> tra VNDB truoc (tranh lay nham game Steam trung ten nhu Eternum EX)
-// - Game Steam/PC -> tra Steam AppDetails (bat buoc khop ten neu chua co appId)
+// Tu dong lay 7-10 anh gameplay/visual + tu dong nhan dien Engine, The loai tieng Viet, Diem SteamSpy & Phan loai 18+
 const toProxy = (u) => {
   if (!u || typeof u !== 'string') return '';
   if (u.startsWith('/api/img-proxy?')) return u;
@@ -9,6 +7,71 @@ const toProxy = (u) => {
 };
 
 const normKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const GENRE_VI = {
+  'action': 'Hành Động',
+  'adventure': 'Phiêu Lưu',
+  'rpg': 'Nhập Vai (RPG)',
+  'action rpg': 'Nhập Vai Hành Động',
+  'jrpg': 'JRPG',
+  'strategy': 'Chiến Thuật',
+  'simulation': 'Mô Phỏng',
+  'indie': 'Indie',
+  'casual': 'Giải Trí',
+  'sports': 'Thể Thao',
+  'racing': 'Đua Xe',
+  'horror': 'Kinh Dị',
+  'survival': 'Sinh Tồn',
+  'visual novel': 'Visual Novel',
+  'puzzle': 'Giải Đố',
+  'platformer': 'Đi Cảnh',
+  'fighting': 'Đối Kháng',
+  'shooter': 'Bắn Súng',
+  'open-world action': 'Hành Động · Thế Giới Mở',
+  'massively multiplayer': 'MMO',
+  'free to play': 'Miễn Phí',
+  'early access': 'Early Access'
+};
+
+function translateGenres(list) {
+  if (!Array.isArray(list) || !list.length) return '';
+  const out = [];
+  for (const raw of list) {
+    const k = String(raw || '').trim().toLowerCase();
+    const mapped = GENRE_VI[k] || String(raw || '').trim();
+    if (mapped && !out.includes(mapped)) out.push(mapped);
+    if (out.length >= 2) break;
+  }
+  return out.join(' · ');
+}
+
+function detectEngineFromSteam(data, spyTags, title) {
+  const blob = [
+    data && data.legal_notice,
+    data && data.about_the_game,
+    data && data.short_description,
+    data && data.pc_requirements && data.pc_requirements.minimum,
+    Array.isArray(data && data.developers) ? data.developers.join(' ') : '',
+    Array.isArray(data && data.publishers) ? data.publishers.join(' ') : '',
+    title
+  ].filter(Boolean).join(' ');
+  const low = blob.toLowerCase();
+  const tagKeys = spyTags && typeof spyTags === 'object' ? Object.keys(spyTags).map((x) => x.toLowerCase()) : [];
+
+  if (tagKeys.includes('rpgmaker') || /rpg\s*maker/i.test(blob)) return 'RPG Maker';
+  if (/ren'?py/i.test(blob)) return "Ren'Py";
+  if (/kirikiri/i.test(blob)) return 'KiriKiri';
+  if (/re\s*engine/i.test(blob) || (low.includes('capcom') && /resident evil|monster hunter|devil may cry 5|dragon'?s dogma 2|kunitsu-gami|street fighter 6|pragmata|onimusha/i.test(low))) return 'RE Engine';
+  if (/unreal\s*engine\s*5|\bue\s*5\b/i.test(blob)) return 'UE5';
+  if (/unreal\s*engine\s*4|\bue\s*4\b/i.test(blob)) return 'UE4';
+  if (/unreal\s*engine|unreal®/i.test(blob)) {
+    const rel = String((data && data.release_date && data.release_date.date) || '');
+    const yr = (rel.match(/\b(20\d{2})\b/) || [])[1];
+    return (yr && Number(yr) >= 2024) ? 'UE5' : 'UE4';
+  }
+  if (/\bunity\b|made with unity|unity technologies/i.test(blob)) return 'Unity';
+  return '';
+}
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
@@ -25,13 +88,17 @@ export async function onRequestGet({ request, env }) {
   let screenshots = [];
   let meta = 0;
   let genre = '';
+  let detectedEngine = '';
   let isNsfw = false;
   let steamReview = '';
   let communityRating = 0;
 
-  // F95Zone Live da tra san toi da 10 anh gameplay/visual tu search-games.js -> khong ghi de bang 1 anh VNDB
+  // F95Zone Live da tra san toi da 10 anh gameplay/visual tu search-games.js -> giu nguyen 10 anh & bat 18+
   if (source === 'f95zone live') {
-    return Response.json({ appId: '', screenshots: [], meta: 0, genre: '', isNsfw: true }, { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json(
+      { appId: '', screenshots: [], meta: 0, genre: '', engine: '', isNsfw: true, steamReview: '', communityRating: 0 },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 
   const preferVndb = engine.includes('ren') || engine.includes('kirikiri') || source.includes('f95') || source.includes('vndb') || source.includes('itch');
@@ -75,16 +142,16 @@ export async function onRequestGet({ request, env }) {
         }
       }
       if (preferVndb) isNsfw = true;
+      if (!genre) genre = isNsfw ? 'Visual Novel · 18+' : 'Visual Novel';
+      if (!detectedEngine && preferVndb) detectedEngine = "Ren'Py";
     } catch (_) {}
   };
 
   try {
-    // 1. Neu la game Ren'Py / F95Zone / VNDB -> uu tien lay anh tu VNDB (dung game goc 100%)
     if (preferVndb && !appId) {
       await fetchFromVndb();
     }
 
-    // 2. Neu chua co anh va chua co appId -> tra Steam Store NHUNG phai khop dung ten game
     if (!screenshots.length && !appId && title && !preferVndb) {
       const sr = await fetch(
         `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(title)}&l=english&cc=US`,
@@ -104,17 +171,18 @@ export async function onRequestGet({ request, env }) {
       }
     }
 
-    // 3. Lay 7-10 anh thumbnail HD tu Steam AppDetails
     if (!screenshots.length && appId) {
-      const ar = await fetch(
-        `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&l=english`,
-        { headers }
-      );
-      if (ar.ok) {
+      const [ar, spyRes] = await Promise.all([
+        fetch(`https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&l=english`, { headers }).catch(() => null),
+        fetch(`https://steamspy.com/api.php?request=appdetails&appid=${encodeURIComponent(appId)}`, { headers }).catch(() => null)
+      ]);
+
+      let data = null;
+      if (ar && ar.ok) {
         const ad = await ar.json();
         const entry = ad && ad[appId];
         if (entry && entry.success && entry.data) {
-          const data = entry.data;
+          data = entry.data;
           const seen = new Set();
           const pushImg = (u) => {
             if (!u || typeof u !== 'string' || seen.has(u)) return;
@@ -132,19 +200,18 @@ export async function onRequestGet({ request, env }) {
             meta = Number(data.metacritic.score) || 0;
           }
           if (Array.isArray(data.genres) && data.genres.length) {
-            genre = data.genres.slice(0, 2).map((g) => g.description).filter(Boolean).join(' · ');
+            genre = translateGenres(data.genres.map((g) => g.description));
           }
-          if (data.required_age && Number(data.required_age) >= 18) {
-            const desc = data.content_descriptors && Array.isArray(data.content_descriptors.ids) ? data.content_descriptors.ids : [];
-            if (desc.includes(3) || desc.includes(4)) isNsfw = true;
-          }
+          const descIds = data.content_descriptors && Array.isArray(data.content_descriptors.ids) ? data.content_descriptors.ids : [];
+          if (descIds.includes(3) || descIds.includes(4)) isNsfw = true;
         }
       }
-      // Lay them diem danh gia nguoi choi Steam (SteamSpy) cho moi game Indie/AAA chua co Metascore
-      try {
-        const spyRes = await fetch(`https://steamspy.com/api.php?request=appdetails&appid=${encodeURIComponent(appId)}`, { headers });
-        if (spyRes.ok) {
+
+      let spyTags = null;
+      if (spyRes && spyRes.ok) {
+        try {
           const spy = await spyRes.json();
+          spyTags = spy && spy.tags;
           const pos = Number(spy && spy.positive) || 0;
           const neg = Number(spy && spy.negative) || 0;
           const tot = pos + neg;
@@ -158,16 +225,27 @@ export async function onRequestGet({ request, env }) {
             steamReview = `${pct}% ${lbl} (${tot.toLocaleString('en-US')} đánh giá Steam)`;
             if (!meta) communityRating = Math.round((pct / 20) * 10) / 10;
           }
-        }
-      } catch (_) {}
+          if (spyTags && typeof spyTags === 'object') {
+            const tLow = Object.keys(spyTags).map((k) => k.toLowerCase());
+            if (tLow.some((k) => ['hentai', 'nsfw', 'sexual content', 'adult only', 'eroge'].includes(k))) {
+              isNsfw = true;
+            }
+            if (!genre) {
+              const topTags = Object.keys(spyTags).slice(0, 2);
+              genre = translateGenres(topTags);
+            }
+          }
+        } catch (_) {}
+      }
+
+      detectedEngine = detectEngineFromSteam(data, spyTags, title);
+      if (isNsfw && genre && !genre.includes('18+')) genre = `${genre} · 18+`;
     }
 
-    // 4. Neu van chua co anh -> thu VNDB
     if (!screenshots.length && !preferVndb) {
       await fetchFromVndb();
     }
 
-    // 5. Fallback RAWG neu co key
     if (screenshots.length < 4 && env && env.RAWG_API_KEY && title) {
       const rr = await fetch(
         `https://api.rawg.io/api/games?key=${encodeURIComponent(env.RAWG_API_KEY)}&search=${encodeURIComponent(title)}&page_size=1`,
@@ -193,7 +271,7 @@ export async function onRequestGet({ request, env }) {
           }
           if (!meta && g.metacritic) meta = Number(g.metacritic) || 0;
           if (!genre && Array.isArray(g.genres) && g.genres.length) {
-            genre = g.genres.slice(0, 2).map((x) => x.name).filter(Boolean).join(' · ');
+            genre = translateGenres(g.genres.map((x) => x.name));
           }
         }
       }
@@ -206,6 +284,7 @@ export async function onRequestGet({ request, env }) {
       screenshots: screenshots.slice(0, 10),
       meta,
       genre,
+      engine: detectedEngine,
       isNsfw,
       steamReview,
       communityRating

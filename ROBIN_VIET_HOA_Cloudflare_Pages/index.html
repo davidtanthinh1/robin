@@ -679,7 +679,7 @@
       view: 'home', prevView: 'home', selectedGameId: '', selectedArticleId: '', heroIndex: 0, heroAutoPlay: true,
       lang: 'vi', editMode: false, searchQuery: '',
       homeGenre: 'ALL', homeSort: 'newest', homePage: 1, pageSize: 12,
-      libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', proposeEngine: 'UE5', proposeSelected: null, proposeNsfw: false, nsfwRevealed: {},
+      libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', voteNsfwFilter: 'all', proposeEngine: 'UE5', proposeSelected: null, proposeNsfw: false, nsfwRevealed: {},
       detailTab: 'overview', detailMediaIdx: 0, detailShowVideo: false,
       ui: embedded.ui ? Object.assign(createDefaultUi(), embedded.ui) : createDefaultUi(),
       games: Array.isArray(embedded.games) ? embedded.games : createDefaultGames(),
@@ -2211,6 +2211,7 @@
       const filtered = allVotes
         .filter((v) => state.voteEngineFilter === 'ALL' || (v.engine || 'Khác') === state.voteEngineFilter)
         .filter((v) => state.voteStatusFilter === 'all' || (v.status || 'voting') === state.voteStatusFilter)
+        .filter((v) => state.voteNsfwFilter === 'all' || (state.voteNsfwFilter === 'nsfw' ? isVoteItemNsfw(v) : !isVoteItemNsfw(v)))
         .sort((a, b) => (b.votes || 0) - (a.votes || 0));
 
       const statusMeta = {
@@ -2326,15 +2327,35 @@
               ` : ''}
             </div>
 
-            <div class="space-y-2">
-              <div class="text-xs font-bold text-muted">Chọn Engine game:</div>
-              <div class="flex flex-wrap gap-1.5">
-                ${VOTE_ENGINES.map((eng) => `
-                  <button type="button" data-propose-engine="${escapeHtml(eng)}"
-                    class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${state.proposeEngine === eng ? 'chip-active' : 'bg-surface-2 border-subtle text-slate-300 hover:border-strong'}">
-                    ${escapeHtml(eng)}
-                  </button>
-                `).join('')}
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div class="space-y-2">
+                <div class="text-xs font-bold text-muted">Engine game <span class="font-normal text-[11px] text-slate-400">(tự nhận diện khi chọn game)</span>:</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${VOTE_ENGINES.map((eng) => `
+                    <button type="button" data-propose-engine="${escapeHtml(eng)}"
+                      class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${state.proposeEngine === eng ? 'chip-active' : 'bg-surface-2 border-subtle text-slate-300 hover:border-strong'}">
+                      ${escapeHtml(eng)}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="space-y-2 shrink-0">
+                <div class="text-xs font-bold text-muted">Phân loại:</div>
+                <div class="flex items-center gap-1.5">
+                  ${(() => {
+                    const is18 = !!(state.proposeNsfw || (sel && isVoteItemNsfw(sel)));
+                    return `
+                      <button type="button" data-set-propose-nsfw="0"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${!is18 ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300' : 'bg-surface-2 border-subtle text-slate-300 hover:border-strong'}">
+                        🎮 Game thường
+                      </button>
+                      <button type="button" data-set-propose-nsfw="1"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${is18 ? 'bg-rose-500/20 border-rose-400/60 text-rose-300' : 'bg-surface-2 border-subtle text-slate-300 hover:border-strong'}">
+                        🔞 Game 18+
+                      </button>
+                    `;
+                  })()}
+                </div>
               </div>
             </div>
 
@@ -2367,6 +2388,15 @@
                 <button type="button" data-vote-st-filter="${st.k}" class="px-2.5 py-1.5 rounded-lg font-bold border ${state.voteStatusFilter === st.k ? 'bg-surface-2 border-amber-400 text-amber-300' : 'bg-surface border-subtle text-muted hover:text-white'}">${st.l}</button>
               `).join('')}
             </div>
+            <div class="flex items-center gap-1.5 text-xs">
+              ${[
+                { k: 'all', l: 'Mọi phân loại' },
+                { k: 'sfw', l: '🎮 Game thường' },
+                { k: 'nsfw', l: '🔞 Game 18+' }
+              ].map((nf) => `
+                <button type="button" data-vote-nsfw-filter="${nf.k}" class="px-2.5 py-1.5 rounded-lg font-bold border ${state.voteNsfwFilter === nf.k ? (nf.k === 'nsfw' ? 'bg-rose-500/20 border-rose-400 text-rose-300' : 'bg-surface-2 border-amber-400 text-amber-300') : 'bg-surface border-subtle text-muted hover:text-white'}">${nf.l}</button>
+              `).join('')}
+            </div>
           </div>
 
           <!-- LEADERBOARD -->
@@ -2389,6 +2419,7 @@
                           <h3 class="text-sm sm:text-base font-extrabold text-white">${escapeHtml(v.title)}</h3>
                           <span class="px-2 py-0.5 rounded-md border text-[10px] font-bold ${sm.cls}">${sm.label}</span>
                           <span class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300 text-[10px] font-bold">${escapeHtml(v.engine || 'Khác')}</span>
+                          ${isVoteItemNsfw(v) ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-rose-300 text-[10px] font-extrabold">🔞 18+</span>` : ''}
                           ${metaBadgeHtml(v.meta, v.communityRating, v.source)}
                         </div>
                         <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -2862,6 +2893,8 @@
           });
           state.proposeSelected = picked;
           state.proposeEngine = VOTE_ENGINES.includes(item.engine) ? item.engine : 'Khác';
+          state.proposeNsfw = isVoteItemNsfw(item);
+          delete state.nsfwRevealed['__propose__'];
           render();
           if (IS_CLOUD_HOSTED) {
             const qs = (picked.appId ? `appId=${encodeURIComponent(picked.appId)}&` : '')
@@ -2876,10 +2909,16 @@
                 if (d) {
                   if (Array.isArray(d.screenshots) && d.screenshots.length) state.proposeSelected.screenshots = d.screenshots.slice(0, 10);
                   if (typeof d.isNsfw === 'boolean') { state.proposeSelected.isNsfw = d.isNsfw; state.proposeNsfw = d.isNsfw; }
+                  if (d.engine && VOTE_ENGINES.includes(d.engine) && (!state.proposeSelected.engine || state.proposeSelected.engine === 'Khác')) {
+                    state.proposeSelected.engine = d.engine;
+                    state.proposeEngine = d.engine;
+                  }
                   if (d.meta && !state.proposeSelected.meta) state.proposeSelected.meta = d.meta;
                   if (d.steamReview) state.proposeSelected.steamReview = d.steamReview;
                   if (d.communityRating && !state.proposeSelected.meta && !state.proposeSelected.communityRating) state.proposeSelected.communityRating = d.communityRating;
-                  if (d.genre && state.proposeSelected.genre === 'Steam Game') state.proposeSelected.genre = d.genre;
+                  if (d.genre && (!state.proposeSelected.genre || state.proposeSelected.genre === 'Steam Game' || state.proposeSelected.genre === 'PC Game' || state.proposeSelected.genre === 'Game Steam')) {
+                    state.proposeSelected.genre = d.genre;
+                  }
                 }
                 render();
               })
@@ -2917,6 +2956,17 @@
 
       const vsf = e.target.closest('[data-vote-st-filter]');
       if (vsf) { state.voteStatusFilter = vsf.getAttribute('data-vote-st-filter'); render(); return; }
+
+      const vnf = e.target.closest('[data-vote-nsfw-filter]');
+      if (vnf) { state.voteNsfwFilter = vnf.getAttribute('data-vote-nsfw-filter'); render(); return; }
+
+      const setNsfw = e.target.closest('[data-set-propose-nsfw]');
+      if (setNsfw) {
+        state.proposeNsfw = setNsfw.getAttribute('data-set-propose-nsfw') === '1';
+        if (state.proposeSelected) state.proposeSelected.isNsfw = state.proposeNsfw;
+        render();
+        return;
+      }
 
       const cycVote = e.target.closest('[data-cycle-vote-status]');
       if (cycVote && !IS_LOCKED_PUBLIC) {
