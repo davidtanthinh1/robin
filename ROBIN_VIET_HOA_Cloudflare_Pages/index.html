@@ -3255,11 +3255,21 @@
                   <div class="robin-reader-body">${bodyHtml}</div>
                 ` : `
                   <div class="space-y-4">
-                    <p class="text-sm text-slate-300 leading-relaxed">${escapeHtml(excerpt || 'Chưa trích xuất được nội dung chi tiết từ trang nguồn.')}</p>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-bold text-emerald-300">
+                      <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                      <span>Tóm tắt chọn lọc · Nguồn: ${escapeHtml((cached && cached.sourceLabel) || item.source || 'Trang gốc')}</span>
+                    </div>
+                    <p class="text-sm sm:text-base text-slate-200 leading-relaxed">${escapeHtml(excerpt || 'Bấm nút bên dưới để đọc nội dung đầy đủ từ trang gốc.')}</p>
                     ${cached && cached.error ? `<p class="text-xs text-amber-300/90">${escapeHtml(cached.error)}</p>` : ''}
-                    <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="btn-accent inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold">
-                      <span>Xem đầy đủ tại nguồn gốc</span> <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-                    </a>
+                    <div class="pt-2 flex flex-wrap items-center gap-3">
+                      <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="btn-accent inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold shadow-lg">
+                        <span>Đọc bài đầy đủ tại ${escapeHtml((cached && cached.sourceLabel) || item.source || 'trang gốc')}</span>
+                        <i data-lucide="external-link" class="w-4 h-4"></i>
+                      </a>
+                    </div>
+                    <p class="text-[11px] text-muted pt-2 border-t border-[#1e232e]">
+                      ROBIN VIỆT HÓA chỉ hiển thị tóm tắt để tôn trọng bản quyền tác giả. Bạn có thể bấm nút trên để đọc toàn văn tại trang gốc, hoặc bình luận trao đổi ngay bên dưới.
+                    </p>
                   </div>
                 `}
               </div>

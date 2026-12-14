@@ -334,40 +334,24 @@ async function handleDetailRequest(url, env) {
         const authorM = html.match(/class="[^"]*article-header__bylines[^"]*"[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i)
           || html.match(/<meta[^>]+name="author"[^>]+content="([^"]+)"/i);
 
-        // Lay toan bo cac khoi article-body trong <article class="article">
+        // Chi lay metadata & tom tat ngan (og:description) de ton trong ban quyen Vietgame.asia
         const artM = html.match(/<article[^>]*class="[^"]*\barticle\b[^"]*"[^>]*>([\s\S]*?)<\/article>/i);
         const artScope = artM ? artM[1] : html;
-
-        // Xoa header, hero, quang cao, author-card trong article scope de giu nguyen than bai
-        let bodyRaw = artScope
-          .replace(/<header[^>]*class="[^"]*article-header[^"]*"[^>]*>[\s\S]*?<\/header>/gi, '')
-          .replace(/<div[^>]*class="[^"]*article-header[^"]*"[^>]*>[\s\S]*?<\/div>/gi, '')
-          .replace(/<figure[^>]*class="[^"]*article-hero[^"]*"[^>]*>[\s\S]*?<\/figure>/gi, '')
-          .replace(/<div[^>]*class="[^"]*article-hero[^"]*"[^>]*>[\s\S]*?<\/div>/gi, '')
-          .replace(/<section[^>]*class="[^"]*author-card[^"]*"[^>]*>[\s\S]*?<\/section>/gi, '');
-
-        // Neu co nhieu khoi article-body, gop lai sach se
-        const bodyChunks = [...artScope.matchAll(/<div[^>]*class="[^"]*article-body[^"]*"[^>]*>([\s\S]*?)<\/div>(?=\s*(?:<div[^>]*class="[^"]*(?:ad-banner|article-body)|<section|<footer|<\/article))/gi)]
-          .map((x) => x[1]);
-        if (bodyChunks.length) {
-          bodyRaw = bodyChunks.join('\n');
-        }
-
-        const cleaned = sanitizeReaderHtml(bodyRaw, targetUrl);
         const coverRaw = ogImgM ? normVietgameImg(ogImgM[1]) : '';
         const tags = [...artScope.matchAll(/<a[^>]+href="\/tag\/[^"]+"[^>]*>([\s\S]*?)<\/a>/gi)]
           .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 8);
 
         return Response.json({
-          kind: 'article',
+          kind: 'summary_only',
+          sourceLabel: 'Vietgame.asia',
           title: cleanVietgameTitle(stripHtml(ogTitleM ? ogTitleM[1] : '')),
           cover: coverRaw ? toProxy(coverRaw) : '',
           excerpt: ogDescM ? decodeEntities(ogDescM[1]) : '',
           author: authorM ? stripHtml(authorM[1]) : 'Vietgame.asia',
           date: timeM ? (stripHtml(timeM[2]) || fmtDateVi(timeM[1])) : '',
           sourceUrl: targetUrl,
-          bodyHtml: cleaned.html,
-          images: cleaned.images.slice(0, 12),
+          bodyHtml: '',
+          images: [],
           meta: { tags }
         }, { headers: { 'Cache-Control': 'public, max-age=600' } });
       }
@@ -432,32 +416,18 @@ async function handleDetailRequest(url, env) {
         || html.match(/<meta[^>]+name="description"[^>]+content="([^"]+)"/i);
       const ogImgM = html.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i);
 
-      let bodyRaw = '';
-      if (parsedHost.includes('f95zone.to')) {
-        const bbM = html.match(/<div class="bbWrapper">([\s\S]*?)<\/div>\s*<div class="js-selectToQuoteEnd">/i)
-          || html.match(/<div class="bbWrapper">([\s\S]*?)<\/div>/i);
-        if (bbM) bodyRaw = bbM[1];
-      } else if (parsedHost.includes('itch.io')) {
-        const itM = html.match(/<div[^>]+class="[^"]*formatted_description[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
-        if (itM) bodyRaw = itM[1];
-      } else if (parsedHost.includes('dlsite.com')) {
-        const dlM = html.match(/<div[^>]+class="[^"]*work_parts_container[^"]*"[^>]*>([\s\S]*?)<\/div>/i)
-          || html.match(/<div[^>]+itemprop="description"[^>]*>([\s\S]*?)<\/div>/i);
-        if (dlM) bodyRaw = dlM[1];
-      }
-
-      const cleaned = bodyRaw ? sanitizeReaderHtml(bodyRaw, targetUrl) : { html: '', images: [] };
       const coverUrl = ogImgM ? decodeEntities(ogImgM[1]) : '';
       return Response.json({
-        kind: 'generic',
+        kind: 'summary_only',
+        sourceLabel: parsedHost.replace(/^www\./, ''),
         title: stripHtml(ogTitleM ? ogTitleM[1] : ''),
         cover: coverUrl ? toProxy(coverUrl.startsWith('//') ? 'https:' + coverUrl : coverUrl) : '',
         excerpt: ogDescM ? decodeEntities(ogDescM[1]) : '',
-        author: parsedHost,
+        author: parsedHost.replace(/^www\./, ''),
         date: '',
         sourceUrl: targetUrl,
-        bodyHtml: cleaned.html || (ogDescM ? `<p>${decodeEntities(ogDescM[1])}</p>` : ''),
-        images: cleaned.images.slice(0, 10),
+        bodyHtml: '',
+        images: [],
         meta: {}
       }, { headers: { 'Cache-Control': 'public, max-age=300' } });
     }
