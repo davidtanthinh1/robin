@@ -819,9 +819,10 @@ export async function onRequestGet({ request, env }) {
       await fetchFromVndb(false);
     }
 
-    if (!screenshots.length && !appId && title && !preferVndb) {
+    if (screenshots.length < 4 && !appId && title && !preferVndb) {
       const baseTitle = title
-        .replace(/\s*\b(resynced|re:?boot|reload|royal|golden|remake|hd\s*remaster|remastered|definitive\s*edition|complete\s*edition|goty|game\s*of\s*the\s*year|director'?s\s*cut|anniversary\s*edition)\b/gi, '')
+        .replace(/\s*[:\-–—]?\s*\b(gold|ultimate|deluxe|collector'?s?|special|standard|enhanced|expanded|platinum|legendary|royal|golden|definitive|complete|goty|game\s*of\s*the\s*year|director'?s?\s*cut|anniversary|remake|hd\s*remaster|remastered|resynced|re:?boot|reload)(?:\s+(?:edition|cut|version|collection|bundle))?\b/gi, '')
+        .replace(/[:\-–—\s]+$/g, '')
         .replace(/\s+/g, ' ')
         .trim();
       const tKey = normKey(title);
@@ -841,11 +842,11 @@ export async function onRequestGet({ request, env }) {
           const xk = normKey(x.name);
           if (xk.startsWith(tKey)) {
             const tail = xk.slice(tKey.length);
-            return tail.length <= 14 || EDITION_SUFFIX_RE.test(tail);
+            return tKey.length >= 8 || tail.length <= 20 || EDITION_SUFFIX_RE.test(tail);
           }
           if (bKey.length >= 6 && xk.startsWith(bKey)) {
             const tail = xk.slice(bKey.length);
-            return tail.length <= 14 || EDITION_SUFFIX_RE.test(tail);
+            return bKey.length >= 8 || tail.length <= 20 || EDITION_SUFFIX_RE.test(tail);
           }
           return false;
         });
@@ -855,8 +856,10 @@ export async function onRequestGet({ request, env }) {
         });
         const containsMatch = items.find((x) => {
           const xk = normKey(x.name);
-          return (xk.includes(tKey) && xk.length <= tKey.length + 24)
-            || (bKey.length >= 6 && xk.includes(bKey) && xk.length <= bKey.length + 24);
+          return (tKey.length >= 8 && xk.includes(tKey))
+            || (bKey.length >= 8 && xk.includes(bKey))
+            || (xk.includes(tKey) && xk.length <= tKey.length + 32)
+            || (bKey.length >= 6 && xk.includes(bKey) && xk.length <= bKey.length + 32);
         });
         const picked = exact || editionMatch || reversePrefix || containsMatch;
         return (picked && picked.id) ? String(picked.id) : '';
@@ -868,7 +871,7 @@ export async function onRequestGet({ request, env }) {
       }
     }
 
-    if (!screenshots.length && appId) {
+    if (screenshots.length < 4 && appId) {
       const [ar, spyRes, cmdRes, newsRes] = await Promise.all([
         fetch(`https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&l=english`, { headers }).catch(() => null),
         fetch(`https://steamspy.com/api.php?request=appdetails&appid=${encodeURIComponent(appId)}`, { headers }).catch(() => null),
