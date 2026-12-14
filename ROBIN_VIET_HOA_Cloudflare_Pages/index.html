@@ -3674,9 +3674,10 @@
       const key = metric === 'download' ? 'downloads' : 'views';
       if (metric === 'view') {
         try {
-          const sk = 'robin_viewed_' + g.id;
-          if (sessionStorage.getItem(sk)) return;
-          sessionStorage.setItem(sk, '1');
+          const lk = 'robin_viewed_ts_' + g.id;
+          const prevTs = Number(localStorage.getItem(lk) || '0');
+          if (prevTs && (Date.now() - prevTs) < (24 * 60 * 60 * 1000)) return;
+          localStorage.setItem(lk, String(Date.now()));
         } catch (_) {}
       }
       const cur = getGameMetricCounts(g);
@@ -9013,7 +9014,7 @@
 
       syncCloudUserProfile();
       pollAdminNotifications();
-      setInterval(() => { if (!document.hidden) pollAdminNotifications(); }, 15000);
+      setInterval(() => { if (!document.hidden && !IS_LOCKED_PUBLIC) pollAdminNotifications(); }, 90000);
       document.addEventListener('visibilitychange', () => { if (!document.hidden) pollAdminNotifications(); });
 
       const inboxMarkBtn = document.getElementById('inboxMarkAllReadBtn');
@@ -10036,17 +10037,20 @@
       }
     } catch (_) {}
 
-    // Tai du lieu Runtime moi nhat tu Cloudflare KV ngay khi mo trang + tu dong kiem tra cap nhat moi moi 45 giay / khi quay lai tab
+    // Tai du lieu Runtime moi nhat tu Cloudflare KV ngay khi mo trang + tu dong kiem tra dinh ky (toi uu tiet kiem quota KV)
     if (IS_CLOUD_HOSTED) {
+      let _lastBgSyncAt = Date.now();
       syncRuntimeSiteData(true);
       setInterval(() => {
         if (!document.hidden) {
+          _lastBgSyncAt = Date.now();
           syncRuntimeSiteData(false);
           syncCloudCommunity();
         }
-      }, 45000);
+      }, 300000);
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) {
+        if (!document.hidden && (Date.now() - _lastBgSyncAt) > 60000) {
+          _lastBgSyncAt = Date.now();
           syncRuntimeSiteData(false);
           syncCloudCommunity();
         }

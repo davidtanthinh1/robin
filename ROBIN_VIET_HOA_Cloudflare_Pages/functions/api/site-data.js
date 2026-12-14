@@ -112,12 +112,20 @@ export async function onRequestPost({ request, env }) {
       newsCount: news.length
     };
 
-    await Promise.all([
-      env.ROBIN_KV.put('site_games', gamesJson),
-      env.ROBIN_KV.put('site_news', newsJson),
-      env.ROBIN_KV.put('site_ui', uiJson),
-      env.ROBIN_KV.put('site_meta', JSON.stringify(meta))
+    // Chi ghi KV nhung muc thuc su thay doi (tiet kiem 50-75% luot ghi Free Tier)
+    const [prevGames, prevNews, prevUi] = await Promise.all([
+      env.ROBIN_KV.get('site_games').catch(() => null),
+      env.ROBIN_KV.get('site_news').catch(() => null),
+      env.ROBIN_KV.get('site_ui').catch(() => null)
     ]);
+    const writes = [];
+    if (prevGames !== gamesJson) writes.push(env.ROBIN_KV.put('site_games', gamesJson));
+    if (prevNews !== newsJson) writes.push(env.ROBIN_KV.put('site_news', newsJson));
+    if (prevUi !== uiJson) writes.push(env.ROBIN_KV.put('site_ui', uiJson));
+    if (writes.length > 0) {
+      writes.push(env.ROBIN_KV.put('site_meta', JSON.stringify(meta)));
+      await Promise.all(writes);
+    }
 
     return jsonResp({
       ok: true,

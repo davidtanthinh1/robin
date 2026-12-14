@@ -147,25 +147,28 @@ export async function onRequestGet({ request, env }) {
   const user = foundId && users[foundId] ? users[foundId] : null;
 
   if (user) {
-    let dirty = false;
+    let dirtyIp = false;
+    let dirtyDev = false;
     if (ident.deviceId && devIdx[ident.deviceId] !== user.id) {
       devIdx[ident.deviceId] = user.id;
-      dirty = true;
+      dirtyDev = true;
     }
     if (ipIdx[ident.ipHash] !== user.id) {
       ipIdx[ident.ipHash] = user.id;
-      dirty = true;
+      dirtyIp = true;
     }
-    user.lastSeen = new Date().toISOString();
-    user.device = ident.device;
-    user.ipMasked = ident.ipMasked;
-    users[user.id] = user;
-    const saves = [env.ROBIN_KV.put('users_registry', JSON.stringify(users))];
-    if (dirty) {
-      saves.push(env.ROBIN_KV.put('user_ip_index', JSON.stringify(ipIdx)));
-      saves.push(env.ROBIN_KV.put('user_dev_index', JSON.stringify(devIdx)));
+    const lastMs = user.lastSeen ? new Date(user.lastSeen).getTime() : 0;
+    const staleLastSeen = !lastMs || (Date.now() - lastMs) > (6 * 60 * 60 * 1000);
+    if (dirtyIp || dirtyDev || staleLastSeen) {
+      user.lastSeen = new Date().toISOString();
+      user.device = ident.device;
+      user.ipMasked = ident.ipMasked;
+      users[user.id] = user;
+      const saves = [env.ROBIN_KV.put('users_registry', JSON.stringify(users))];
+      if (dirtyIp) saves.push(env.ROBIN_KV.put('user_ip_index', JSON.stringify(ipIdx)));
+      if (dirtyDev) saves.push(env.ROBIN_KV.put('user_dev_index', JSON.stringify(devIdx)));
+      await Promise.all(saves);
     }
-    await Promise.all(saves);
   }
 
   return Response.json({
