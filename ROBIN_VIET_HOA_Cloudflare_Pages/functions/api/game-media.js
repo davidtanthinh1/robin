@@ -832,16 +832,19 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const url = new URL(request.url);
   const skipCache = url.searchParams.get('refresh') === '1';
   const cache = (typeof caches !== 'undefined' && caches.default) ? caches.default : null;
-  const cacheKey = new Request(url.toString(), { method: 'GET' });
+  const cacheUrl = new URL(url.toString());
+  cacheUrl.searchParams.set('_cv', '4');
+  const cacheKey = new Request(cacheUrl.toString(), { method: 'GET' });
   if (cache && !skipCache) {
     const cached = await cache.match(cacheKey).catch(() => null);
     if (cached) return cached;
   }
   const sendCachedJson = (payload) => {
+    const shotCount = (payload && Array.isArray(payload.screenshots)) ? payload.screenshots.length : 0;
     const resp = Response.json(payload, {
-      headers: { 'Cache-Control': 'public, max-age=1800, s-maxage=43200' }
+      headers: { 'Cache-Control': shotCount >= 3 ? 'public, max-age=1800, s-maxage=43200' : 'no-store' }
     });
-    if (cache && payload && Array.isArray(payload.screenshots) && payload.screenshots.length) {
+    if (cache && shotCount >= 3) {
       const pPut = cache.put(cacheKey, resp.clone()).catch(() => {});
       if (typeof waitUntil === 'function') waitUntil(pPut);
     }
@@ -1370,7 +1373,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
 
     if (screenshots.length < 4 && appId) {
       const [ar, revRes, spyRes, cmdRes, newsRes, storePageRes, pcgwEngine] = await Promise.all([
-        fetch(`https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&l=english`, { headers }).catch(() => null),
+        fetch(`https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&l=english&cc=US`, { headers }).catch(() => null),
         fetch(`https://store.steampowered.com/appreviews/${encodeURIComponent(appId)}?json=1&language=all&purchase_type=all&num_per_page=0`, { headers }).catch(() => null),
         fetch(`https://steamspy.com/api.php?request=appdetails&appid=${encodeURIComponent(appId)}`, { headers }).catch(() => null),
         fetch(`https://api.steamcmd.net/v1/info/${encodeURIComponent(appId)}`, { headers }).catch(() => null),
@@ -1593,6 +1596,45 @@ export async function onRequestGet({ request, env, waitUntil }) {
           }
           if (steamPageTags.some((t) => ['hentai', 'nsfw', 'adult only', 'eroge'].includes(t.toLowerCase()))) {
             isNsfw = true;
+          }
+          // Fallback cuc manh khi Steam appdetails API bi rate-limit tren IP Cloudflare: rut truc tiep 15 anh HD + Trailer + Header tu HTML trang Steam!
+          if (screenshots.length < 4) {
+            const seenHash = new Set();
+            const hdrUrl = `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`;
+            if (!coverUrl) coverUrl = toProxy(hdrUrl);
+            if (!screenshots.includes(toProxy(hdrUrl))) screenshots.push(toProxy(hdrUrl));
+            const ssRe = /https?:\/\/[^"'\s<>]*steamstatic\.com\/[^"'\s<>]*?\/apps\/\d+\/(ss_[a-f0-9]{20,})(?:\.[0-9]+x[0-9]+)?\.(jpg|png)/gi;
+            let ssm;
+            while ((ssm = ssRe.exec(spHtml)) !== null && screenshots.length < 15) {
+              const ssHash = ssm[1];
+              const ext = ssm[2] || 'jpg';
+              if (seenHash.has(ssHash)) continue;
+              seenHash.add(ssHash);
+              const fullUrl = `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appId}/${ssHash}.1920x1080.${ext}`;
+              screenshots.push(toProxy(fullUrl));
+            }
+            if (seenHash.size > 0) {
+              addSrc('Steam');
+              if (!storeUrl) storeUrl = `https://store.steampowered.com/app/${appId}`;
+              addDevLink(storeUrl, 'Steam Store');
+            }
+          }
+          if (!trailerUrl) {
+            const trM = spHtml.match(/data-(?:mp4-hd-source|mp4-source|webm-hd-source|hls-source)="([^"]+)"/i);
+            if (trM && trM[1]) trailerUrl = trM[1].replace(/&amp;/g, '&');
+          }
+          if (!steamReview) {
+            const rvM = spHtml.match(/data-tooltip-html="(\d+)%\s+of\s+the\s+([\d,]+)\s+user\s+reviews/i);
+            if (rvM) {
+              const pct = Number(rvM[1]) || 0;
+              const tot = Number(rvM[2].replace(/,/g, '')) || 0;
+              if (tot > 0) {
+                steamPct = pct;
+                const lbl = mapSteamReviewDescVi('', pct, tot);
+                steamReview = `${pct}% ${lbl} (${tot.toLocaleString('en-US')} đánh giá Steam)`;
+                addSrc('Steam Reviews');
+              }
+            }
           }
         } catch (_) {}
       }
