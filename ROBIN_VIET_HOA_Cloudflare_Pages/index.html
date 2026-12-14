@@ -677,7 +677,7 @@
       view: 'home', prevView: 'home', selectedGameId: '', selectedArticleId: '', heroIndex: 0, heroAutoPlay: true,
       lang: 'vi', editMode: false, searchQuery: '',
       homeGenre: 'ALL', homeSort: 'newest', homePage: 1, pageSize: 12,
-      libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', proposeEngine: 'UE5', proposeSelected: null,
+      libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', proposeEngine: 'UE5', proposeSelected: null, proposeNsfw: false, nsfwRevealed: {},
       detailTab: 'overview', detailMediaIdx: 0, detailShowVideo: false,
       ui: embedded.ui ? Object.assign(createDefaultUi(), embedded.ui) : createDefaultUi(),
       games: Array.isArray(embedded.games) ? embedded.games : createDefaultGames(),
@@ -801,6 +801,15 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function isVoteItemNsfw(it) {
+      if (!it) return false;
+      if (it.isNsfw === true) return true;
+      if (it.isNsfw === false) return false;
+      const eng = String(it.engine || '').toLowerCase();
+      const srcStr = String(it.source || '').toLowerCase();
+      return eng.includes('ren') || srcStr.includes('f95') || srcStr.includes('vndb');
     }
 
     function formatInlineMd(s) {
@@ -2270,16 +2279,41 @@
                 <div id="proposeMediaGallery">
                   ${Array.isArray(sel.screenshots) && sel.screenshots.length ? `
                     <div class="space-y-1.5">
-                      <div class="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
-                        <i data-lucide="images" class="w-3.5 h-3.5"></i> Ảnh Visual &amp; Gameplay (${sel.screenshots.length} ảnh — bấm để phóng to)
-                      </div>
-                      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-                        ${sel.screenshots.slice(0, 10).map((imgUrl, idx) => `
-                          <button type="button" data-propose-shot="${idx}" class="w-32 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
-                            <img src="${escapeHtml(imgUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
-                          </button>
-                        `).join('')}
-                      </div>
+                      ${(() => {
+                        const nsfw = state.proposeNsfw || isVoteItemNsfw(sel);
+                        const revealed = !!state.nsfwRevealed['__propose__'];
+                        const blurred = nsfw && !revealed;
+                        return `
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+                              <i data-lucide="images" class="w-3.5 h-3.5"></i> Ảnh Visual &amp; Gameplay (${sel.screenshots.length} ảnh — bấm để phóng to)
+                              ${nsfw ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-extrabold">18+</span>` : ''}
+                            </div>
+                            <div class="flex items-center gap-2">
+                              ${nsfw && revealed ? `<button type="button" data-hide-nsfw="__propose__" class="px-2 py-0.5 rounded-md bg-white/5 border border-subtle text-[10px] text-secondary hover:text-white">Ẩn lại 18+</button>` : ''}
+                              <button type="button" data-toggle-propose-nsfw="1" class="px-2 py-0.5 rounded-md border text-[10px] font-semibold ${nsfw ? 'bg-rose-500/20 border-rose-500/40 text-rose-300' : 'bg-white/5 border-subtle text-muted hover:text-white'}">
+                                ${nsfw ? '✓ Đang bật ẩn 18+' : '🔞 Gắn mác 18+'}
+                              </button>
+                            </div>
+                          </div>
+                          <div class="relative rounded-xl overflow-hidden">
+                            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 transition-all ${blurred ? 'pointer-events-none select-none' : ''}" style="${blurred ? 'filter: blur(18px) brightness(0.42);' : ''}">
+                              ${sel.screenshots.slice(0, 10).map((imgUrl, idx) => `
+                                <button type="button" data-propose-shot="${idx}" class="w-32 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
+                                  <img src="${escapeHtml(imgUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                                </button>
+                              `).join('')}
+                            </div>
+                            ${blurred ? `
+                              <div class="absolute inset-0 flex items-center justify-center bg-black/35">
+                                <button type="button" data-reveal-nsfw="__propose__" class="px-3.5 py-2 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-bold shadow-lg border border-rose-300/30 flex items-center gap-1.5">
+                                  🔞 Ảnh 18+ đang ẩn — Bấm để xem
+                                </button>
+                              </div>
+                            ` : ''}
+                          </div>
+                        `;
+                      })()}
                     </div>
                   ` : (sel._loadingMedia ? `
                     <div class="text-[11px] text-muted flex items-center gap-2 py-1">
@@ -2381,15 +2415,37 @@
                       </button>
                     </div>
                   </div>
-                  ${Array.isArray(v.screenshots) && v.screenshots.length ? `
-                    <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pl-0 sm:pl-12 pb-1">
-                      ${v.screenshots.slice(0, 10).map((imgUrl, sIdx) => `
-                        <button type="button" data-vote-shot-id="${v.id}" data-vote-shot-idx="${sIdx}" class="w-28 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
-                          <img src="${escapeHtml(imgUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
-                        </button>
-                      `).join('')}
-                    </div>
-                  ` : ''}
+                  ${Array.isArray(v.screenshots) && v.screenshots.length ? (() => {
+                    const nsfw = isVoteItemNsfw(v);
+                    const revealed = !!state.nsfwRevealed[v.id];
+                    const blurred = nsfw && !revealed;
+                    return `
+                      <div class="pl-12 space-y-1.5">
+                        ${nsfw && revealed ? `
+                          <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-rose-300">🔞 Nội dung 18+ đang hiển thị</span>
+                            <button type="button" data-hide-nsfw="${v.id}" class="px-2 py-0.5 rounded bg-white/5 border border-subtle text-[10px] text-secondary hover:text-white">Ẩn lại ảnh 18+</button>
+                          </div>
+                        ` : ''}
+                        <div class="relative rounded-xl overflow-hidden">
+                          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 ${blurred ? 'pointer-events-none select-none' : ''}" style="${blurred ? 'filter: blur(18px) brightness(0.42);' : ''}">
+                            ${v.screenshots.slice(0, 10).map((imgUrl, sIdx) => `
+                              <button type="button" data-vote-shot-id="${v.id}" data-vote-shot-idx="${sIdx}" class="w-28 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
+                                <img src="${escapeHtml(imgUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                              </button>
+                            `).join('')}
+                          </div>
+                          ${blurred ? `
+                            <div class="absolute inset-0 flex items-center justify-center bg-black/35">
+                              <button type="button" data-reveal-nsfw="${v.id}" class="px-3 py-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-[11px] font-bold shadow-lg border border-rose-300/30">
+                                🔞 Ảnh 18+ đang ẩn — Bấm để xem
+                              </button>
+                            </div>
+                          ` : ''}
+                        </div>
+                      </div>
+                    `;
+                  })() : ''}
                   <div class="flex items-center gap-3 pl-12">
                     <div class="flex-1 h-1.5 rounded-full bg-surface-2 overflow-hidden">
                       <div class="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-300" style="width:${pct}%"></div>
@@ -2760,6 +2816,24 @@
       const nc = e.target.closest('[data-news-cat]');
       if (nc) { state.newsCat = nc.getAttribute('data-news-cat'); render(); return; }
 
+      const revNsfw = e.target.closest('[data-reveal-nsfw]');
+      if (revNsfw) {
+        state.nsfwRevealed[revNsfw.getAttribute('data-reveal-nsfw')] = true;
+        render(); return;
+      }
+      const hideNsfw = e.target.closest('[data-hide-nsfw]');
+      if (hideNsfw) {
+        delete state.nsfwRevealed[hideNsfw.getAttribute('data-hide-nsfw')];
+        render(); return;
+      }
+      if (e.target.closest('[data-toggle-propose-nsfw]')) {
+        const cur = state.proposeNsfw || (state.proposeSelected && isVoteItemNsfw(state.proposeSelected));
+        state.proposeNsfw = !cur;
+        if (state.proposeSelected) state.proposeSelected.isNsfw = state.proposeNsfw;
+        delete state.nsfwRevealed['__propose__'];
+        render(); return;
+      }
+
       const propShot = e.target.closest('[data-propose-shot]');
       if (propShot && state.proposeSelected && Array.isArray(state.proposeSelected.screenshots)) {
         openLightbox(state.proposeSelected.screenshots, Number(propShot.getAttribute('data-propose-shot')));
@@ -2788,9 +2862,10 @@
           state.proposeEngine = VOTE_ENGINES.includes(item.engine) ? item.engine : 'Khác';
           render();
           if (IS_CLOUD_HOSTED) {
-            const qs = picked.appId
-              ? `appId=${encodeURIComponent(picked.appId)}&title=${encodeURIComponent(picked.title)}`
-              : `title=${encodeURIComponent(picked.title)}`;
+            const qs = (picked.appId ? `appId=${encodeURIComponent(picked.appId)}&` : '')
+              + `title=${encodeURIComponent(picked.title)}`
+              + `&engine=${encodeURIComponent(picked.engine || '')}`
+              + `&source=${encodeURIComponent(picked.source || '')}`;
             fetch(`/api/game-media?${qs}`)
               .then((r) => r.ok ? r.json() : null)
               .then((d) => {
@@ -2798,6 +2873,7 @@
                 state.proposeSelected._loadingMedia = false;
                 if (d) {
                   if (Array.isArray(d.screenshots) && d.screenshots.length) state.proposeSelected.screenshots = d.screenshots.slice(0, 10);
+                  if (typeof d.isNsfw === 'boolean') { state.proposeSelected.isNsfw = d.isNsfw; state.proposeNsfw = d.isNsfw; }
                   if (d.meta && !state.proposeSelected.meta) state.proposeSelected.meta = d.meta;
                   if (d.genre && state.proposeSelected.genre === 'Steam Game') state.proposeSelected.genre = d.genre;
                 }
@@ -2815,7 +2891,7 @@
       }
 
       if (e.target.closest('#clearProposeSelBtn')) {
-        state.proposeSelected = null;
+        state.proposeSelected = null; state.proposeNsfw = false; delete state.nsfwRevealed['__propose__'];
         render();
         const inp = document.getElementById('proposeGameName');
         if (inp) inp.focus();
@@ -3108,7 +3184,7 @@
             state.userVotedIds.push(existing.id);
             try { localStorage.setItem('robin_user_votes', JSON.stringify(state.userVotedIds)); } catch (_) {}
           }
-          state.proposeSelected = null;
+          state.proposeSelected = null; state.proposeNsfw = false; delete state.nsfwRevealed['__propose__'];
           persistState(); render();
           showToast(`"${existing.title}" đã có trong danh sách — đã cộng +1 phiếu bầu cho bạn!`);
           return;
@@ -3125,13 +3201,14 @@
           communityRating: sel ? (sel.communityRating || 0) : 0,
           source: sel ? (sel.source || '') : '',
           screenshots: (sel && Array.isArray(sel.screenshots)) ? sel.screenshots.slice(0, 10) : [],
+          isNsfw: !!(state.proposeNsfw || (sel && isVoteItemNsfw(sel))),
           steamReview: sel ? sel.steamReview : '',
           votes: 1,
           status: 'voting'
         });
         state.userVotedIds.push(newId);
         try { localStorage.setItem('robin_user_votes', JSON.stringify(state.userVotedIds)); } catch (_) {}
-        state.proposeSelected = null;
+        state.proposeSelected = null; state.proposeNsfw = false; delete state.nsfwRevealed['__propose__'];
         persistState(); render();
         pushCloudAction({ action: 'sync_votes', votes: state.votes });
         showToast(`Đã đề xuất & bình chọn cho "${title}"!`);

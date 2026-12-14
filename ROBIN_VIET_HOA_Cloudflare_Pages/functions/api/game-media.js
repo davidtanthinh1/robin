@@ -1,15 +1,21 @@
-// Cloudflare Pages Function: /api/game-media?appId=<id>&title=<name>
-// Tu dong lay 7-10 anh gameplay + visual HD qua /api/img-proxy (khong bi nha mang VN chan Steam)
+// Cloudflare Pages Function: /api/game-media?appId=<id>&title=<name>&engine=<eng>&source=<src>
+// Lay dung 7-10 anh gameplay/visual cua GAME GOC:
+// - Game Ren'Py / VNDB / F95Zone / Itch.io -> tra VNDB truoc (tranh lay nham game Steam trung ten nhu Eternum EX)
+// - Game Steam/PC -> tra Steam AppDetails (bat buoc khop ten neu chua co appId)
 const toProxy = (u) => {
   if (!u || typeof u !== 'string') return '';
   if (u.startsWith('/api/img-proxy?')) return u;
   return `/api/img-proxy?url=${encodeURIComponent(u)}`;
 };
 
+const normKey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   let appId = (url.searchParams.get('appId') || '').trim();
   const title = (url.searchParams.get('title') || '').trim();
+  const engine = (url.searchParams.get('engine') || '').trim().toLowerCase();
+  const source = (url.searchParams.get('source') || '').trim().toLowerCase();
 
   const headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
@@ -19,23 +25,80 @@ export async function onRequestGet({ request, env }) {
   let screenshots = [];
   let meta = 0;
   let genre = '';
+  let isNsfw = false;
+
+  const preferVndb = engine.includes('ren') || engine.includes('kirikiri') || source.includes('f95') || source.includes('vndb') || source.includes('itch');
+
+  const fetchFromVndb = async () => {
+    if (!title) return;
+    try {
+      const vr = await fetch('https://api.vndb.org/kana/vn', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': headers['User-Agent']
+        },
+        body: JSON.stringify({
+          filters: ['search', '=', title],
+          fields: 'title,rating,image.url,image.sexual,screenshots.url,screenshots.sexual',
+          results: 5
+        })
+      });
+      if (!vr.ok) return;
+      const vd = await vr.json();
+      const rows = (vd && Array.isArray(vd.results)) ? vd.results : [];
+      if (!rows.length) return;
+      const tKey = normKey(title);
+      const best = rows.find((x) => normKey(x.title) === tKey) || rows[0];
+      const seen = new Set();
+      const pushImg = (u) => {
+        if (!u || typeof u !== 'string' || seen.has(u)) return;
+        seen.add(u);
+        screenshots.push(toProxy(u));
+      };
+      if (best.image && best.image.url) {
+        pushImg(best.image.url);
+        if (Number(best.image.sexual) >= 0.5) isNsfw = true;
+      }
+      if (Array.isArray(best.screenshots)) {
+        for (const sc of best.screenshots) {
+          pushImg(sc.url);
+          if (Number(sc.sexual) >= 0.5) isNsfw = true;
+          if (screenshots.length >= 10) break;
+        }
+      }
+      if (preferVndb) isNsfw = true;
+    } catch (_) {}
+  };
 
   try {
-    // Neu chua co appId, tra cuu Steam Store bang ten game
-    if (!appId && title) {
+    // 1. Neu la game Ren'Py / F95Zone / VNDB -> uu tien lay anh tu VNDB (dung game goc 100%)
+    if (preferVndb && !appId) {
+      await fetchFromVndb();
+    }
+
+    // 2. Neu chua co anh va chua co appId -> tra Steam Store NHUNG phai khop dung ten game
+    if (!screenshots.length && !appId && title && !preferVndb) {
       const sr = await fetch(
         `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(title)}&l=english&cc=US`,
         { headers }
       );
       if (sr.ok) {
         const sd = await sr.json();
-        const first = sd && Array.isArray(sd.items) && sd.items[0];
-        if (first && first.id) appId = String(first.id);
+        const items = (sd && Array.isArray(sd.items)) ? sd.items : [];
+        const tKey = normKey(title);
+        const exact = items.find((x) => normKey(x.name) === tKey);
+        const close = items.find((x) => {
+          const xk = normKey(x.name);
+          return xk.startsWith(tKey) && xk.length <= tKey.length + 12;
+        });
+        const picked = exact || close;
+        if (picked && picked.id) appId = String(picked.id);
       }
     }
 
-    // Lay 7-10 anh gameplay + visual tu Steam AppDetails
-    if (appId) {
+    // 3. Lay 7-10 anh thumbnail HD tu Steam AppDetails
+    if (!screenshots.length && appId) {
       const ar = await fetch(
         `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&l=english`,
         { headers }
@@ -64,11 +127,20 @@ export async function onRequestGet({ request, env }) {
           if (Array.isArray(data.genres) && data.genres.length) {
             genre = data.genres.slice(0, 2).map((g) => g.description).filter(Boolean).join(' · ');
           }
+          if (data.required_age && Number(data.required_age) >= 18) {
+            const desc = data.content_descriptors && Array.isArray(data.content_descriptors.ids) ? data.content_descriptors.ids : [];
+            if (desc.includes(3) || desc.includes(4)) isNsfw = true;
+          }
         }
       }
     }
 
-    // Fallback sang RAWG neu co RAWG_API_KEY va chua du anh
+    // 4. Neu van chua co anh -> thu VNDB
+    if (!screenshots.length && !preferVndb) {
+      await fetchFromVndb();
+    }
+
+    // 5. Fallback RAWG neu co key
     if (screenshots.length < 4 && env && env.RAWG_API_KEY && title) {
       const rr = await fetch(
         `https://api.rawg.io/api/games?key=${encodeURIComponent(env.RAWG_API_KEY)}&search=${encodeURIComponent(title)}&page_size=1`,
@@ -106,11 +178,12 @@ export async function onRequestGet({ request, env }) {
       appId: appId || '',
       screenshots: screenshots.slice(0, 10),
       meta,
-      genre
+      genre,
+      isNsfw
     },
     {
       headers: {
-        'Cache-Control': 'public, max-age=3600'
+        'Cache-Control': 'no-store'
       }
     }
   );

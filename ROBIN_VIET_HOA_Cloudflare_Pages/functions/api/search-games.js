@@ -130,7 +130,7 @@ export async function onRequestGet({ request, env }) {
         },
         body: JSON.stringify({
           filters: ['search', '=', q],
-          fields: 'title,rating,released,image.url,screenshots.url,developers.name',
+          fields: 'title,rating,released,image.url,image.sexual,screenshots.url,screenshots.sexual,developers.name',
           results: 10
         })
       });
@@ -159,6 +159,7 @@ export async function onRequestGet({ request, env }) {
           communityRating: star5,
           steamReview: star5 > 0 ? `★ ${star5}/5 VNDB` : 'VNDB Catalog',
           year: g.released ? String(g.released).slice(0, 4) : '',
+          isNsfw: true,
           source: 'VNDB Live'
         });
       }
@@ -232,6 +233,7 @@ export async function onRequestGet({ request, env }) {
           communityRating: rating > 0 ? Math.round(rating * 10) / 10 : 0,
           steamReview: likes > 0 ? `${likes.toLocaleString('en-US')} lượt thích F95` : 'F95Zone',
           year: '',
+          isNsfw: true,
           source: 'F95Zone Live'
         });
       }
