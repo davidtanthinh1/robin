@@ -4363,6 +4363,7 @@
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHtml(item.title)}</span>
               ${item.year ? `<span class="text-[10px] text-muted">(${item.year})</span>` : ''}
+              ${item.developer ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-[10px] text-sky-200 font-semibold">🏢 ${escapeHtml(item.developer)}</span>` : ''}
               ${item.source ? `<span class="px-1.5 py-0.5 rounded bg-white/5 border border-subtle text-[10px] text-amber-300 font-semibold">${escapeHtml(item.source)}</span>` : ''}
             </div>
             <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
@@ -4738,7 +4739,8 @@
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs sm:text-sm font-extrabold text-white">${escapeHtml(item.title)}</span>
               ${item.year ? `<span class="text-[10px] text-muted">(${item.year})</span>` : ''}
-              ${item.series ? `<span class="px-1.5 py-0.5 rounded bg-surface-2 border border-subtle text-[10px] text-slate-300">${escapeHtml(item.series)}</span>` : ''}
+              ${item.developer ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-[10px] text-sky-200 font-semibold">🏢 ${escapeHtml(item.developer)}</span>` : ''}
+              ${item.series && item.series !== item.developer ? `<span class="px-1.5 py-0.5 rounded bg-surface-2 border border-subtle text-[10px] text-slate-300">${escapeHtml(item.series)}</span>` : ''}
               ${item.source ? `<span class="px-1.5 py-0.5 rounded bg-white/5 border border-subtle text-[10px] text-amber-300 font-semibold">${escapeHtml(item.source)}</span>` : ''}
             </div>
             <div class="flex flex-wrap items-center gap-2 text-[11px] text-muted">

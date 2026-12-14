@@ -99,6 +99,8 @@ export async function onRequestGet({ request, env }) {
       if (!existing.appId && it.appId) existing.appId = it.appId;
       if (!existing.meta && it.meta) existing.meta = it.meta;
       if (!existing.year && it.year) existing.year = it.year;
+      if (!existing.developer && it.developer) existing.developer = it.developer;
+      if (!existing.series && it.series) existing.series = it.series;
       if (!existing.communityRating && it.communityRating) existing.communityRating = it.communityRating;
       if ((!existing.genre || existing.genre === 'Steam Game' || existing.genre === 'PC Game') && it.genre) existing.genre = it.genre;
       if (!existing.thumb && proxiedThumb) existing.thumb = proxiedThumb;
@@ -133,12 +135,16 @@ export async function onRequestGet({ request, env }) {
         const genres = Array.isArray(g.genres) ? g.genres.map((x) => x.name).filter(Boolean).slice(0, 2).join(' · ') : '';
         const imgObj = Array.isArray(g.images) && g.images[0];
         const cover = (imgObj && imgObj.bucketPath) ? `https://www.metacritic.com/a/img/catalog${imgObj.bucketPath}` : '';
+        const metaCompanies = (g.production && Array.isArray(g.production.companies))
+          ? g.production.companies.map((c) => c && c.name).filter(Boolean).slice(0, 2).join(', ')
+          : (g.developerName || g.publisherName || (Array.isArray(g.companies) ? g.companies.map((c) => (typeof c === 'string' ? c : c && c.name)).filter(Boolean).slice(0, 2).join(', ') : ''));
         metaItems.push({
           title: g.title || '',
           appId: '',
           thumb: cover,
           screenshots: cover ? [cover] : [],
           series: '',
+          developer: metaCompanies || '',
           engine: 'Khác',
           genre: genres || 'PC / Console',
           meta: score,
