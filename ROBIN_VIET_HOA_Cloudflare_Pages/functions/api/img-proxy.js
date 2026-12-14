@@ -28,6 +28,15 @@ export async function onRequestGet({ request }) {
   const target = (reqUrl.searchParams.get('url') || '').trim();
   if (!target) return new Response('Missing url', { status: 400 });
 
+  const cache = (typeof caches !== 'undefined' && caches.default) ? caches.default : null;
+  const cacheKey = new Request(reqUrl.toString(), { method: 'GET' });
+  if (cache) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) return hit;
+    } catch (_) {}
+  }
+
   let parsed;
   try {
     parsed = new URL(target);
@@ -93,14 +102,16 @@ export async function onRequestGet({ request }) {
       if (!upstream.ok) continue;
       const contentType = upstream.headers.get('content-type') || 'image/jpeg';
       if (!contentType.startsWith('image/')) continue;
-      return new Response(upstream.body, {
+      const resp = new Response(upstream.body, {
         status: 200,
         headers: {
           'Content-Type': contentType,
-          'Cache-Control': 'public, max-age=86400',
+          'Cache-Control': 'public, max-age=86400, s-maxage=86400',
           'Access-Control-Allow-Origin': '*'
         }
       });
+      if (cache) { try { await cache.put(cacheKey, resp.clone()); } catch (_) {} }
+      return resp;
     } catch (_) {}
   }
 

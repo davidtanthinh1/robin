@@ -8,7 +8,7 @@
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
 
-const NEED_PROXY_RE = /(f95zone\.to|dlsite\.jp|dlsite\.com)/i;
+const NEED_PROXY_RE = /(f95zone\.to|dlsite\.jp|dlsite\.com|steamstatic\.com|steampowered\.com|steamusercontent\.com|akamaihd\.net)/i;
 
 const toProxy = (u, forceProxy = false) => {
   if (!u || typeof u !== 'string') return '';
@@ -332,7 +332,7 @@ async function handleDetailRequest(url, env) {
           }
           const cleaned = sanitizeReaderHtml(descRaw, targetUrl);
           const shots = Array.isArray(d.screenshots)
-            ? d.screenshots.slice(0, 25).map((s) => toProxy(s.path_full || s.path_thumbnail)).filter(Boolean)
+            ? d.screenshots.slice(0, 25).map((s) => toProxy(s.path_thumbnail || s.path_full)).filter(Boolean)
             : [];
           const priceStr = d.is_free
             ? 'Miễn phí'
@@ -785,7 +785,7 @@ export async function onRequestGet({ request, env }) {
           try {
             const steamStart = (page - 1) * 25;
             const r = await fetchWithTimeout(
-              `https://store.steampowered.com/search/results/?query&start=${steamStart}&count=25&dynamic_data=&sort_by=Released_DESC&filter=popularnew&category1=998&infinite=1&cc=VN&l=vietnamese`,
+              `https://store.steampowered.com/search/results/?query&start=${steamStart}&count=25&dynamic_data=&sort_by=Released_DESC${page === 1 ? '&filter=popularnew' : ''}&category1=998&infinite=1&cc=VN&l=vietnamese`,
               { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
               4500
             );
@@ -1045,7 +1045,7 @@ export async function onRequestGet({ request, env }) {
     tasks.push((async () => {
       try {
         const r = await fetchWithTimeout(
-          `https://store.steampowered.com/search/results/?query&start=${(page - 1) * 24}&count=24&dynamic_data=&sort_by=${page === 1 ? 'Reviews_DESC' : 'Released_DESC'}&filter=popularnew&category1=998&tags=12095&infinite=1&cc=VN&l=vietnamese`,
+          `https://store.steampowered.com/search/results/?query&start=${(page - 1) * 24}&count=24&dynamic_data=&sort_by=Released_DESC&category1=998&tags=12095&infinite=1&cc=VN&l=vietnamese`,
           { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
           4500
         );
