@@ -565,7 +565,7 @@ export async function onRequestGet({ request, env }) {
             platforms = plats.join(' · ');
           }
           const descIds = data.content_descriptors && Array.isArray(data.content_descriptors.ids) ? data.content_descriptors.ids : [];
-          if (descIds.includes(3) || descIds.includes(4)) isNsfw = true;
+          if (descIds.includes(3)) isNsfw = true;
         }
       }
 
@@ -590,7 +590,7 @@ export async function onRequestGet({ request, env }) {
           }
           if (spyTags && typeof spyTags === 'object') {
             const tLow = Object.keys(spyTags).map((k) => k.toLowerCase());
-            if (tLow.some((k) => ['hentai', 'nsfw', 'sexual content', 'adult only', 'eroge'].includes(k))) {
+            if (tLow.some((k) => ['hentai', 'nsfw', 'adult only', 'eroge'].includes(k))) {
               isNsfw = true;
             }
           }

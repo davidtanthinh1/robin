@@ -2341,8 +2341,16 @@
                               </button>
                             </div>
                           </div>
-                          <div class="relative rounded-xl overflow-hidden">
-                            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 transition-all ${blurred ? 'pointer-events-none select-none' : ''}" style="${blurred ? 'filter: blur(18px) brightness(0.42);' : ''}">
+                          <div class="relative rounded-xl overflow-hidden group/strip">
+                            ${!blurred && sel.screenshots.length > 2 ? `
+                              <button type="button" data-strip-scroll="-380" title="Cuộn trái" class="absolute left-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/75 hover:bg-amber-500 hover:text-slate-950 border border-white/20 text-white flex items-center justify-center shadow-lg transition-colors">
+                                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                              </button>
+                              <button type="button" data-strip-scroll="380" title="Cuộn phải" class="absolute right-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/75 hover:bg-amber-500 hover:text-slate-950 border border-white/20 text-white flex items-center justify-center shadow-lg transition-colors">
+                                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                              </button>
+                            ` : ''}
+                            <div data-scroll-track="1" class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 scroll-smooth transition-all ${blurred ? 'pointer-events-none select-none' : ''}" style="${blurred ? 'filter: blur(18px) brightness(0.42);' : ''}">
                               ${sel.screenshots.slice(0, 10).map((imgUrl, idx) => `
                                 <button type="button" data-propose-shot="${idx}" class="w-44 sm:w-56 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
                                   <img src="${escapeHtml(imgUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
@@ -2527,8 +2535,16 @@
                             <button type="button" data-hide-nsfw="${v.id}" class="px-2 py-0.5 rounded bg-white/5 border border-subtle text-[10px] text-secondary hover:text-white">Ẩn lại ảnh 18+</button>
                           </div>
                         ` : ''}
-                        <div class="relative rounded-xl overflow-hidden">
-                          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 ${blurred ? 'pointer-events-none select-none' : ''}" style="${blurred ? 'filter: blur(18px) brightness(0.42);' : ''}">
+                        <div class="relative rounded-xl overflow-hidden group/strip">
+                          ${!blurred && v.screenshots.length > 2 ? `
+                            <button type="button" data-strip-scroll="-360" title="Cuộn trái" class="absolute left-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/75 hover:bg-amber-500 hover:text-slate-950 border border-white/20 text-white flex items-center justify-center shadow-lg transition-colors">
+                              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" data-strip-scroll="360" title="Cuộn phải" class="absolute right-1.5 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/75 hover:bg-amber-500 hover:text-slate-950 border border-white/20 text-white flex items-center justify-center shadow-lg transition-colors">
+                              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                          ` : ''}
+                          <div data-scroll-track="1" class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-1 scroll-smooth ${blurred ? 'pointer-events-none select-none' : ''}" style="${blurred ? 'filter: blur(18px) brightness(0.42);' : ''}">
                             ${v.screenshots.slice(0, 10).map((imgUrl, sIdx) => `
                               <button type="button" data-vote-shot-id="${v.id}" data-vote-shot-idx="${sIdx}" class="w-40 sm:w-52 aspect-video rounded-lg overflow-hidden shrink-0 border border-subtle hover:border-amber-400 bg-black">
                                 <img src="${escapeHtml(imgUrl)}" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" />
@@ -2864,6 +2880,30 @@
       const dtTab = e.target.closest('[data-detail-tab]');
       if (dtTab) { state.detailTab = dtTab.getAttribute('data-detail-tab'); render(); return; }
 
+      const stripScrollBtn = e.target.closest('[data-strip-scroll]');
+      if (stripScrollBtn) {
+        const wrap = stripScrollBtn.parentElement;
+        const track = wrap && wrap.querySelector('[data-scroll-track]');
+        if (track) track.scrollBy({ left: Number(stripScrollBtn.getAttribute('data-strip-scroll')) || 360, behavior: 'smooth' });
+        return;
+      }
+
+      const renderKeepThumbScroll = (ensureActiveVisible) => {
+        const oldStrip = document.getElementById('detailThumbStrip');
+        const savedLeft = oldStrip ? oldStrip.scrollLeft : 0;
+        render();
+        const newStrip = document.getElementById('detailThumbStrip');
+        if (newStrip) {
+          newStrip.style.scrollBehavior = 'auto';
+          newStrip.scrollLeft = savedLeft;
+          newStrip.style.scrollBehavior = '';
+          if (ensureActiveVisible) {
+            const activeBtn = newStrip.querySelector(`[data-detail-thumb="${state.detailMediaIdx}"]`);
+            if (activeBtn) activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+          }
+        }
+      };
+
       if (e.target.closest('[data-detail-prev]') || e.target.closest('[data-detail-next]')) {
         const g = state.games.find((x) => x.id === state.selectedGameId);
         const total = (g && ((g.screenshots && g.screenshots.length) || (g.cover ? 1 : 0))) || 0;
@@ -2871,19 +2911,19 @@
           state.detailShowVideo = false;
           const step = e.target.closest('[data-detail-next]') ? 1 : -1;
           state.detailMediaIdx = (state.detailMediaIdx + step + total) % total;
-          render();
+          renderKeepThumbScroll(true);
         }
         return;
       }
 
       if (e.target.closest('#thumbScrollPrev')) {
         const strip = document.getElementById('detailThumbStrip');
-        if (strip) strip.scrollBy({ left: -240, behavior: 'smooth' });
+        if (strip) strip.scrollBy({ left: -280, behavior: 'smooth' });
         return;
       }
       if (e.target.closest('#thumbScrollNext')) {
         const strip = document.getElementById('detailThumbStrip');
-        if (strip) strip.scrollBy({ left: 240, behavior: 'smooth' });
+        if (strip) strip.scrollBy({ left: 280, behavior: 'smooth' });
         return;
       }
 
@@ -2900,7 +2940,7 @@
       }
 
       const dtThumb = e.target.closest('[data-detail-thumb]');
-      if (dtThumb) { state.detailShowVideo = false; state.detailMediaIdx = Number(dtThumb.getAttribute('data-detail-thumb')); render(); return; }
+      if (dtThumb) { state.detailShowVideo = false; state.detailMediaIdx = Number(dtThumb.getAttribute('data-detail-thumb')); renderKeepThumbScroll(false); return; }
 
       if (e.target.closest('#playDetailVideoBtn') || e.target.closest('#thumbVideoBtn')) { state.detailShowVideo = true; render(); return; }
 
