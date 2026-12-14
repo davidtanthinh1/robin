@@ -221,13 +221,13 @@ export async function onRequestGet({ request, env }) {
           }
         }
         const dev = (Array.isArray(g.developers) && g.developers[0] && g.developers[0].name) ? g.developers[0].name : '';
-        const star5 = g.rating ? Math.round((Number(g.rating) / 20) * 10) / 10 : 0;
+        const star5 = g.rating ? Math.round((Number(g.rating) / 10) * 10) / 10 : 0;
         vndbItems.push({
           title: g.title || '',
           thumb: (g.image && g.image.url) ? g.image.url : '',
           screenshots: screens,
           series: dev,
-          engine: "Ren'Py",
+          engine: 'Khác',
           genre: 'Visual Novel',
           meta: 0,
           communityRating: star5,
@@ -264,7 +264,9 @@ export async function onRequestGet({ request, env }) {
             if (s.includes('ren')) return "Ren'Py";
             if (s.includes('rpgm') || s.includes('rpg maker')) return 'RPG Maker';
             if (s.includes('unity')) return 'Unity';
-            if (s.includes('unreal') || s.includes('ue5')) return 'UE5';
+            if (s.includes('ue5') || s.includes('unreal engine 5')) return 'UE5';
+            if (s.includes('ue4') || s.includes('unreal engine 4')) return 'UE4';
+            if (s.includes('unreal')) return 'Unreal Engine';
             if (s.includes('ue4')) return 'UE4';
           }
           return "Ren'Py";
@@ -508,7 +510,7 @@ export async function onRequestGet({ request, env }) {
           engine: 'Khác',
           genre: is18 ? 'Visual Novel · 18+' : 'Visual Novel',
           meta: 0,
-          communityRating: vn.rating ? Math.min(5, Math.round((Number(vn.rating) / 20) * 10) / 10) : 0,
+          communityRating: vn.rating ? Math.min(10, Math.round((Number(vn.rating) / 10) * 10) / 10) : 0,
           steamReview: devName ? `Dev: ${devName}` : 'VNDB Live',
           year: ym ? ym[1] : '',
           isNsfw: is18,

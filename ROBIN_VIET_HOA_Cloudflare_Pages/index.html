@@ -793,7 +793,37 @@
           <div>
             <label class="block text-xs font-semibold text-muted mb-1">Engine</label>
             <select id="editEngine" class="w-full bg-surface-2 border border-subtle rounded-lg px-2 py-2 text-xs text-white">
-              <option value="UE5">UE5</option><option value="UE4">UE4</option><option value="Unity">Unity</option><option value="RE Engine">RE Engine</option><option value="Ren'Py">Ren'Py</option><option value="Khác">Khác</option>
+              <option value="UE5">UE5</option>
+              <option value="UE4">UE4</option>
+              <option value="UE3">UE3</option>
+              <option value="Unreal Engine">Unreal Engine</option>
+              <option value="Unity">Unity</option>
+              <option value="Godot">Godot</option>
+              <option value="GameMaker">GameMaker</option>
+              <option value="RE Engine">RE Engine</option>
+              <option value="Anvil">Anvil</option>
+              <option value="Frostbite">Frostbite</option>
+              <option value="Creation Engine">Creation Engine</option>
+              <option value="REDengine">REDengine</option>
+              <option value="RAGE">RAGE</option>
+              <option value="Source / Source 2">Source / Source 2</option>
+              <option value="CryEngine">CryEngine</option>
+              <option value="Decima">Decima</option>
+              <option value="Snowdrop">Snowdrop</option>
+              <option value="id Tech">id Tech</option>
+              <option value="Dragon Engine">Dragon Engine</option>
+              <option value="MT Framework">MT Framework</option>
+              <option value="Katana Engine">Katana Engine</option>
+              <option value="Falcom Engine">Falcom Engine</option>
+              <option value="Luminous">Luminous</option>
+              <option value="PhyreEngine">PhyreEngine</option>
+              <option value="Ren'Py">Ren'Py</option>
+              <option value="RPG Maker">RPG Maker</option>
+              <option value="Wolf RPG">Wolf RPG</option>
+              <option value="KiriKiri">KiriKiri</option>
+              <option value="Tyrano">Tyrano</option>
+              <option value="HTML5 / JS">HTML5 / JS</option>
+              <option value="Khác">Khác</option>
             </select>
           </div>
           <div><label class="block text-xs font-semibold text-muted mb-1">Điểm số</label><input id="editScore" type="text" placeholder="90 / 4.9 / 97%" class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
@@ -1627,6 +1657,32 @@
       `;
     }
 
+    function renderCardScoreBadgeHtml(g, rStats) {
+      if (rStats && rStats.count > 0) {
+        return `<span class="text-amber-400 font-bold">★ ${Number(rStats.avg).toFixed(1)}</span> <span class="text-muted">(${rStats.count})</span>`;
+      }
+      const mode = resolveGameScoreType(g);
+      const rawScore = String((g && g.score) || '').trim();
+      const num = parseFloat(rawScore.replace(',', '.'));
+      const subLabel = String((g && g.ratingLabel) || '').trim();
+      if (mode === 'metacritic' && !isNaN(num) && num > 0) {
+        const val = Math.round(num);
+        const cls = val >= 85 ? 'text-emerald-400' : (val >= 70 ? 'text-amber-400' : 'text-rose-400');
+        return `<span class="${cls} font-extrabold" title="Điểm Metacritic chính thức">META ${val}</span>`;
+      }
+      if (mode === 'steam') {
+        const pm = (rawScore.match(/(\d+%)/) || subLabel.match(/(\d+%)/));
+        if (pm) return `<span class="text-sky-400 font-bold" title="Đánh giá thật trên Steam">👍 ${escapeHtml(pm[1])} Steam</span>`;
+      }
+      if (mode === 'f95' && !isNaN(num) && num > 0 && num <= 5) {
+        return `<span class="text-amber-400 font-bold" title="Điểm cộng đồng F95Zone">★ ${num.toFixed(1)}/5 F95</span>`;
+      }
+      if (mode === 'vndb' && !isNaN(num) && num > 0 && num <= 10) {
+        return `<span class="text-indigo-300 font-bold" title="Điểm VNDB">★ ${num.toFixed(1)}/10 VNDB</span>`;
+      }
+      return `<span class="text-slate-500 font-semibold">Chưa có điểm</span>`;
+    }
+
     function hydrateDetailDevMeta(g) {
       if (!g || g._devMetaLoaded || !IS_CLOUD_HOSTED) return;
       g._devMetaLoaded = true;
@@ -1657,8 +1713,10 @@
           if (d.storeUrl && !g.steamUrl) g.steamUrl = d.storeUrl;
           if (d.developer && (!g.developer || g.developer === 'ROBIN Studio')) g.developer = d.developer;
           if (!g.ratingLabel && d.steamReview) g.ratingLabel = d.steamReview;
-          if ((!g.score || g.score === '0') && (d.meta || d.communityRating)) {
-            g.score = String(d.meta || d.communityRating);
+          if (!g.score || g.score === '0') {
+            if (d.meta) g.score = String(d.meta);
+            else if (d.steamPct) g.score = `${d.steamPct}%`;
+            else if (d.communityRating) g.score = String(d.communityRating);
           }
           const scoreBox = document.getElementById('detailSourceScoreBox');
           if (scoreBox && state.route === 'detail' && state.selectedGameId === g.id) {
@@ -3578,12 +3636,7 @@
         { k: 'visuals', label: 'Đồ họa' },
         { k: 'audio', label: 'Âm thanh' }
       ];
-      const base = Math.min(4.9, Math.max(4.4, parseFloat(g.rating) || 4.8));
-      const h = (g.id || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
-      const jitter = (n) => Math.min(5.0, Math.max(4.2, +(base - ((h + n) % 4) * 0.08).toFixed(1)));
-      const fallback = [Math.min(5.0, +(base + 0.05).toFixed(1)), jitter(1), jitter(2), jitter(3)];
-
-      return keys.map((item, idx) => {
+      return keys.map((item) => {
         const vals = list
           .map((c) => c && c.categories ? Number(c.categories[item.k]) : 0)
           .filter((v) => v >= 1 && v <= 5);
@@ -3591,7 +3644,7 @@
           const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
           return { label: item.label, score: +avg.toFixed(1), count: vals.length };
         }
-        return { label: item.label, score: fallback[idx], count: 0 };
+        return { label: item.label, score: null, count: 0 };
       });
     }
 
@@ -3670,9 +3723,7 @@
         : ((g.status || '').toLowerCase().includes('cập nhật')
             ? `<span class="gsl-badge-update">CẬP NHẬT</span>`
             : `<span class="gsl-badge-active">ĐÃ VIỆT HÓA</span>`);
-      const ratingHtml = rStats.count > 0
-        ? `<span class="text-amber-400 font-bold">★ ${Number(rStats.avg).toFixed(1)}</span> <span class="text-muted">(${rStats.count})</span>`
-        : `<span class="text-amber-400 font-bold">★ ${escapeHtml(g.rating || '4.9')}</span>`;
+      const ratingHtml = renderCardScoreBadgeHtml(g, rStats);
       return `
         <div class="gsl-game-card overflow-hidden flex flex-col group relative cursor-pointer" data-open-game="${g.id}">
           <div class="relative aspect-video bg-[#0b0d10] overflow-hidden">
@@ -3744,7 +3795,7 @@
             <div class="flex flex-wrap items-center gap-3 mt-1.5 text-[11px] text-muted">
               <span>${escapeHtml(g.developer || 'ROBIN VIỆT HÓA')}</span>
               <span>•</span>
-              <span class="text-amber-400 font-bold">★ ${rStats.count > 0 ? Number(rStats.avg).toFixed(1) : (g.rating || '4.9')}</span>
+              <span>${renderCardScoreBadgeHtml(g, rStats)}</span>
               ${!g.hideViews ? `<span>•</span><span class="text-sky-300 font-semibold">👁 ${fmtNum(getGameMetricCounts(g).views)}</span>` : ''}
               ${!g.hideDownloads ? `<span>•</span><span class="text-emerald-300 font-semibold">⬇ ${fmtNum(getGameMetricCounts(g).downloads)} tải</span>` : ''}
               <span>•</span>
@@ -4353,7 +4404,7 @@
                       ${g.cover ? `<img src="${toFastSrc(g.cover)}" alt="${escapeHtml(g.title)}" loading="lazy" class="card-img w-full h-full object-cover" />` : ''}
                       <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/85 to-transparent"></div>
                       <div class="absolute top-2.5 left-2.5"><span class="gsl-badge-active">ĐÃ VIỆT HÓA</span></div>
-                      <div class="absolute bottom-2.5 left-2.5 text-[11px] font-bold text-amber-400">★ ${rStats.count > 0 ? Number(rStats.avg).toFixed(1) : (g.rating || '4.9')} <span class="text-slate-300 font-normal">(${rStats.count || 1})</span></div>
+                      <div class="absolute bottom-2.5 left-2.5 text-[11px] font-bold">${renderCardScoreBadgeHtml(g, rStats)}</div>
                     </div>
                     <div class="p-3 space-y-2.5 bg-surface flex-1 flex flex-col justify-between">
                       <div>
@@ -4409,8 +4460,9 @@
       const isDirectVid = /\.(mp4|webm|m3u8)(\?|$)/i.test(g.videoUrl || '');
       const saved = getLibEntry(g.id);
       const rStats = getGameRatingStats(g.id);
-      const displayRating = rStats.count > 0 ? Number(rStats.avg).toFixed(1) : (g.rating || '4.9');
-      const weightedScore = rStats.count > 0 ? Math.max(4.0, Number(rStats.avg) - 0.05).toFixed(2) : (parseFloat(g.rating || '4.9') - 0.06).toFixed(2);
+      const hasRealReviews = rStats.count > 0;
+      const displayRating = hasRealReviews ? Number(rStats.avg).toFixed(1) : '--';
+      const weightedScore = hasRealReviews ? Number(rStats.avg).toFixed(2) : '--';
       const catScores = getGameCategoryScores(g);
       const commentsList = (loadAllComments()['game:' + g.id] || []);
       const visRelatedPool = getVisibleGames().filter((x) => x.id !== g.id);
@@ -4811,13 +4863,13 @@
           <div class="gsl-panel p-5 grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-5 items-center">
             <div class="text-center sm:border-r sm:border-[#232730] sm:pr-5">
               <div class="text-4xl font-black text-white">${displayRating}</div>
-              <div class="text-amber-400 text-sm mt-1">★★★★★</div>
-              <div class="text-[11px] text-muted mt-1">${commentsList.length || 1} lượt đánh giá</div>
+              <div class="${hasRealReviews ? 'text-amber-400' : 'text-slate-600'} text-sm mt-1">★★★★★</div>
+              <div class="text-[11px] text-muted mt-1">${commentsList.length > 0 ? `${commentsList.length} lượt đánh giá` : 'Chưa có đánh giá'}</div>
             </div>
             <div class="space-y-1.5">
               ${[5, 4, 3, 2, 1].map((star) => {
                 const cnt = histCounts[star - 1];
-                const pct = commentsList.length ? Math.round((cnt / histTotal) * 100) : (star === 5 ? 85 : star === 4 ? 15 : 0);
+                const pct = commentsList.length ? Math.round((cnt / histTotal) * 100) : 0;
                 return `
                   <div class="flex items-center gap-2.5 text-xs">
                     <span class="w-8 text-right font-bold text-slate-300">${star} ★</span>
@@ -4853,14 +4905,14 @@
                       <span class="text-xs text-muted">/ 5</span>
                     </div>
                     <div class="flex items-center gap-1.5 mt-1">
-                      <span class="text-amber-400 text-xs">★★★★★</span>
-                      <span class="text-[11px] text-muted">${commentsList.length || 1}</span>
+                      <span class="${hasRealReviews ? 'text-amber-400' : 'text-slate-600'} text-xs">★★★★★</span>
+                      <span class="text-[11px] text-muted">${commentsList.length > 0 ? `${commentsList.length} đánh giá` : 'Chưa có'}</span>
                     </div>
                   </div>
                   <div class="text-right">
                     <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">TRỌNG SỐ</div>
-                    <div class="text-xl font-black text-amber-400 mt-1">${weightedScore}</div>
-                    <div class="text-[10px] text-muted">ROBIN QA</div>
+                    <div class="text-xl font-black ${hasRealReviews ? 'text-amber-400' : 'text-slate-500'} mt-1">${weightedScore}</div>
+                    <div class="text-[10px] text-muted">${hasRealReviews ? 'Cộng đồng' : 'Chưa có'}</div>
                   </div>
                 </div>
 
@@ -4920,9 +4972,9 @@
                       <div class="space-y-1">
                         <div class="flex items-center justify-between text-xs">
                           <span class="text-slate-300">${cs.label}</span>
-                          <span class="font-bold text-emerald-400">${cs.score.toFixed(1)}</span>
+                          <span class="font-bold ${cs.score !== null ? 'text-emerald-400' : 'text-slate-500'}">${cs.score !== null ? cs.score.toFixed(1) : '--'}</span>
                         </div>
-                        <div class="gsl-cat-track"><div class="gsl-cat-fill" style="width:${Math.round((cs.score / 5) * 100)}%"></div></div>
+                        <div class="gsl-cat-track"><div class="gsl-cat-fill" style="width:${cs.score !== null ? Math.round((cs.score / 5) * 100) : 0}%"></div></div>
                       </div>`).join('')}
                   </div>
                 </div>
@@ -6289,7 +6341,7 @@
       const isNew = !gameId;
       const game = isNew ? {
         id: 'game-' + Date.now(), title: '', viTitle: '', developer: '', releaseFull: '', translator: 'ROBIN VIỆT HÓA',
-        featured: true, status: 'free', version: 'v1.0', score: '90', progress: 100, platform: 'Steam', engine: 'UE5',
+        featured: true, status: 'free', version: 'v1.0', score: '', progress: 100, platform: 'Steam', engine: 'Khác',
         releaseDate: new Date().toLocaleDateString('vi-VN').slice(0, 5), downloads: 0, views: 0, fileSize: '-- MB',
         genres: ['RPG'], cover: '', videoUrl: '', summary: '', updateNote: '', installPath: '', steamUrl: '',
         installSteps: [''], links: { r2: '', drive: '', gofile: '', mega: '', megaup: '' }, screenshots: []
@@ -6313,7 +6365,7 @@
       document.getElementById('editVersion').value = game.version || 'v1.0';
       document.getElementById('editStatus').value = game.status || 'free';
       const _bgInp = document.getElementById('editBadgeText'); if (_bgInp) _bgInp.value = game.badgeText || '';
-      document.getElementById('editEngine').value = game.engine || 'UE5';
+      document.getElementById('editEngine').value = mapEngineToEditorSelect(game.engine) || 'Khác';
       document.getElementById('editScore').value = game.score || '';
       const _stSel = document.getElementById('editScoreType');
       if (_stSel) _stSel.value = game.scoreType || 'auto';
@@ -7635,13 +7687,38 @@
     let _editorAutoReqId = 0;
 
     function mapEngineToEditorSelect(rawEng) {
-      const s = String(rawEng || '').toLowerCase();
+      const s = String(rawEng || '').trim().toLowerCase();
       if (!s) return '';
       if (s.includes('ue5') || s.includes('unreal engine 5') || s.includes('unreal 5')) return 'UE5';
-      if (s.includes('ue4') || s.includes('unreal engine 4') || s.includes('unreal 4') || s.includes('unreal')) return 'UE4';
+      if (s.includes('ue4') || s.includes('unreal engine 4') || s.includes('unreal 4')) return 'UE4';
+      if (s.includes('ue3') || s.includes('unreal engine 3') || s.includes('unreal 3')) return 'UE3';
+      if (s.includes('unreal')) return 'Unreal Engine';
       if (s.includes('unity')) return 'Unity';
-      if (s.includes('re engine') || s.includes('capcom')) return 'RE Engine';
+      if (s.includes('godot')) return 'Godot';
+      if (s.includes('gamemaker') || s.includes('game maker')) return 'GameMaker';
+      if (s.includes('re engine')) return 'RE Engine';
+      if (s.includes('mt framework')) return 'MT Framework';
+      if (s.includes('dragon engine')) return 'Dragon Engine';
+      if (s.includes('anvil')) return 'Anvil';
+      if (s.includes('frostbite')) return 'Frostbite';
+      if (s.includes('creation engine')) return 'Creation Engine';
+      if (s.includes('redengine')) return 'REDengine';
+      if (s === 'rage' || s.includes('rockstar advanced')) return 'RAGE';
+      if (s.includes('source')) return 'Source / Source 2';
+      if (s.includes('cryengine')) return 'CryEngine';
+      if (s.includes('decima')) return 'Decima';
+      if (s.includes('snowdrop')) return 'Snowdrop';
+      if (s.includes('id tech')) return 'id Tech';
+      if (s.includes('katana')) return 'Katana Engine';
+      if (s.includes('falcom')) return 'Falcom Engine';
+      if (s.includes('luminous')) return 'Luminous';
+      if (s.includes('phyre')) return 'PhyreEngine';
       if (s.includes("ren'py") || s.includes('renpy')) return "Ren'Py";
+      if (s.includes('rpg maker') || s.includes('rpgmaker')) return 'RPG Maker';
+      if (s.includes('wolf rpg')) return 'Wolf RPG';
+      if (s.includes('kirikiri') || s.includes('krkr')) return 'KiriKiri';
+      if (s.includes('tyrano')) return 'Tyrano';
+      if (s.includes('html5') || s.includes('nw.js')) return 'HTML5 / JS';
       return 'Khác';
     }
 
@@ -7881,7 +7958,7 @@
           'Chép toàn bộ file vừa giải nén vào đúng thư mục gốc của game (chọn ghi đè nếu được hỏi).',
           'Khởi chạy game, vào mục Cài đặt (Settings) bật Phụ đề (Subtitles) và trải nghiệm tiếng Việt!'
         ];
-        if (gEng === 'UE5' || gEng === 'UE4') {
+        if (gEng === 'UE5' || gEng === 'UE4' || gEng === 'Unreal Engine') {
           instPath = '<Thư mục game>\\Content\\Paks\\~mods';
           instSteps[2] = 'Chép toàn bộ file .pak / .ucas / .utoc vào thư mục Content\\Paks\\~mods (tự tạo thư mục ~mods nếu chưa có).';
         } else if (gEng === 'Unity') {
@@ -8008,16 +8085,20 @@
             if (_dSrcLow.includes('f95')) {
               setVal('editScoreType', 'f95');
               if (d.communityRating) setVal('editScore', d.communityRating);
+              else { const scEl = document.getElementById('editScore'); if (scEl) scEl.value = ''; }
             } else if (d.meta) {
               setVal('editScoreType', 'metacritic');
               setVal('editScore', d.meta);
+            } else if (d.steamPct || (d.steamReview && /%/i.test(d.steamReview))) {
+              setVal('editScoreType', 'steam');
+              const pctStr = d.steamPct ? `${d.steamPct}%` : ((String(d.steamReview).match(/(\d+%)/) || [])[1] || '');
+              if (pctStr) setVal('editScore', pctStr);
             } else if (_dSrcLow.includes('vndb') && d.communityRating) {
               setVal('editScoreType', 'vndb');
               setVal('editScore', d.communityRating);
-            } else if (d.steamReview && /%/i.test(d.steamReview)) {
-              setVal('editScoreType', 'steam');
-              const pm = String(d.steamReview).match(/(\d+%)/);
-              if (pm) setVal('editScore', pm[1]);
+            } else {
+              const scEl = document.getElementById('editScore');
+              if (scEl && !picked.meta && !picked.communityRating) scEl.value = '';
             }
             if (d.steamReview) setVal('editRatingLabel', d.steamReview);
             const _edNsfw2 = document.getElementById('editIsNsfw');

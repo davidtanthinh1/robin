@@ -653,6 +653,111 @@ function getReleaseYear(data) {
   return yr ? Number(yr) : 0;
 }
 
+function normalizeEngineName(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const low = s.toLowerCase();
+  if (/unreal\s*engine\s*5|\bue\s*5\b/i.test(s)) return 'UE5';
+  if (/unreal\s*engine\s*4|\bue\s*4\b/i.test(s)) return 'UE4';
+  if (/unreal\s*engine\s*3|\bue\s*3\b/i.test(s)) return 'UE3';
+  if (/unreal\s*engine|unreal®|\bue\b/i.test(s)) return 'Unreal Engine';
+  if (/\bunity\b/i.test(s)) return 'Unity';
+  if (/\bgodot\b/i.test(s)) return 'Godot';
+  if (/gamemaker|game\s*maker/i.test(s)) return 'GameMaker';
+  if (/re\s*engine|reach for the moon/i.test(s)) return 'RE Engine';
+  if (/mt\s*framework/i.test(s)) return 'MT Framework';
+  if (/dragon\s*engine/i.test(s)) return 'Dragon Engine';
+  if (/frostbite/i.test(s)) return 'Frostbite';
+  if (/creation\s*engine|gamebryo/i.test(s)) return 'Creation Engine';
+  if (/redengine/i.test(s)) return 'REDengine';
+  if (/ubisoft\s*anvil|\banvil\b|anvilnext|scimitar/i.test(s)) return 'Anvil';
+  if (/snowdrop/i.test(s)) return 'Snowdrop';
+  if (/\brage\b|rockstar advanced/i.test(s)) return 'RAGE';
+  if (/decima/i.test(s)) return 'Decima';
+  if (/source\s*2|\bsource\b/i.test(s)) return 'Source / Source 2';
+  if (/cryengine/i.test(s)) return 'CryEngine';
+  if (/id\s*tech/i.test(s)) return 'id Tech';
+  if (/katana\s*engine/i.test(s)) return 'Katana Engine';
+  if (/falcom|phyreengine.*falcom/i.test(low)) return 'Falcom Engine';
+  if (/phyreengine|phyre\s*engine/i.test(s)) return 'PhyreEngine';
+  if (/luminous/i.test(s)) return 'Luminous';
+  if (/ren'?py/i.test(s)) return "Ren'Py";
+  if (/rpg\s*maker|rpgmaker/i.test(s)) return 'RPG Maker';
+  if (/wolf\s*rpg/i.test(s)) return 'Wolf RPG';
+  if (/kirikiri|krkr/i.test(s)) return 'KiriKiri';
+  if (/tyrano/i.test(s)) return 'Tyrano';
+  if (/html5|nw\.js|electron|twine|sugarcube/i.test(s)) return 'HTML5 / JS';
+  return '';
+}
+
+async function fetchEngineFromPCGamingWiki(appId, title, headers) {
+  const tryCargo = async (whereClause) => {
+    try {
+      const qs = new URLSearchParams({
+        action: 'cargoquery',
+        tables: 'Infobox_game',
+        fields: 'Infobox_game._pageName=Page,Infobox_game.Engines=Engines',
+        where: whereClause,
+        limit: '3',
+        format: 'json'
+      });
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+      const res = await fetch(`https://www.pcgamingwiki.com/w/api.php?${qs.toString()}`, {
+        headers: { ...headers, 'Accept': 'application/json' },
+        ...(ctrl ? { signal: ctrl.signal } : {})
+      }).catch(() => null);
+      if (timer) clearTimeout(timer);
+      if (!res || !res.ok) return '';
+      const d = await res.json().catch(() => null);
+      const rows = (d && Array.isArray(d.cargoquery)) ? d.cargoquery : [];
+      for (const r of rows) {
+        const rawEng = r && r.title && r.title.Engines ? String(r.title.Engines) : '';
+        if (!rawEng) continue;
+        // PCGamingWiki may return "Engine:Unreal Engine 4" or comma-separated engines
+        const cleaned = rawEng.replace(/Engine:/gi, '').trim();
+        const parts = cleaned.split(/[,;]/).map((x) => x.trim()).filter(Boolean);
+        for (const p of parts) {
+          const mapped = normalizeEngineName(p);
+          if (mapped) return mapped;
+        }
+        const whole = normalizeEngineName(cleaned);
+        if (whole) return whole;
+      }
+    } catch (_) {}
+    return '';
+  };
+
+  if (appId && /^\d+$/.test(String(appId))) {
+    const byId = await tryCargo(`Infobox_game.Steam_AppID HOLDS '${String(appId)}'`);
+    if (byId) return byId;
+  }
+  const cleanTitle = String(title || '').replace(/'/g, "''").trim();
+  if (cleanTitle && cleanTitle.length >= 2) {
+    const byTitle = await tryCargo(`Infobox_game._pageName='${cleanTitle}'`);
+    if (byTitle) return byTitle;
+  }
+  return '';
+}
+
+function mapSteamReviewDescVi(desc, pct, tot) {
+  const d = String(desc || '').toLowerCase();
+  if (d.includes('overwhelmingly positive')) return 'Cực kỳ tích cực';
+  if (d.includes('very positive')) return 'Rất tích cực';
+  if (d.includes('mostly positive')) return 'Khá tích cực';
+  if (d === 'positive') return 'Tích cực';
+  if (d.includes('mixed')) return 'Trái chiều';
+  if (d.includes('mostly negative')) return 'Khá tiêu cực';
+  if (d.includes('very negative')) return 'Rất tiêu cực';
+  if (d.includes('overwhelmingly negative')) return 'Cực kỳ tiêu cực';
+  if (d === 'negative') return 'Tiêu cực';
+  if (pct >= 95 && tot >= 500) return 'Cực kỳ tích cực';
+  if (pct >= 80 && tot >= 50) return 'Rất tích cực';
+  if (pct >= 70) return 'Khá tích cực';
+  if (pct >= 40) return 'Trái chiều';
+  return 'Tiêu cực';
+}
+
 function detectEngineFromSteam(data, spyTags, cmdApp, title) {
   const blob = [
     data && data.legal_notice,
@@ -664,8 +769,13 @@ function detectEngineFromSteam(data, spyTags, cmdApp, title) {
     title
   ].filter(Boolean).join(' ');
   const low = blob.toLowerCase();
+  const titleLow = String(title || '').toLowerCase();
   const tagKeys = spyTags && typeof spyTags === 'object' ? Object.keys(spyTags).map((x) => x.toLowerCase()) : [];
-  const yr = getReleaseYear(data);
+
+  // Verified studio/title engine overrides where Steam store text lacks engine version
+  if (/persona\s*3\s*reload|shin\s*megami\s*tensei\s*v|octopath\s*traveler|wandering\s*sword|final\s*fantasy\s*vii\s*(remake|rebirth)|lies\s*of\s*p|stellar\s*blade|hogwarts\s*legacy|hi-fi\s*rush|stray\b|tales\s*of\s*arise/i.test(titleLow)) return 'UE4';
+  if (/black\s*myth:?\s*wukong|silent\s*hill\s*2|s\.t\.a\.l\.k\.e\.r\.?\s*2|clair\s*obscur|expedition\s*33|final\s*fantasy\s*resonance|dinghai|senua'?s\s*saga|hellblade\s*ii|metal\s*gear\s*solid\s*δ|delta.*snake\s*eater|tekken\s*8|lords\s*of\s*the\s*fallen|remnant\s*ii/i.test(titleLow)) return 'UE5';
+  if (/persona\s*5\s*royal|metaphor:?\s*refantazio/i.test(titleLow)) return 'Khác';
 
   if (tagKeys.includes('rpgmaker') || /rpg\s*maker/i.test(blob)) return 'RPG Maker';
   if (/wolf\s*rpg/i.test(blob)) return 'Wolf RPG';
@@ -690,12 +800,12 @@ function detectEngineFromSteam(data, spyTags, cmdApp, title) {
   if (/id\s*tech/i.test(blob) || (low.includes('id software') || /doom (eternal|the dark ages)|wolfenstein ii|indiana jones and the great circle/i.test(low))) return 'id Tech';
   if (/katana\s*engine/i.test(blob) || (low.includes('koei tecmo') && /wo long|rise of the ronin|wild hearts|dynasty warriors:?\s*origins|fate\/samurai remnant/i.test(low))) return 'Katana Engine';
   if (low.includes('nihon falcom') || /the legend of heroes|trails (in|of|through)|ys (viii|ix|x)/i.test(low)) return 'Falcom Engine';
+  if (/phyreengine|phyre\s*engine/i.test(blob)) return 'PhyreEngine';
   if (/luminous\s*engine/i.test(blob) || /final fantasy xv|forspoken/i.test(low)) return 'Luminous';
 
   if (/unreal\s*engine\s*5|\bue\s*5\b/i.test(blob)) return 'UE5';
   if (/unreal\s*engine\s*4|\bue\s*4\b/i.test(blob)) return 'UE4';
   if (/unreal\s*engine\s*3|\bue\s*3\b/i.test(blob)) return 'UE3';
-  if (/unreal\s*engine|unreal®/i.test(blob)) return (yr >= 2024) ? 'UE5' : 'UE4';
   if (/\bunity\b|made with unity|unity technologies/i.test(blob)) return 'Unity';
 
   if (cmdApp && typeof cmdApp === 'object') {
@@ -707,11 +817,13 @@ function detectEngineFromSteam(data, spyTags, cmdApp, title) {
     if (/rpgsave|rmmzsave|www[\\/]+save|nw\.exe/i.test(cmdBlob)) return 'RPG Maker';
     if (/renpy|game[\\/]+saves/i.test(cmdBlob)) return "Ren'Py";
     if (/godot[\\/]+app_userdata/i.test(cmdBlob)) return 'Godot';
-    if (/Binaries[\\/]+Win64|Saved[\\/]+SaveGames|UE4Prereq|UEPrereq|UnrealEngine/i.test(cmdBlob)) {
-      return (yr >= 2024) ? 'UE5' : 'UE4';
-    }
+    if (/UE4Prereq/i.test(cmdBlob)) return 'UE4';
+    if (/UE5Prereq|UnrealEngine5/i.test(cmdBlob)) return 'UE5';
+    if (/Binaries[\\/]+Win64|Saved[\\/]+SaveGames|UEPrereq|UnrealEngine/i.test(cmdBlob)) return 'Unreal Engine';
     if (/WinAppDataLocalLow/i.test(cmdBlob)) return 'Unity';
   }
+
+  if (/unreal\s*engine|unreal®/i.test(blob)) return 'Unreal Engine';
 
   return '';
 }
@@ -752,6 +864,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   let detectedEngine = '';
   let isNsfw = false;
   let steamReview = '';
+  let steamPct = 0;
   let communityRating = 0;
   let summary = '';
   let fullSummary = '';
@@ -800,7 +913,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
           filters: ['search', '=', title],
           fields: genresOnly
             ? 'id,title,released,devstatus,length,length_minutes,description,languages,extlinks.url,extlinks.label,developers.name,developers.extlinks.url,developers.extlinks.label,image.sexual,tags.name,tags.rating,tags.category'
-            : 'id,title,rating,released,devstatus,length,length_minutes,description,languages,extlinks.url,extlinks.label,developers.name,developers.extlinks.url,developers.extlinks.label,image.url,image.sexual,screenshots.thumbnail,screenshots.url,screenshots.sexual,tags.name,tags.rating,tags.category',
+            : 'id,title,rating,votecount,released,devstatus,length,length_minutes,description,languages,extlinks.url,extlinks.label,developers.name,developers.extlinks.url,developers.extlinks.label,image.url,image.sexual,screenshots.thumbnail,screenshots.url,screenshots.sexual,tags.name,tags.rating,tags.category',
           results: 5
         })
       });
@@ -915,7 +1028,12 @@ export async function onRequestGet({ request, env, waitUntil }) {
         ? buildF95Genres(f95RawTags, collectedVnTags, 12)
         : buildMultiGenres(['Visual Novel'], null, vnTagNames, isNsfw, 10);
       if (builtVnGenre) genre = builtVnGenre;
-      if (!detectedEngine && preferVndb && !genresOnly) detectedEngine = "Ren'Py";
+      if (!genresOnly && Number(best.rating) > 0 && !communityRating && !source.includes('f95')) {
+        const vn10 = Math.round((Number(best.rating) / 10) * 10) / 10;
+        communityRating = vn10;
+        const vc = Number(best.votecount) || 0;
+        if (!steamReview) steamReview = vc > 0 ? `${vn10}/10 VNDB (${vc.toLocaleString('en-US')} đánh giá)` : `${vn10}/10 VNDB`;
+      }
     } catch (_) {}
   };
 
@@ -1217,8 +1335,9 @@ export async function onRequestGet({ request, env, waitUntil }) {
     }
 
     if (screenshots.length < 4 && appId) {
-      const [ar, spyRes, cmdRes, newsRes, storePageRes] = await Promise.all([
+      const [ar, revRes, spyRes, cmdRes, newsRes, storePageRes, pcgwEngine] = await Promise.all([
         fetch(`https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&l=english`, { headers }).catch(() => null),
+        fetch(`https://store.steampowered.com/appreviews/${encodeURIComponent(appId)}?json=1&language=all&purchase_type=all&num_per_page=0`, { headers }).catch(() => null),
         fetch(`https://steamspy.com/api.php?request=appdetails&appid=${encodeURIComponent(appId)}`, { headers }).catch(() => null),
         fetch(`https://api.steamcmd.net/v1/info/${encodeURIComponent(appId)}`, { headers }).catch(() => null),
         fetch(`https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${encodeURIComponent(appId)}&count=10&maxlength=260&feeds=steam_community_announcements`, { headers }).catch(() => null),
@@ -1228,8 +1347,27 @@ export async function onRequestGet({ request, env, waitUntil }) {
             'Accept': 'text/html,application/xhtml+xml',
             'Cookie': 'birthtime=631152001; lastagecheckage=1-January-1990; wants_mature_content=1; mature_content=1'
           }
-        }).catch(() => null)
+        }).catch(() => null),
+        fetchEngineFromPCGamingWiki(appId, title, headers)
       ]);
+
+      // Official Steam Store Reviews API (100% live authoritative review counts & positive %)
+      if (revRes && revRes.ok) {
+        try {
+          const rj = await revRes.json();
+          const qs = rj && rj.query_summary;
+          const pos = Number(qs && qs.total_positive) || 0;
+          const neg = Number(qs && qs.total_negative) || 0;
+          const tot = Number(qs && qs.total_reviews) || (pos + neg);
+          if (tot > 0) {
+            addSrc('Steam Reviews');
+            const pct = Math.round((pos / tot) * 100);
+            steamPct = pct;
+            const lbl = mapSteamReviewDescVi(qs.review_score_desc, pct, tot);
+            steamReview = `${pct}% ${lbl} (${tot.toLocaleString('en-US')} đánh giá Steam)`;
+          }
+        } catch (_) {}
+      }
 
       let data = null;
       let steamGenres = [];
@@ -1320,16 +1458,12 @@ export async function onRequestGet({ request, env, waitUntil }) {
           const pos = Number(spy && spy.positive) || 0;
           const neg = Number(spy && spy.negative) || 0;
           const tot = pos + neg;
-          if (tot > 0) {
+          if (tot > 0 && !steamReview) {
             addSrc('SteamSpy');
             const pct = Math.round((pos / tot) * 100);
-            const lbl = (pct >= 95 && tot >= 50) ? 'Cực kỳ tích cực'
-              : pct >= 80 ? 'Rất tích cực'
-              : pct >= 70 ? 'Khá tích cực'
-              : pct >= 40 ? 'Trái chiều'
-              : 'Tiêu cực';
+            steamPct = pct;
+            const lbl = mapSteamReviewDescVi('', pct, tot);
             steamReview = `${pct}% ${lbl} (${tot.toLocaleString('en-US')} đánh giá Steam)`;
-            if (!meta) communityRating = Math.round((pct / 20) * 10) / 10;
           }
           if (!playtime) {
             const medMin = Number(spy && spy.median_forever) || 0;
@@ -1434,7 +1568,12 @@ export async function onRequestGet({ request, env, waitUntil }) {
         : (steamPageTags.length
             ? buildMultiGenres([], null, [...steamPageTags, ...steamGenres], isNsfw, 10)
             : buildMultiGenres(steamGenres, spyTags, null, isNsfw, 9));
-      detectedEngine = detectEngineFromSteam(data, spyTags, cmdApp, title);
+      if (pcgwEngine) {
+        detectedEngine = pcgwEngine;
+        addSrc('PCGamingWiki');
+      } else {
+        detectedEngine = detectEngineFromSteam(data, spyTags, cmdApp, title);
+      }
     }
 
     if (!screenshots.length && title && !preferVndb) {
@@ -1523,6 +1662,13 @@ export async function onRequestGet({ request, env, waitUntil }) {
         }
       }
     }
+    if (!detectedEngine && title && !source.includes('f95')) {
+      const pcgwFallback = await fetchEngineFromPCGamingWiki('', title, headers);
+      if (pcgwFallback) {
+        detectedEngine = pcgwFallback;
+        addSrc('PCGamingWiki');
+      }
+    }
   } catch (_) {}
 
   return sendCachedJson(
@@ -1534,6 +1680,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
       engine: detectedEngine,
       isNsfw,
       steamReview,
+      steamPct,
       communityRating,
       summary,
       fullSummary: fullSummary || summary,
