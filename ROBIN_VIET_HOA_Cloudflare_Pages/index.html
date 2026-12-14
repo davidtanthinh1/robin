@@ -3056,7 +3056,7 @@
             <div class="relative">
               <i data-lucide="search" class="w-4 h-4 text-accent absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
               <input id="proposeGameName" type="text" autocomplete="off" required value="${sel ? escapeHtml(sel.title) : ''}"
-                placeholder="Gõ 1–2 chữ cái đầu tên game hoặc series (Persona, Final Fantasy, Trails, Resident Evil...)"
+                placeholder="Gõ tên game, series hoặc tên Dev / Studio (Capcom, Atlus, Caribdis, Falcom, Persona...)"
                 class="w-full bg-surface-2 border border-strong focus:border-amber-400 focus:outline-none rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder:text-slate-500" />
               <div id="voteSuggestDropdown" class="hidden absolute left-0 right-0 top-full mt-2 z-40 bg-[#111520] border border-amber-400/40 rounded-2xl shadow-2xl overflow-hidden max-h-80 overflow-y-auto divide-y divide-white/5"></div>
             </div>
@@ -4338,7 +4338,7 @@
       const qSing = normText(String(rawQuery || '').replace(/\b([a-z]{4,})s\b/gi, '$1'));
       const localMatches = VOTE_GAME_CATALOG
         .filter((item) => {
-          const hay = `${normText(item.title)} ${normText(item.series)} ${normText(item.genre)} ${normText(item.source || '')}`;
+          const hay = `${normText(item.title)} ${normText(item.series)} ${normText(item.developer || '')} ${normText(item.genre)} ${normText(item.source || '')}`;
           return hay.includes(q) || (qSing && qSing.length >= 3 && hay.includes(qSing));
         })
         .slice(0, 12);
@@ -4350,7 +4350,7 @@
           merged.push(it);
         }
       });
-      _editorAutoList = sortSuggestListNewest(merged, rawQuery).slice(0, 18);
+      _editorAutoList = sortSuggestListNewest(merged, rawQuery).slice(0, 24);
       if (!_editorAutoList.length) {
         dd.innerHTML = `<div class="px-4 py-3 text-xs text-muted">Không thấy gợi ý khớp — bạn vẫn có thể tự nhập tay ở các ô bên dưới.</div>`;
         dd.classList.remove('hidden');
@@ -4699,7 +4699,7 @@
       const q = normText(rawQuery);
       const qSing = normText(String(rawQuery || '').replace(/\b([a-z]{4,})s\b/gi, '$1'));
       const matchLocal = (item) => {
-        const hay = `${normText(item.title)} ${normText(item.series)} ${normText(item.genre)} ${normText(item.source || '')}`;
+        const hay = `${normText(item.title)} ${normText(item.series)} ${normText(item.developer || '')} ${normText(item.genre)} ${normText(item.source || '')}`;
         return hay.includes(q) || (qSing && qSing.length >= 3 && hay.includes(qSing));
       };
       const localMatches = VOTE_GAME_CATALOG.filter(matchLocal).slice(0, 14);
@@ -4712,7 +4712,7 @@
           merged.push(it);
         }
       });
-      _liveVoteList = sortSuggestListNewest(merged, rawQuery).slice(0, 20);
+      _liveVoteList = sortSuggestListNewest(merged, rawQuery).slice(0, 24);
 
       const extFooter = `
         <div class="px-4 py-2.5 bg-surface-2/90 flex flex-wrap items-center justify-between gap-2 text-[11px]">

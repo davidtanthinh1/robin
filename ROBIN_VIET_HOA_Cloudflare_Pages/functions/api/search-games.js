@@ -383,6 +383,173 @@ export async function onRequestGet({ request, env }) {
     } catch (_) {}
   })());
 
+  // 6. Tim theo ten Dev / Studio tren Steam (Developer & Publisher, sap xep tu moi nhat)
+  tasks.push((async () => {
+    try {
+      const parseSteamHtmlRows = (htmlStr, roleLabel) => {
+        if (!htmlStr) return;
+        const rowRe = /<a[^>]+data-ds-appid="(\d+)"[^>]*>[\s\S]*?<span class="title">([\s\S]*?)<\/span>[\s\S]*?<div class="col search_released[^>]*>([\s\S]*?)<\/div>/gi;
+        let m;
+        let cnt = 0;
+        while ((m = rowRe.exec(htmlStr)) !== null && cnt < 16) {
+          const aid = m[1];
+          const tName = decodeEntities(m[2].replace(/<[^>]+>/g, '').trim());
+          if (!tName || JUNK_RE.test(tName)) continue;
+          const relRaw = decodeEntities(m[3].replace(/<[^>]+>/g, '').trim());
+          const ym = relRaw.match(/\b(19[7-9]\d|20\d{2})\b/);
+          steamItems.push({
+            title: tName,
+            appId: aid,
+            thumb: `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${aid}/header.jpg`,
+            series: q,
+            developer: q,
+            engine: 'Khác',
+            genre: 'Steam Game',
+            meta: 0,
+            communityRating: 0,
+            steamReview: `${roleLabel}: ${q}`,
+            year: ym ? ym[1] : '',
+            source: 'Steam Live'
+          });
+          cnt++;
+        }
+      };
+      const [devRes, pubRes] = await Promise.all([
+        fetch(`https://store.steampowered.com/search/results/?query&start=0&count=15&dynamic_data=&sort_by=Released_DESC&category1=998&developer=${encodeURIComponent(q)}&infinite=1&cc=US&l=english`, { headers }).catch(() => null),
+        fetch(`https://store.steampowered.com/search/results/?query&start=0&count=10&dynamic_data=&sort_by=Released_DESC&category1=998&publisher=${encodeURIComponent(q)}&infinite=1&cc=US&l=english`, { headers }).catch(() => null)
+      ]);
+      if (devRes && devRes.ok) {
+        const dd = await devRes.json().catch(() => null);
+        if (dd && dd.results_html) parseSteamHtmlRows(dd.results_html, 'Dev');
+      }
+      if (pubRes && pubRes.ok) {
+        const pd = await pubRes.json().catch(() => null);
+        if (pd && pd.results_html) parseSteamHtmlRows(pd.results_html, 'Studio');
+      }
+    } catch (_) {}
+  })());
+
+  // 7. Tim theo ten Dev / Studio tren VNDB (Producer/Developer)
+  tasks.push((async () => {
+    try {
+      const r = await fetch('https://api.vndb.org/kana/vn', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': headers['User-Agent']
+        },
+        body: JSON.stringify({
+          filters: ['developer', '=', ['search', '=', q]],
+          fields: 'title,rating,released,image.url,image.sexual,screenshots.url,screenshots.sexual,developers.name',
+          sort: 'votecount',
+          reverse: true,
+          results: 15
+        })
+      });
+      if (!r.ok) return;
+      const d = await r.json();
+      const rows = (d && Array.isArray(d.results)) ? d.results : [];
+      for (const vn of rows) {
+        if (!vn || !vn.title) continue;
+        const scs = [];
+        if (vn.image && vn.image.url) scs.push(toProxy(vn.image.url));
+        if (Array.isArray(vn.screenshots)) {
+          for (const sc of vn.screenshots) {
+            if (sc && sc.url) scs.push(toProxy(sc.url));
+            if (scs.length >= 15) break;
+          }
+        }
+        const is18 = (vn.image && Number(vn.image.sexual) >= 0.5)
+          || (Array.isArray(vn.screenshots) && vn.screenshots.some((sc) => Number(sc.sexual) >= 0.5));
+        const devName = Array.isArray(vn.developers) && vn.developers.length
+          ? vn.developers.map((x) => x.name).filter(Boolean).slice(0, 2).join(', ')
+          : q;
+        const ym = String(vn.released || '').match(/\b(19[7-9]\d|20\d{2})\b/);
+        vndbItems.push({
+          title: vn.title,
+          appId: '',
+          thumb: scs[0] || '',
+          screenshots: scs,
+          series: devName,
+          developer: devName,
+          engine: 'Khác',
+          genre: is18 ? 'Visual Novel · 18+' : 'Visual Novel',
+          meta: 0,
+          communityRating: vn.rating ? Math.round((Number(vn.rating) / 10) * 10) / 10 : 0,
+          steamReview: devName ? `Dev: ${devName}` : 'VNDB Live',
+          year: ym ? ym[1] : '',
+          isNsfw: is18,
+          source: 'VNDB Live'
+        });
+      }
+    } catch (_) {}
+  })());
+
+  // 8. Tim theo ten Creator / Dev tren F95Zone (VD: go "Caribdis" ra tron bo Eternum, Once in a Lifetime...)
+  if (env && env.F95_COOKIE) {
+    tasks.push((async () => {
+      try {
+        const cookieVal = String(env.F95_COOKIE).includes('=') ? String(env.F95_COOKIE).trim() : `xf_user=${String(env.F95_COOKIE).trim()}`;
+        const normF95 = (u) => {
+          if (!u || typeof u !== 'string') return '';
+          if (u.startsWith('http://') || u.startsWith('https://')) return u;
+          if (u.startsWith('//')) return 'https:' + u;
+          return 'https://attachments.f95zone.to' + (u.startsWith('/') ? u : '/' + u);
+        };
+        const r = await fetch(
+          `https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&creator=${encodeURIComponent(q)}&rows=14&sort=likes`,
+          {
+            headers: {
+              ...headers,
+              'Referer': 'https://f95zone.to/sam/latest_alpha/',
+              'Cookie': cookieVal
+            }
+          }
+        );
+        if (!r.ok) return;
+        const d = await r.json();
+        const rows = (d && d.msg && Array.isArray(d.msg.data)) ? d.msg.data : [];
+        for (const g of rows) {
+          if (!g || !g.title) continue;
+          const cover = normF95(g.cover || '');
+          const screens = [];
+          if (cover) screens.push(toProxy(cover));
+          if (Array.isArray(g.screens)) {
+            for (const sc of g.screens) {
+              const full = normF95(sc);
+              if (full) {
+                const px = toProxy(full);
+                if (!screens.includes(px)) screens.push(px);
+              }
+              if (screens.length >= 15) break;
+            }
+          }
+          const rating = Number(g.rating) || 0;
+          const likes = Number(g.likes) || 0;
+          const ym = String(g.date || '').match(/\b(19[7-9]\d|20\d{2})\b/);
+          f95Items.push({
+            title: g.title,
+            appId: '',
+            thumb: cover ? toProxy(cover) : '',
+            screenshots: screens,
+            series: g.creator || q,
+            developer: g.creator || q,
+            engine: 'Khác',
+            genre: (Array.isArray(g.tags) ? g.tags.filter((t) => typeof t === 'string' && isNaN(Number(t))).slice(0, 3).join(' · ') : '') || 'Visual Novel · 18+',
+            meta: 0,
+            communityRating: rating > 0 ? Math.round(rating * 10) / 10 : 0,
+            steamReview: likes > 0 ? `${likes.toLocaleString('en-US')} lượt thích F95` : `Dev: ${g.creator || q}`,
+            year: ym ? ym[1] : '',
+            isNsfw: true,
+            gameVersion: [g.version ? String(g.version).trim() : '', g.date ? `Cập nhật ${String(g.date).trim()}` : ''].filter(Boolean).join(' · '),
+            storeUrl: g.thread_id ? `https://f95zone.to/threads/${g.thread_id}/` : '',
+            source: 'F95Zone Live'
+          });
+        }
+      } catch (_) {}
+    })());
+  }
+
   await Promise.allSettled(tasks);
 
   // Merge: Steam truoc de lay appId -> Metacritic bo sung game console/co dien/Metascore -> VNDB -> RAWG -> CheapShark
@@ -423,7 +590,7 @@ export async function onRequestGet({ request, env }) {
   });
 
   return Response.json(
-    { items: results.slice(0, 18) },
+    { items: results.slice(0, 24) },
     {
       headers: {
         'Cache-Control': 'no-store'
