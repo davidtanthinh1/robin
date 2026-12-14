@@ -66,23 +66,24 @@ export async function onRequestGet({ request, env }) {
       .trim();
   };
 
-  const isBaseGame = (title) => {
+  const isBaseGame = (title, skipTitleRel = false) => {
     const t = decodeEntities(title);
     if (!t || t.length < 2) return false;
     if (JUNK_RE.test(t)) return false;
     if (/^[a-z0-9\s:'\-&]+$/i.test(q) && /[\u0400-\u04FF\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/.test(t)) {
       return false;
     }
-    if (!isRelevant(t)) return false;
+    if (!skipTitleRel && !isRelevant(t)) return false;
     return true;
   };
 
   // Merge thong minh: giu lai appId tu Steam nhung bo sung Metascore + nam phat hanh tu Metacritic
   const byKey = new Map();
   const addItem = (it) => {
-    if (!it || !isBaseGame(it.title)) return;
+    const devMatch = Boolean(it && (it.matchedByDev || (it.developer && String(it.developer).toLowerCase().includes(q.toLowerCase()))));
+    if (!it || !isBaseGame(it.title, devMatch)) return;
     const cleaned = cleanTitle(it.title);
-    if (!isBaseGame(cleaned)) return;
+    if (!isBaseGame(cleaned, devMatch)) return;
     const k = cleaned.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (!k) return;
     const proxiedThumb = toProxy(it.thumb || '');
@@ -319,6 +320,7 @@ export async function onRequestGet({ request, env }) {
             isNsfw: true,
             gameVersion: [g.version ? String(g.version).trim() : '', g.date ? `Cập nhật ${String(g.date).trim()}` : ''].filter(Boolean).join(' · '),
             storeUrl: g.thread_id ? `https://f95zone.to/threads/${g.thread_id}/` : '',
+            matchedByDev: true,
             source: 'F95Zone Live'
           });
         }
@@ -418,6 +420,7 @@ export async function onRequestGet({ request, env }) {
             communityRating: 0,
             steamReview: `${roleLabel}: ${q}`,
             year: ym ? ym[1] : '',
+            matchedByDev: true,
             source: 'Steam Live'
           });
           cnt++;
@@ -488,6 +491,7 @@ export async function onRequestGet({ request, env }) {
           steamReview: devName ? `Dev: ${devName}` : 'VNDB Live',
           year: ym ? ym[1] : '',
           isNsfw: is18,
+          matchedByDev: true,
           source: 'VNDB Live'
         });
       }

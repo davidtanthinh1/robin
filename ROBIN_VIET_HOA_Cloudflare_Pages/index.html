@@ -4640,7 +4640,7 @@
       const qSing = normText(String(rawQuery || '').replace(/\b([a-z]{4,})s\b/gi, '$1'));
       const localMatches = VOTE_GAME_CATALOG
         .filter((item) => {
-          const hay = `${normText(item.title)} ${normText(item.series)} ${normText(item.developer || '')} ${normText(item.genre)} ${normText(item.source || '')}`;
+          const hay = `${normText(item.title)} ${normText(item.series)} ${normText(item.developer || '')} ${normText(inferSuggestDev(item))} ${normText(item.genre)} ${normText(item.source || '')}`;
           return hay.includes(q) || (qSing && qSing.length >= 3 && hay.includes(qSing));
         })
         .slice(0, 12);
@@ -5034,7 +5034,7 @@
       const q = normText(rawQuery);
       const qSing = normText(String(rawQuery || '').replace(/\b([a-z]{4,})s\b/gi, '$1'));
       const matchLocal = (item) => {
-        const hay = `${normText(item.title)} ${normText(item.series)} ${normText(item.developer || '')} ${normText(item.genre)} ${normText(item.source || '')}`;
+        const hay = `${normText(item.title)} ${normText(item.series)} ${normText(item.developer || '')} ${normText(inferSuggestDev(item))} ${normText(item.genre)} ${normText(item.source || '')}`;
         return hay.includes(q) || (qSing && qSing.length >= 3 && hay.includes(qSing));
       };
       const localMatches = VOTE_GAME_CATALOG.filter(matchLocal).slice(0, 14);
