@@ -314,6 +314,12 @@
           </div>
         </div>
 
+        <button id="userProfileBtn" type="button" title="Hồ sơ thành viên (1 Thiết bị / 1 IP = 1 Tài khoản)"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface border border-subtle hover:border-amber-400/60 text-xs font-bold text-slate-200 transition-all shrink-0 max-w-[155px]">
+          <span id="userProfileBtnAvatar" class="w-5 h-5 rounded-full bg-surface-2 border border-subtle flex items-center justify-center text-[11px] overflow-hidden shrink-0">👤</span>
+          <span id="userProfileBtnName" class="truncate">Tạo tên</span>
+        </button>
+
         <button id="nsfwModeToggleBtn" type="button" title="Chuyển chế độ Web Game Thường / Khu Game 18+"
           class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface border border-subtle hover:border-rose-500/50 text-xs font-extrabold text-slate-200 transition-all shrink-0">
           <span id="nsfwModeDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -346,6 +352,9 @@
           </button>
           <button id="addNewsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-surface border border-strong text-white font-semibold flex items-center gap-1 hover:bg-[#232730]">
             <i data-lucide="newspaper" class="w-3.5 h-3.5 text-sky-400"></i> <span>Thêm Tin</span>
+          </button>
+          <button id="openAdminLogsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/50 text-violet-200 font-bold flex items-center gap-1.5">
+            <i data-lucide="activity" class="w-3.5 h-3.5 text-violet-300"></i> <span>Thành viên &amp; Nhật ký</span>
           </button>
           <button id="openUiCustomizerBtn" type="button" class="px-3 py-1.5 rounded-lg bg-surface border border-strong text-white font-semibold flex items-center gap-1.5 hover:bg-[#232730]">
             <i data-lucide="sliders" class="w-3.5 h-3.5 text-amber-400"></i> <span>Tùy Biến Giao Diện</span>
@@ -803,6 +812,95 @@
           </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- User Profile Modal (1 Device / 1 IP = 1 User) -->
+  <div id="userProfileModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-surface border border-strong rounded-2xl max-w-md w-full overflow-hidden shadow-2xl animate-fade">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-subtle bg-surface-2">
+        <div class="flex items-center gap-2">
+          <span class="text-base">👤</span>
+          <h3 class="text-sm font-black text-white">Hồ Sơ Thành Viên</h3>
+        </div>
+        <button id="closeUserProfileBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/10 text-muted hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="userProfileForm" class="p-5 space-y-4">
+        <p id="userProfilePromptMsg" class="hidden text-xs font-semibold text-amber-300 bg-amber-500/10 border border-amber-400/35 rounded-xl px-3 py-2"></p>
+        <div class="flex items-center gap-3.5">
+          <div id="userProfileAvatarPreview" class="w-16 h-16 rounded-2xl bg-surface-2 border-2 border-amber-400/60 flex items-center justify-center text-3xl overflow-hidden shrink-0 shadow-lg">🐸</div>
+          <div class="flex-1 min-w-0 space-y-1.5">
+            <label for="userProfileNameInput" class="block text-xs font-bold text-slate-300">Tên hiển thị của bạn</label>
+            <input id="userProfileNameInput" type="text" required minlength="2" maxlength="30" placeholder="VD: RobinFan, ThịnhGamer..."
+              class="w-full bg-surface-2 border border-subtle focus:border-amber-400 rounded-xl px-3 py-2 text-sm font-bold text-white focus:outline-none" />
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-300">Chọn ảnh đại diện</span>
+            <label class="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-[11px] font-bold text-sky-200 transition-colors">
+              <span>📷 Tải ảnh từ máy</span>
+              <input id="userProfileAvatarFile" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+          <div id="userProfilePresetGrid" class="grid grid-cols-6 gap-2"></div>
+        </div>
+        <div class="rounded-xl bg-white/[0.03] border border-subtle px-3 py-2.5 text-[11px] text-slate-400 leading-relaxed">
+          <strong class="text-emerald-300">🔒 Bảo vệ bình chọn công bằng:</strong> Mỗi thiết bị &amp; địa chỉ IP chỉ được tạo <strong class="text-white">1 tài khoản duy nhất</strong> để tránh tạo nhiều nick vote trùng. Bạn vẫn có thể đổi tên hoặc đổi ảnh bất cứ lúc nào.
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="cancelUserProfileBtn" type="button" class="px-3.5 py-2 rounded-xl bg-surface-2 border border-subtle text-xs font-bold text-slate-300 hover:text-white">Đóng</button>
+          <button id="saveUserProfileBtn" type="submit" class="btn-accent px-5 py-2 rounded-xl text-xs font-black">Lưu Hồ Sơ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Activity Logs & Users Modal -->
+  <div id="adminLogsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5">
+    <div class="bg-surface border border-strong rounded-2xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl animate-fade">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-subtle bg-surface-2">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-xl bg-violet-500/20 border border-violet-400/40 flex items-center justify-center text-violet-300">
+            <i data-lucide="activity" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <h3 class="text-sm font-black text-white">Giám Sát Thành Viên &amp; Nhật Ký Hoạt Động</h3>
+            <p id="adminLogsSummary" class="text-[11px] text-muted">Đang tải dữ liệu từ Cloudflare KV...</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="refreshAdminLogsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-surface border border-subtle hover:border-sky-400 text-xs font-bold text-sky-300">↻ Làm mới</button>
+          <button id="clearAdminLogsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-xs font-bold text-rose-300">🗑 Xóa nhật ký</button>
+          <button id="closeAdminLogsBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/10 text-muted hover:text-white">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <div class="px-5 pt-3 pb-2 border-b border-subtle/70 flex flex-wrap items-center justify-between gap-2 bg-surface">
+        <div class="inline-flex items-center gap-1.5">
+          <button type="button" data-admin-logs-tab="logs" id="adminTabLogsBtn" class="px-3 py-1.5 rounded-lg text-xs font-extrabold chip-active">📜 Nhật ký hoạt động</button>
+          <button type="button" data-admin-logs-tab="users" id="adminTabUsersBtn" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-surface-2 border border-subtle text-slate-300">👥 Danh sách Users</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="adminLogsActionFilter" class="bg-surface-2 border border-subtle rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-200">
+            <option value="all">Mọi hành động</option>
+            <option value="vote_game">👍 Vote Game</option>
+            <option value="unvote_game">↩ Hủy Vote</option>
+            <option value="vote_mod">🧩 Chọn Mod</option>
+            <option value="propose_game">✨ Đề xuất Game</option>
+            <option value="comment">💬 Bình luận</option>
+            <option value="download_click">⬇ Tải Game</option>
+            <option value="bookmark">🔖 Lưu Thư viện</option>
+            <option value="register">🆕 Tạo Tài khoản</option>
+            <option value="update_profile">✏️ Đổi Hồ sơ</option>
+          </select>
+          <input id="adminLogsSearchInput" type="text" placeholder="Tìm tên user, game, IP..." class="bg-surface-2 border border-subtle rounded-lg px-3 py-1.5 text-xs text-white w-48 focus:outline-none focus:border-violet-400" />
+        </div>
+      </div>
+      <div id="adminLogsBody" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-2.5"></div>
     </div>
   </div>
 
@@ -2010,39 +2108,370 @@
     }
 
     const IS_CLOUD_HOSTED = location.protocol === 'http:' || location.protocol === 'https:';
+    const DEVICE_ID_KEY = 'robin_device_id_v1';
+    const USER_PROFILE_KEY = 'robin_user_profile_v1';
+
+    const AVATAR_PRESETS = [
+      { id: 'preset:pepe', emoji: '🐸', bg: 'from-emerald-500/30 to-green-700/40', label: 'Pepe' },
+      { id: 'preset:knight', emoji: '⚔️', bg: 'from-amber-500/30 to-orange-700/40', label: 'Hiệp sĩ' },
+      { id: 'preset:fox', emoji: '🦊', bg: 'from-orange-500/30 to-rose-700/40', label: 'Cáo' },
+      { id: 'preset:dragon', emoji: '🐉', bg: 'from-red-500/30 to-amber-700/40', label: 'Rồng' },
+      { id: 'preset:cat', emoji: '🐱', bg: 'from-pink-500/30 to-fuchsia-700/40', label: 'Mèo' },
+      { id: 'preset:oni', emoji: '👹', bg: 'from-rose-600/30 to-red-900/40', label: 'Oni' },
+      { id: 'preset:cyber', emoji: '🤖', bg: 'from-sky-500/30 to-indigo-700/40', label: 'Cyber' },
+      { id: 'preset:mage', emoji: '🧙', bg: 'from-violet-500/30 to-purple-800/40', label: 'Pháp sư' },
+      { id: 'preset:ghost', emoji: '👻', bg: 'from-slate-400/30 to-slate-700/40', label: 'Ma' },
+      { id: 'preset:crown', emoji: '👑', bg: 'from-yellow-400/30 to-amber-700/40', label: 'Vua' },
+      { id: 'preset:controller', emoji: '🎮', bg: 'from-cyan-500/30 to-blue-800/40', label: 'Gamer' },
+      { id: 'preset:star', emoji: '⚡', bg: 'from-amber-400/30 to-yellow-700/40', label: 'Tia chớp' }
+    ];
+
+    function getOrCreateDeviceId() {
+      try {
+        let id = localStorage.getItem(DEVICE_ID_KEY);
+        if (!id || id.length < 8) {
+          id = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+          localStorage.setItem(DEVICE_ID_KEY, id);
+        }
+        return id;
+      } catch (_) {
+        return 'dev_mem_' + Math.random().toString(36).slice(2, 10);
+      }
+    }
+
+    function loadLocalUserProfile() {
+      try {
+        const raw = localStorage.getItem(USER_PROFILE_KEY);
+        if (!raw) return null;
+        const u = JSON.parse(raw);
+        return (u && u.name) ? u : null;
+      } catch (_) { return null; }
+    }
+
+    function saveLocalUserProfile(u) {
+      state.currentUser = u || null;
+      try {
+        if (u) {
+          localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(u));
+          if (u.name && typeof saveGuestName === 'function') saveGuestName(u.name);
+        }
+      } catch (_) {}
+      updateUserProfileNavBtn();
+    }
+
+    function renderAvatarInnerHtml(avatar, sizeCls = 'text-base') {
+      const av = String(avatar || 'preset:pepe');
+      if (av.startsWith('data:image/')) {
+        return `<img src="${escapeHtml(av)}" alt="" class="w-full h-full object-cover" />`;
+      }
+      const found = AVATAR_PRESETS.find((x) => x.id === av);
+      if (found) return `<span class="${sizeCls} leading-none">${found.emoji}</span>`;
+      if (av === 'preset:guest') return `<span class="${sizeCls} leading-none">👤</span>`;
+      return `<span class="${sizeCls} leading-none">🐸</span>`;
+    }
+
+    function updateUserProfileNavBtn() {
+      const avEl = document.getElementById('userProfileBtnAvatar');
+      const nameEl = document.getElementById('userProfileBtnName');
+      const u = state.currentUser;
+      if (avEl) avEl.innerHTML = u ? renderAvatarInnerHtml(u.avatar, 'text-xs') : '👤';
+      if (nameEl) nameEl.textContent = u && u.name ? u.name : 'Tạo tên';
+    }
+
+    state.currentUser = loadLocalUserProfile();
+
+    async function syncCloudUserProfile() {
+      updateUserProfileNavBtn();
+      if (!IS_CLOUD_HOSTED) return;
+      try {
+        const devId = getOrCreateDeviceId();
+        const res = await fetch('/api/users?action=me&deviceId=' + encodeURIComponent(devId));
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.mode === 'cloud' && data.user) {
+          saveLocalUserProfile(data.user);
+        }
+      } catch (_) {}
+    }
+
+    let _pendingAfterProfileAction = null;
+    let _editingAvatarVal = 'preset:pepe';
+
+    function openUserProfileModal(promptMsg, onComplete) {
+      _pendingAfterProfileAction = typeof onComplete === 'function' ? onComplete : null;
+      const modal = document.getElementById('userProfileModal');
+      const msgEl = document.getElementById('userProfilePromptMsg');
+      const nameInp = document.getElementById('userProfileNameInput');
+      const u = state.currentUser;
+      _editingAvatarVal = (u && u.avatar) ? u.avatar : 'preset:pepe';
+      if (nameInp) nameInp.value = (u && u.name) ? u.name : '';
+      if (msgEl) {
+        if (promptMsg) { msgEl.textContent = promptMsg; msgEl.classList.remove('hidden'); }
+        else { msgEl.textContent = ''; msgEl.classList.add('hidden'); }
+      }
+      renderUserProfilePicker();
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+      if (nameInp) setTimeout(() => nameInp.focus(), 50);
+    }
+
+    function closeUserProfileModal() {
+      const modal = document.getElementById('userProfileModal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      _pendingAfterProfileAction = null;
+    }
+
+    function renderUserProfilePicker() {
+      const prev = document.getElementById('userProfileAvatarPreview');
+      const grid = document.getElementById('userProfilePresetGrid');
+      if (prev) prev.innerHTML = renderAvatarInnerHtml(_editingAvatarVal, 'text-3xl');
+      if (grid) {
+        grid.innerHTML = AVATAR_PRESETS.map((ap) => {
+          const active = _editingAvatarVal === ap.id;
+          return `<button type="button" data-pick-avatar="${ap.id}" title="${ap.label}"
+            class="h-10 rounded-xl bg-gradient-to-br ${ap.bg} border ${active ? 'border-amber-400 ring-2 ring-amber-400/50 scale-105' : 'border-subtle hover:border-strong'} flex items-center justify-center text-lg transition-all">${ap.emoji}</button>`;
+        }).join('');
+      }
+    }
+
+    function ensureUserProfile(promptMsg, callback) {
+      if (state.currentUser && state.currentUser.name) {
+        callback();
+        return;
+      }
+      openUserProfileModal(promptMsg || 'Đặt tên & chọn ảnh đại diện (chỉ cần 1 lần duy nhất) để tiếp tục nhé!', callback);
+    }
+
+    async function logUserActivity(act, target, detail) {
+      if (!IS_CLOUD_HOSTED) return;
+      try {
+        await fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'log_activity',
+            deviceId: getOrCreateDeviceId(),
+            userId: state.currentUser ? state.currentUser.id : '',
+            act,
+            target: String(target || ''),
+            detail: String(detail || '')
+          })
+        });
+      } catch (_) {}
+    }
+
+    let _adminLogsCache = { users: [], logs: [] };
+    let _adminLogsActiveTab = 'logs';
+
+    function formatVnLogTime(iso) {
+      try {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return '';
+        return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' · ' + d.toLocaleDateString('vi-VN');
+      } catch (_) { return ''; }
+    }
+
+    async function openAdminLogsModal() {
+      if (IS_LOCKED_PUBLIC) return;
+      const modal = document.getElementById('adminLogsModal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+      await fetchAdminLogsDashboard();
+    }
+
+    function closeAdminLogsModal() {
+      const modal = document.getElementById('adminLogsModal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    }
+
+    async function fetchAdminLogsDashboard() {
+      const sumEl = document.getElementById('adminLogsSummary');
+      const bodyEl = document.getElementById('adminLogsBody');
+      if (!IS_CLOUD_HOSTED) {
+        if (sumEl) sumEl.textContent = 'Chỉ hoạt động khi mở trên web Cloudflare Pages online.';
+        if (bodyEl) bodyEl.innerHTML = '<div class="text-center py-8 text-xs text-muted">Hãy mở web online để xem nhật ký Cloudflare KV.</div>';
+        return;
+      }
+      if (sumEl) sumEl.textContent = 'Đang tải dữ liệu từ Cloudflare KV...';
+      try {
+        const res = await fetch('/api/users?action=admin_dashboard', {
+          headers: { 'X-Admin-Pass': getStoredAdminPass() }
+        });
+        if (res.status === 401) {
+          if (sumEl) sumEl.textContent = 'Chưa xác thực mật khẩu Admin.';
+          if (bodyEl) bodyEl.innerHTML = '<div class="text-center py-8 text-xs text-rose-300">Sai hoặc chưa đăng nhập mật khẩu Admin.</div>';
+          return;
+        }
+        const data = await res.json();
+        _adminLogsCache = {
+          users: Array.isArray(data.users) ? data.users : [],
+          logs: Array.isArray(data.logs) ? data.logs : []
+        };
+        if (sumEl) sumEl.textContent = `${_adminLogsCache.users.length} thành viên đã đăng ký · ${_adminLogsCache.logs.length} hoạt động gần nhất`;
+        renderAdminLogsBody();
+      } catch (_) {
+        if (sumEl) sumEl.textContent = 'Lỗi kết nối máy chủ.';
+      }
+    }
+
+    function renderAdminLogsBody() {
+      const bodyEl = document.getElementById('adminLogsBody');
+      const actFilter = (document.getElementById('adminLogsActionFilter') || {}).value || 'all';
+      const q = String((document.getElementById('adminLogsSearchInput') || {}).value || '').trim().toLowerCase();
+      const tabLogsBtn = document.getElementById('adminTabLogsBtn');
+      const tabUsersBtn = document.getElementById('adminTabUsersBtn');
+      if (tabLogsBtn && tabUsersBtn) {
+        tabLogsBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold ' + (_adminLogsActiveTab === 'logs' ? 'chip-active' : 'bg-surface-2 border border-subtle text-slate-300');
+        tabUsersBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold ' + (_adminLogsActiveTab === 'users' ? 'chip-active' : 'bg-surface-2 border border-subtle text-slate-300');
+      }
+      if (!bodyEl) return;
+
+      const ACTION_META = {
+        vote_game: { label: '👍 Vote Game', cls: 'bg-amber-500/20 border-amber-400/40 text-amber-300' },
+        unvote_game: { label: '↩ Hủy Vote', cls: 'bg-slate-500/20 border-slate-400/40 text-slate-300' },
+        vote_mod: { label: '🧩 Chọn Mod', cls: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300' },
+        unvote_mod: { label: '🧩 Bỏ Mod', cls: 'bg-slate-500/20 border-slate-400/40 text-slate-300' },
+        propose_game: { label: '✨ Đề xuất', cls: 'bg-sky-500/20 border-sky-400/40 text-sky-300' },
+        comment: { label: '💬 Bình luận', cls: 'bg-indigo-500/20 border-indigo-400/40 text-indigo-300' },
+        download_click: { label: '⬇ Tải Game', cls: 'bg-cyan-500/20 border-cyan-400/40 text-cyan-300' },
+        bookmark: { label: '🔖 Thư viện', cls: 'bg-pink-500/20 border-pink-400/40 text-pink-300' },
+        register: { label: '🆕 Tạo Nick', cls: 'bg-violet-500/20 border-violet-400/40 text-violet-200' },
+        update_profile: { label: '✏️ Đổi Hồ sơ', cls: 'bg-violet-500/15 border-violet-400/30 text-violet-300' }
+      };
+
+      if (_adminLogsActiveTab === 'users') {
+        const list = _adminLogsCache.users.filter((u) => {
+          if (!q) return true;
+          return `${u.name || ''} ${u.device || ''} ${u.ipMasked || ''} ${u.ipHashShort || ''}`.toLowerCase().includes(q);
+        });
+        if (!list.length) {
+          bodyEl.innerHTML = '<div class="text-center py-10 text-xs text-muted">Chưa có thành viên nào khớp bộ lọc.</div>';
+          return;
+        }
+        bodyEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">${list.map((u) => {
+          const st = u.stats || {};
+          return `
+            <div class="rounded-xl bg-surface-2/80 border border-subtle p-3 flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl bg-surface border border-subtle flex items-center justify-center overflow-hidden shrink-0">
+                ${renderAvatarInnerHtml(u.avatar, 'text-lg')}
+              </div>
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-extrabold text-white truncate">${escapeHtml(u.name || 'Không tên')}</span>
+                  <span class="text-[10px] text-slate-400 shrink-0">${formatVnLogTime(u.lastSeen)}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
+                  <span class="px-1.5 py-0.5 rounded bg-white/5 border border-subtle">${escapeHtml(u.device || 'Thiết bị')}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-white/5 border border-subtle font-mono">IP: ${escapeHtml(u.ipMasked || '—')}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-[10px] font-bold pt-0.5">
+                  <span class="text-amber-300">👍 ${st.votes || 0}</span>
+                  <span class="text-emerald-300">🧩 ${st.modVotes || 0}</span>
+                  <span class="text-sky-300">✨ ${st.proposes || 0}</span>
+                  <span class="text-indigo-300">💬 ${st.comments || 0}</span>
+                  <span class="text-cyan-300">⬇ ${st.downloads || 0}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}</div>`;
+        return;
+      }
+
+      const list = _adminLogsCache.logs.filter((lg) => {
+        if (actFilter !== 'all' && lg.action !== actFilter) return false;
+        if (q) {
+          const blob = `${lg.userName || ''} ${lg.target || ''} ${lg.detail || ''} ${lg.device || ''} ${lg.ipMasked || ''}`.toLowerCase();
+          if (!blob.includes(q)) return false;
+        }
+        return true;
+      });
+      if (!list.length) {
+        bodyEl.innerHTML = '<div class="text-center py-10 text-xs text-muted">Chưa có hoạt động nào khớp bộ lọc.</div>';
+        return;
+      }
+      bodyEl.innerHTML = list.map((lg) => {
+        const am = ACTION_META[lg.action] || { label: lg.action, cls: 'bg-white/10 border-subtle text-slate-300' };
+        return `
+          <div class="rounded-xl bg-surface-2/70 border border-subtle/80 px-3.5 py-2.5 flex items-start gap-3">
+            <div class="w-8 h-8 rounded-full bg-surface border border-subtle flex items-center justify-center overflow-hidden shrink-0 mt-0.5">
+              ${renderAvatarInnerHtml(lg.userAvatar, 'text-sm')}
+            </div>
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <span class="text-xs font-extrabold text-white">${escapeHtml(lg.userName)}</span>
+                  <span class="px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${am.cls}">${am.label}</span>
+                  ${lg.target ? `<span class="text-xs font-bold text-amber-200 truncate">${escapeHtml(lg.target)}</span>` : ''}
+                </div>
+                <span class="text-[10px] text-slate-400 shrink-0">${formatVnLogTime(lg.time)}</span>
+              </div>
+              ${lg.detail ? `<p class="text-[11px] text-slate-300/90 leading-snug">${escapeHtml(lg.detail)}</p>` : ''}
+              <div class="flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
+                <span>${escapeHtml(lg.device || '')}</span>
+                <span>•</span>
+                <span class="font-mono">IP: ${escapeHtml(lg.ipMasked || '—')}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     async function syncCloudCommunity() {
       if (!IS_CLOUD_HOSTED) return;
       try {
-        const res = await fetch('/api/community');
+        const res = await fetch('/api/community?deviceId=' + encodeURIComponent(getOrCreateDeviceId()));
         if (!res.ok) return;
         const data = await res.json();
         if (data && data.mode === 'cloud') {
           if (Array.isArray(data.votes) && data.votes.length) state.votes = data.votes;
           if (data.comments && typeof data.comments === 'object') saveAllComments(data.comments);
           if (data.voteSchedule && typeof data.voteSchedule === 'object') saveVoteSchedule(data.voteSchedule);
+          if (Array.isArray(data.userVotedIds)) {
+            state.userVotedIds = data.userVotedIds;
+            try { localStorage.setItem('robin_user_votes', JSON.stringify(state.userVotedIds)); } catch (_) {}
+          }
+          if (data.userModVotes && typeof data.userModVotes === 'object') {
+            state.userModVotes = data.userModVotes;
+            try { localStorage.setItem('robin_user_mod_votes', JSON.stringify(state.userModVotes)); } catch (_) {}
+          }
+          if (data.user) saveLocalUserProfile(data.user);
           updateInboxUI();
-      if (window.lucide) { try { lucide.createIcons(); } catch (_) {} }
-    render();
+          if (window.lucide) { try { lucide.createIcons(); } catch (_) {} }
+          render();
         }
       } catch (_) {}
     }
     async function pushCloudAction(payload) {
-      if (!IS_CLOUD_HOSTED) return;
+      if (!IS_CLOUD_HOSTED) return null;
       try {
+        const sy = window.scrollY;
+        const bodyObj = Object.assign({}, payload, { deviceId: getOrCreateDeviceId() });
         const res = await fetch('/api/community', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(bodyObj)
         });
-        if (!res.ok) return;
+        if (!res.ok) return null;
         const data = await res.json();
         if (data && data.mode === 'cloud') {
           if (Array.isArray(data.votes) && data.votes.length) state.votes = data.votes;
           if (data.comments && typeof data.comments === 'object') saveAllComments(data.comments);
           if (data.voteSchedule && typeof data.voteSchedule === 'object') saveVoteSchedule(data.voteSchedule);
+          if (Array.isArray(data.userVotedIds)) {
+            state.userVotedIds = data.userVotedIds;
+            try { localStorage.setItem('robin_user_votes', JSON.stringify(state.userVotedIds)); } catch (_) {}
+          }
+          if (data.userModVotes && typeof data.userModVotes === 'object') {
+            state.userModVotes = data.userModVotes;
+            try { localStorage.setItem('robin_user_mod_votes', JSON.stringify(state.userModVotes)); } catch (_) {}
+          }
           render();
+          if (payload.action === 'toggle_vote' || payload.action === 'toggle_mod_vote') {
+            window.scrollTo(0, sy);
+          }
         }
-      } catch (_) {}
+        return data;
+      } catch (_) { return null; }
     }
     function getOwnedCommentIds() {
       try {
@@ -4794,24 +5223,7 @@
                   `).join('')}
                 </div>
               </div>
-              <div class="space-y-2 shrink-0">
-                <div class="text-xs font-bold text-muted">Phân loại:</div>
-                <div class="flex items-center gap-1.5">
-                  ${(() => {
-                    const is18 = !!(state.proposeNsfw || (sel && isVoteItemNsfw(sel)));
-                    return `
-                      <button type="button" data-set-propose-nsfw="0"
-                        class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${!is18 ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300' : 'bg-surface-2 border-subtle text-slate-300 hover:border-strong'}">
-                        🎮 Game thường
-                      </button>
-                      <button type="button" data-set-propose-nsfw="1"
-                        class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${is18 ? 'bg-rose-500/20 border-rose-400/60 text-rose-300' : 'bg-surface-2 border-subtle text-slate-300 hover:border-strong'}">
-                        🔞 Game 18+
-                      </button>
-                    `;
-                  })()}
-                </div>
-              </div>
+
             </div>
 
             <div class="space-y-2">
@@ -4879,15 +5291,7 @@
                 <button type="button" data-vote-st-filter="${st.k}" class="px-2.5 py-1.5 rounded-lg font-bold border ${state.voteStatusFilter === st.k ? 'bg-surface-2 border-amber-400 text-amber-300' : 'bg-surface border-subtle text-muted hover:text-white'}">${st.l} <span class="opacity-70">(${countByStatus[st.k]})</span></button>
               `).join('')}
             </div>
-            <div class="flex items-center gap-1.5 text-xs">
-              ${[
-                { k: 'all', l: 'Mọi phân loại' },
-                { k: 'sfw', l: '🎮 Game thường' },
-                { k: 'nsfw', l: '🔞 Game 18+' }
-              ].map((nf) => `
-                <button type="button" data-vote-nsfw-filter="${nf.k}" class="px-2.5 py-1.5 rounded-lg font-bold border ${state.voteNsfwFilter === nf.k ? (nf.k === 'nsfw' ? 'bg-rose-500/20 border-rose-400 text-rose-300' : 'bg-surface-2 border-amber-400 text-amber-300') : 'bg-surface border-subtle text-muted hover:text-white'}">${nf.l}</button>
-              `).join('')}
-            </div>
+
           </div>
 
           <!-- LEADERBOARD -->
@@ -6127,8 +6531,9 @@
         }
         const vid = voteModBtn.getAttribute('data-toggle-vote-mod');
         const mName = voteModBtn.getAttribute('data-mod-name');
-        const item = state.votes.find((x) => x.id === vid);
-        if (item && mName) {
+        ensureUserProfile('Đặt tên & chọn ảnh đại diện trước khi chọn Mod cài sẵn nhé!', () => {
+          const item = state.votes.find((x) => x.id === vid);
+          if (!item || !mName) return;
           const sy = window.scrollY;
           if (!item.modVotes || typeof item.modVotes !== 'object') item.modVotes = {};
           const key = `${vid}::${mName}`;
@@ -6145,8 +6550,8 @@
           try { localStorage.setItem('robin_user_mod_votes', JSON.stringify(state.userModVotes)); } catch (_) {}
           persistState(); render();
           window.scrollTo(0, sy);
-          pushCloudAction({ action: 'sync_votes', votes: state.votes });
-        }
+          if (IS_CLOUD_HOSTED) pushCloudAction({ action: 'toggle_mod_vote', voteId: vid, modName: mName });
+        });
         return;
       }
 
@@ -6157,8 +6562,10 @@
           return;
         }
         const vid = voteBtn.getAttribute('data-vote-id');
-        const item = state.votes.find((x) => x.id === vid);
-        if (item) {
+        ensureUserProfile('Đặt tên & chọn ảnh đại diện (1 thiết bị / 1 IP = 1 tài khoản) để bình chọn nhé!', () => {
+          const item = state.votes.find((x) => x.id === vid);
+          if (!item) return;
+          const sy = window.scrollY;
           if (state.userVotedIds.includes(vid)) {
             item.votes = Math.max(0, (item.votes || 1) - 1);
             state.userVotedIds = state.userVotedIds.filter((x) => x !== vid);
@@ -6170,8 +6577,9 @@
           }
           try { localStorage.setItem('robin_user_votes', JSON.stringify(state.userVotedIds)); } catch (_) {}
           persistState(); render();
-          pushCloudAction({ action: 'sync_votes', votes: state.votes });
-        }
+          window.scrollTo(0, sy);
+          if (IS_CLOUD_HOSTED) pushCloudAction({ action: 'toggle_vote', voteId: vid });
+        });
         return;
       }
 
@@ -7014,8 +7422,15 @@
           return;
         }
         const sel = state.proposeSelected && state.proposeSelected.title.toLowerCase() === title.toLowerCase() ? state.proposeSelected : null;
+        if (!state.currentUser || !state.currentUser.name) {
+          openUserProfileModal('Đặt tên & chọn ảnh đại diện để đề xuất game mới nhé!', () => {
+            const pf = document.getElementById('proposeVoteForm');
+            if (pf) pf.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+          });
+          return;
+        }
         const newId = 'v-' + Date.now();
-        state.votes.unshift({
+        const newVoteItem = {
           id: newId,
           title,
           series: sel ? sel.series : '',
@@ -7025,7 +7440,7 @@
           communityRating: sel ? (sel.communityRating || 0) : 0,
           source: sel ? (sel.source || '') : '',
           screenshots: (sel && Array.isArray(sel.screenshots)) ? sel.screenshots.slice(0, 15) : [],
-          isNsfw: !!(state.proposeNsfw || (sel && isVoteItemNsfw(sel))),
+          isNsfw: !!(state.nsfwMode || (sel && isVoteItemNsfw(sel))),
           steamReview: sel ? sel.steamReview : '',
           summary: (sel && sel.summary) || '',
           developer: (sel && sel.developer) || '',
@@ -7054,7 +7469,8 @@
           })(),
           votes: 1,
           status: 'voting'
-        });
+        };
+        state.votes.unshift(newVoteItem);
         state.userVotedIds.push(newId);
         try { localStorage.setItem('robin_user_votes', JSON.stringify(state.userVotedIds)); } catch (_) {}
         (state.proposeSelectedMods || []).forEach((mn) => {
@@ -7064,7 +7480,7 @@
         state.proposeSelectedMods = [];
         state.proposeSelected = null; state.proposeInput = ''; state.proposeSelectedMods = []; state.proposeNsfw = false; delete state.nsfwRevealed['__propose__'];
         persistState(); render();
-        pushCloudAction({ action: 'sync_votes', votes: state.votes });
+        pushCloudAction({ action: 'propose_game', item: newVoteItem });
         showToast(`Đã đề xuất & bình chọn cho "${title}"!`);
       }
     });
@@ -7267,6 +7683,121 @@
       bind('addGameBtn', 'click', () => openGameEditor(null));
       bind('addNewsBtn', 'click', () => openNewsEditor(null));
       bind('openUiCustomizerBtn', 'click', openUiModal);
+      bind('userProfileBtn', 'click', () => openUserProfileModal());
+      bind('closeUserProfileBtn', 'click', closeUserProfileModal);
+      bind('cancelUserProfileBtn', 'click', closeUserProfileModal);
+      bind('openAdminLogsBtn', 'click', openAdminLogsModal);
+      bind('closeAdminLogsBtn', 'click', closeAdminLogsModal);
+      bind('refreshAdminLogsBtn', 'click', fetchAdminLogsDashboard);
+      bind('clearAdminLogsBtn', 'click', async () => {
+        if (!confirm('Xóa toàn bộ nhật ký hoạt động cũ?')) return;
+        try {
+          const res = await fetch('/api/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Admin-Pass': getStoredAdminPass() },
+            body: JSON.stringify({ action: 'clear_logs' })
+          });
+          if (res.ok) { showToast('Đã xóa nhật ký hoạt động.'); fetchAdminLogsDashboard(); }
+        } catch (_) {}
+      });
+      bind('adminTabLogsBtn', 'click', () => { _adminLogsActiveTab = 'logs'; renderAdminLogsBody(); });
+      bind('adminTabUsersBtn', 'click', () => { _adminLogsActiveTab = 'users'; renderAdminLogsBody(); });
+      bind('adminLogsActionFilter', 'change', renderAdminLogsBody);
+      bind('adminLogsSearchInput', 'input', renderAdminLogsBody);
+
+      const presetGridEl = document.getElementById('userProfilePresetGrid');
+      if (presetGridEl) {
+        presetGridEl.addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-pick-avatar]');
+          if (!b) return;
+          _editingAvatarVal = b.getAttribute('data-pick-avatar') || 'preset:pepe';
+          renderUserProfilePicker();
+        });
+      }
+
+      const avFileInp = document.getElementById('userProfileAvatarFile');
+      if (avFileInp) {
+        avFileInp.addEventListener('change', (ev) => {
+          const file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              const sz = 96;
+              canvas.width = sz; canvas.height = sz;
+              const ctx = canvas.getContext('2d');
+              const minSide = Math.min(img.width, img.height);
+              const sx = (img.width - minSide) / 2;
+              const sy = (img.height - minSide) / 2;
+              ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, sz, sz);
+              _editingAvatarVal = canvas.toDataURL('image/jpeg', 0.8);
+              renderUserProfilePicker();
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+          ev.target.value = '';
+        });
+      }
+
+      const profForm = document.getElementById('userProfileForm');
+      if (profForm) {
+        profForm.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const nameInp = document.getElementById('userProfileNameInput');
+          const saveBtn = document.getElementById('saveUserProfileBtn');
+          const cleanName = String((nameInp && nameInp.value) || '').replace(/\s+/g, ' ').trim();
+          if (cleanName.length < 2) { showToast('Tên hiển thị cần ít nhất 2 ký tự!'); return; }
+          const cb = _pendingAfterProfileAction;
+          if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Đang lưu...'; }
+          try {
+            if (IS_CLOUD_HOSTED) {
+              const res = await fetch('/api/users', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'register_or_update',
+                  deviceId: getOrCreateDeviceId(),
+                  name: cleanName,
+                  avatar: _editingAvatarVal
+                })
+              });
+              const data = await res.json();
+              if (!res.ok) { showToast(data.error || 'Không thể lưu hồ sơ.'); return; }
+              if (data.user) saveLocalUserProfile(data.user);
+              showToast(data.message || 'Đã lưu hồ sơ thành viên!');
+            } else {
+              saveLocalUserProfile({ id: getOrCreateDeviceId(), name: cleanName, avatar: _editingAvatarVal });
+              showToast('Đã lưu hồ sơ thành viên!');
+            }
+            closeUserProfileModal();
+            if (typeof cb === 'function') cb();
+          } catch (_) {
+            showToast('Lỗi kết nối khi lưu hồ sơ.');
+          } finally {
+            if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Lưu Hồ Sơ'; }
+          }
+        });
+      }
+
+      // Tu dong ghi nhat ky khi user bam tai game hoac luu thu vien
+      document.addEventListener('click', (ev) => {
+        const dlLink = ev.target.closest('a[href]');
+        if (dlLink && state.view === 'detail' && /drive\.google|gofile\.io|mega\.nz|megaup|r2\.dev|mediafire|fshare|pixeldrain|1fichier|\.zip|\.rar|\.7z|\.exe/i.test(dlLink.getAttribute('href') || '')) {
+          const g = state.games.find((x) => x.id === state.selectedGameId);
+          if (g) logUserActivity('download_click', g.title, 'Bấm link tải: ' + (dlLink.textContent || '').trim().slice(0, 80));
+        }
+        const bmBtn = ev.target.closest('[data-toggle-lib-btn],[data-save-game]');
+        if (bmBtn) {
+          const gid = bmBtn.getAttribute('data-toggle-lib-btn') || bmBtn.getAttribute('data-save-game') || state.selectedGameId;
+          const g = state.games.find((x) => x.id === gid);
+          if (g) logUserActivity('bookmark', g.title, 'Lưu / cập nhật trong Thư viện cá nhân');
+        }
+      });
+
+      syncCloudUserProfile();
       bind('closeUiModalBtn', 'click', closeUiModal);
       bind('doneUiModalBtn', 'click', closeUiModal);
       bind('exportHtmlBtn', 'click', exportPublishedHtml);
