@@ -277,6 +277,12 @@
         <button id="langToggleBtn" type="button" class="hidden"></button>
         <button id="quickThemeCycleBtn" type="button" class="hidden"></button>
 
+        <button id="nsfwModeToggleBtn" type="button" title="Chuyển chế độ Web Game Thường / Khu Game 18+"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface border border-subtle hover:border-rose-500/50 text-xs font-extrabold text-slate-200 transition-all shrink-0">
+          <span id="nsfwModeDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="nsfwModeLabel">Game Thường</span>
+        </button>
+
         <button type="button" data-nav="donate" title="Ủng hộ ROBIN"
           class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface border border-subtle hover:border-amber-500/40 text-xs font-semibold text-amber-400 transition-colors">
           <i data-lucide="coffee" class="w-3.5 h-3.5"></i><span class="hidden xl:inline">Ủng Hộ</span>
@@ -887,6 +893,34 @@
       return blob.includes('f95zone') || blob.includes('f95') || blob.includes('18+') || blob.includes('nsfw') || blob.includes('eroge') || blob.includes('hentai');
     }
 
+    function getVisibleGames() {
+      return state.games.filter((g) => (state.nsfwMode ? isGameNsfw(g) : !isGameNsfw(g)));
+    }
+    function getVisibleVotes() {
+      return state.votes.filter((v) => (state.nsfwMode ? isVoteItemNsfw(v) : !isVoteItemNsfw(v)));
+    }
+    function syncNsfwModeUi() {
+      const btn = document.getElementById('nsfwModeToggleBtn');
+      const dot = document.getElementById('nsfwModeDot');
+      const lbl = document.getElementById('nsfwModeLabel');
+      const hdr = document.querySelector('header');
+      if (btn && dot && lbl) {
+        if (state.nsfwMode) {
+          btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-600/20 border border-rose-500/60 hover:bg-rose-600/30 text-xs font-extrabold text-rose-200 transition-all shrink-0 shadow-[0_0_12px_rgba(244,63,94,0.25)]';
+          dot.className = 'w-2 h-2 rounded-full bg-rose-400 animate-pulse';
+          lbl.textContent = '🔞 Chế độ 18+';
+        } else {
+          btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface border border-subtle hover:border-rose-500/50 text-xs font-extrabold text-slate-200 transition-all shrink-0';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          lbl.textContent = 'Game Thường';
+        }
+      }
+      if (hdr) {
+        hdr.classList.toggle('border-rose-500/45', !!state.nsfwMode);
+        hdr.classList.toggle('border-subtle', !state.nsfwMode);
+      }
+    }
+
     function renderDetailDevMetaHtml(g) {
       if (!g) return '';
       const mapped = {
@@ -1098,7 +1132,7 @@
 
     const state = {
       view: 'home', prevView: 'home', selectedGameId: '', selectedArticleId: '', heroIndex: 0, heroAutoPlay: true,
-      lang: 'vi', editMode: false, searchQuery: '',
+      lang: 'vi', editMode: false, nsfwMode: (() => { try { return localStorage.getItem('robin_nsfw_mode') === '1'; } catch (_) { return false; } })(), searchQuery: '',
       homeGenre: 'ALL', homeSort: 'newest', homePage: 1, pageSize: 12,
       libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', voteNsfwFilter: 'all', proposeEngine: 'UE5', proposeSelected: null, proposeNsfw: false, nsfwRevealed: {},
       detailTab: 'overview', detailMediaIdx: 0, detailShowVideo: false,
@@ -1785,7 +1819,9 @@
 
     function getHeroPool() {
       const mode = state.ui.heroMode || 'both';
-      const gList = (state.games.filter((g) => g.featured).length ? state.games.filter((g) => g.featured) : state.games).slice(0, 6).map((g) => ({ type: 'game', item: g }));
+      const visGames = getVisibleGames();
+      const gList = (visGames.filter((g) => g.featured).length ? visGames.filter((g) => g.featured) : visGames).slice(0, 6).map((g) => ({ type: 'game', item: g }));
+      if (state.nsfwMode) return gList;
       const nList = (state.news.filter((n) => n.featured).length ? state.news.filter((n) => n.featured) : state.news).slice(0, 6).map((n) => ({ type: 'news', item: n }));
       if (mode === 'games') return gList.length ? gList : nList;
       if (mode === 'news') return nList.length ? nList : gList;
@@ -1879,16 +1915,19 @@
 
     function renderHome() {
       const canEdit = state.editMode && !IS_LOCKED_PUBLIC;
+      const visGames = getVisibleGames();
+      const visVotes = getVisibleVotes();
       const heroPool = getHeroPool();
       const heroIdx = heroPool.length ? state.heroIndex % heroPool.length : 0;
 
-      // Gather recent discussions from live comments across all games
+      // Gather recent discussions from live comments across visible games in current mode
       const allCommentsMap = loadAllComments();
       const recentDiscussions = [];
       Object.entries(allCommentsMap).forEach(([key, list]) => {
         if (!Array.isArray(list)) return;
         const gid = key.startsWith('game:') ? key.slice(5) : '';
-        const gameObj = state.games.find((x) => x.id === gid);
+        const gameObj = visGames.find((x) => x.id === gid);
+        if (gid && !gameObj) return;
         list.forEach((c) => {
           recentDiscussions.push({
             gameId: gid,
@@ -1903,7 +1942,7 @@
       });
       recentDiscussions.sort((a, b) => String(b.time).localeCompare(String(a.time)));
 
-      const fallbackDiscussions = state.games.slice(0, 5).map((g) => ({
+      const fallbackDiscussions = visGames.slice(0, 5).map((g) => ({
         gameId: g.id,
         title: `${g.title} — ${g.version || 'v1.0'}`,
         cover: g.cover || '',
@@ -1933,7 +1972,7 @@
             </div>
           </div>`).join('');
       } else if (state.homeFeedTab === 'updates') {
-        leftListHtml = state.games.slice(0, 6).map((g) => `
+        leftListHtml = visGames.slice(0, 6).map((g) => `
           <div data-open-game="${g.id}" class="flex items-center gap-3.5 p-3 hover:bg-[#1b1f27] transition-colors cursor-pointer border-b border-[#232730] last:border-b-0">
             <div class="w-16 h-11 rounded-lg overflow-hidden bg-black shrink-0 border border-subtle">
               ${g.cover ? `<img src="${toFastSrc(g.cover)}" alt="" loading="lazy" class="w-full h-full object-cover" />` : ''}
@@ -1944,7 +1983,7 @@
             </div>
           </div>`).join('');
       } else {
-        const topVotes = [...state.votes].sort((a, b) => (b.votes || 0) - (a.votes || 0)).slice(0, 6);
+        const topVotes = [...visVotes].sort((a, b) => (b.votes || 0) - (a.votes || 0)).slice(0, 6);
         leftListHtml = topVotes.map((v, idx) => `
           <div data-nav="vote" class="flex items-center justify-between gap-3 p-3 hover:bg-[#1b1f27] transition-colors cursor-pointer border-b border-[#232730] last:border-b-0">
             <div class="flex items-center gap-3 min-w-0">
@@ -2036,30 +2075,39 @@
             </div>
           </section>
 
-          <!-- Featured Catalog Preview (5-column GameStoryLog Grid) -->
+          <!-- Featured Catalog Preview -->
           <section class="space-y-4">
             <div class="flex items-center justify-between gap-2">
               <div>
-                <h2 class="text-lg font-extrabold text-white tracking-tight">Kho Game Việt Hóa Nổi Bật</h2>
-                <p class="text-xs text-muted mt-0.5">${state.games.length} tựa game PC đã hoàn thiện bản dịch &amp; vá font tiếng Việt</p>
+                <h2 class="text-lg font-extrabold text-white tracking-tight flex items-center gap-2">
+                  <span>${state.nsfwMode ? '🔞 Kho Game Việt Hóa 18+ Nổi Bật' : 'Kho Game Việt Hóa Nổi Bật'}</span>
+                  ${state.nsfwMode ? '<span class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-[10px] font-black text-rose-300 uppercase">CHẾ ĐỘ 18+</span>' : ''}
+                </h2>
+                <p class="text-xs text-muted mt-0.5">${visGames.length} tựa game ${state.nsfwMode ? '18+ ' : 'PC '}đã hoàn thiện bản dịch &amp; vá font tiếng Việt</p>
               </div>
               <button type="button" data-nav="library" class="px-3.5 py-1.5 rounded-lg bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-bold text-white flex items-center gap-1.5">
-                <span>Xem tất cả (${state.games.length})</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                <span>Xem tất cả (${visGames.length})</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
               </button>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-              ${state.games.slice(0, 12).map((g) => renderGameCard(g)).join('')}
-            </div>
+            ${visGames.length ? `
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                ${visGames.slice(0, 12).map((g) => renderGameCard(g)).join('')}
+              </div>` : `
+              <div class="gsl-panel p-10 text-center space-y-2.5">
+                <div class="text-base font-bold text-white">${state.nsfwMode ? 'Chưa có game 18+ nào trong danh sách' : 'Chưa có game nào trong danh sách'}</div>
+                <p class="text-xs text-muted">${state.nsfwMode ? 'Vào Admin → Thêm/Sửa Game rồi tick "🔞 Gắn mác 18+" để đưa game vào khu này.' : 'Hãy thêm game mới hoặc chuyển chế độ ở góc trên.'}</p>
+              </div>`}
           </section>
         </div>`;
     }
 
     function renderLibrary() {
       const q = (state.searchQuery || '').trim();
-      const enginesSet = Array.from(new Set(state.games.map((g) => g.engine || 'Khác'))).sort();
-      const genresSet = Array.from(new Set(state.games.flatMap((g) => g.genres || []))).sort();
+      const visGames = getVisibleGames();
+      const enginesSet = Array.from(new Set(visGames.map((g) => g.engine || 'Khác'))).sort();
+      const genresSet = Array.from(new Set(visGames.flatMap((g) => g.genres || []))).sort();
 
-      let list = state.games.filter((g) => {
+      let list = visGames.filter((g) => {
         if (q && !matchGameSearch(g, q)) return false;
         if (state.browseHideSaved && getLibEntry(g.id)) return false;
         if (state.browseHasVideoOnly && !g.videoUrl) return false;
@@ -2078,7 +2126,7 @@
         <div class="max-w-[1360px] mx-auto px-4 sm:px-6 pt-6 pb-12 space-y-5 animate-fade">
           <!-- Header -->
           <div class="flex flex-wrap items-baseline gap-3">
-            <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">Kho Game</h1>
+            <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2.5"><span>${state.nsfwMode ? 'Kho Game 18+' : 'Kho Game'}</span>${state.nsfwMode ? '<span class="px-2.5 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/45 text-xs font-black text-rose-300">🔞 18+</span>' : ''}</h1>
             <span class="text-sm font-mono text-white font-bold">[Tất cả · ${list.length}]</span>
             <button type="button" data-nav="vote" class="text-sm font-mono text-muted hover:text-white transition-colors">Vote Game</button>
           </div>
@@ -2321,8 +2369,9 @@
       const weightedScore = rStats.count > 0 ? Math.max(4.0, Number(rStats.avg) - 0.05).toFixed(2) : (parseFloat(g.rating || '4.9') - 0.06).toFixed(2);
       const catScores = getGameCategoryScores(g);
       const commentsList = (loadAllComments()['game:' + g.id] || []);
-      const related = state.games.filter((x) => x.id !== g.id && (x.genres || []).some((gn) => (g.genres || []).includes(gn))).slice(0, 4);
-      const backupRelated = related.length ? related : state.games.filter((x) => x.id !== g.id).slice(0, 4);
+      const visRelatedPool = getVisibleGames().filter((x) => x.id !== g.id);
+      const related = visRelatedPool.filter((x) => (x.genres || []).some((gn) => (g.genres || []).includes(gn))).slice(0, 4);
+      const backupRelated = related.length ? related : visRelatedPool.slice(0, 4);
 
       // Build rating distribution histogram (5..1)
       const histCounts = [0, 0, 0, 0, 0];
@@ -3203,7 +3252,7 @@
     }
 
     function renderVote() {
-      const allVotes = [...state.votes];
+      const allVotes = getVisibleVotes();
       const totalVotes = allVotes.reduce((s, v) => s + (Number(v.votes) || 0), 0);
       const filtered = allVotes
         .filter((v) => state.voteEngineFilter === 'ALL' || (v.engine || 'Khác') === state.voteEngineFilter)
@@ -3790,6 +3839,7 @@
 
     function render() {
       updateChrome();
+      syncNsfwModeUi();
       const main = document.getElementById('appMain');
       if (state.view === 'home') main.innerHTML = renderHome();
       else if (state.view === 'library') main.innerHTML = renderLibrary();
@@ -5465,6 +5515,19 @@
     if (!IS_LOCKED_PUBLIC) {
       const bind = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
       bind('editModeBtn', 'click', () => { state.editMode = !state.editMode; render(); });
+      bind('nsfwModeToggleBtn', 'click', () => {
+        state.nsfwMode = !state.nsfwMode;
+        state.heroIndex = 0;
+        try { localStorage.setItem('robin_nsfw_mode', state.nsfwMode ? '1' : '0'); } catch (_) {}
+        if (state.view === 'detail') {
+          const cur = state.games.find((x) => x.id === state.selectedGameId);
+          if (cur && (state.nsfwMode ? !isGameNsfw(cur) : isGameNsfw(cur))) {
+            state.view = 'home';
+          }
+        }
+        render();
+        showToast(state.nsfwMode ? '🔞 Đã chuyển sang chế độ Game 18+' : '🛡️ Đã chuyển về chế độ Game Thường');
+      });
       bind('addGameBtn', 'click', () => openGameEditor(null));
       bind('addNewsBtn', 'click', () => openNewsEditor(null));
       bind('openUiCustomizerBtn', 'click', openUiModal);
