@@ -774,7 +774,7 @@ export async function onRequestGet({ request, env }) {
           if (data.website) addDevLink(data.website, 'Trang chủ Dev');
           if (data.support_info && data.support_info.url) addDevLink(data.support_info.url, 'Hỗ trợ Dev');
           for (const u of extractUrlsFromText((data.about_the_game || '') + ' ' + (data.detailed_description || ''))) addDevLink(u);
-          const seen = new Set();
+          const seen = new Set(screenshots);
           const pushImg = (u) => {
             if (!u || typeof u !== 'string' || seen.has(u)) return;
             seen.add(u);
@@ -957,7 +957,7 @@ export async function onRequestGet({ request, env }) {
       await fetchFromVndb(false);
     }
 
-    if (screenshots.length < 4 && env && env.RAWG_API_KEY && title) {
+    if (screenshots.length < 15 && env && env.RAWG_API_KEY && title) {
       const rr = await fetch(
         `https://api.rawg.io/api/games?key=${encodeURIComponent(env.RAWG_API_KEY)}&search=${encodeURIComponent(title)}&page_size=1`,
         { headers }

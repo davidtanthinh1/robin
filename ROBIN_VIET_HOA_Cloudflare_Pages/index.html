@@ -1245,6 +1245,34 @@
             </div>
             <textarea name="content" rows="3" maxlength="800" required placeholder="${isGame ? 'Chia sẻ cảm nhận về game, chất lượng bản Việt hóa hoặc hỏi cách cài đặt...' : 'Chia sẻ cảm nhận hoặc góp ý về bài viết...'}"
               class="w-full bg-surface border border-subtle focus:border-amber-400/60 focus:outline-none rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 resize-y"></textarea>
+            ${isGame ? `
+              <div class="pt-1 pb-0.5 space-y-2 border-t border-subtle/60">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Đánh giá chi tiết từng mục (chạm sao để chấm):</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  ${[
+                    { k: 'translation', label: 'Bản dịch' },
+                    { k: 'story', label: 'Cốt truyện' },
+                    { k: 'visuals', label: 'Đồ họa' },
+                    { k: 'audio', label: 'Âm thanh' }
+                  ].map((ct) => `
+                    <div class="bg-surface border border-subtle rounded-lg px-2.5 py-2 flex flex-col gap-1" data-cat-box="${ct.k}">
+                      <input type="hidden" name="cat_${ct.k}" value="5" />
+                      <div class="flex items-center justify-between text-[11px]">
+                        <span class="font-semibold text-slate-300">${ct.label}</span>
+                        <span data-cat-val="${ct.k}" class="font-bold text-emerald-400">5/5</span>
+                      </div>
+                      <div class="inline-flex items-center gap-0.5">
+                        ${[1, 2, 3, 4, 5].map((n) => `
+                          <button type="button" data-pick-cat-star="${ct.k}:${n}" title="${ct.label}: ${n} sao"
+                            class="text-base leading-none text-emerald-400 hover:scale-125 transition-transform cursor-pointer">★</button>
+                        `).join('')}
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+
             <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] text-muted">Giữ lịch sự &amp; không spoil cốt truyện nặng nhé!</span>
               <button type="submit" class="btn-accent px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shrink-0">
@@ -1284,6 +1312,14 @@
                       ` : ''}
                     </div>
                   </div>
+                  ${c.categories ? `
+                    <div class="flex flex-wrap items-center gap-1.5 pl-10">
+                      ${c.categories.translation ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300">Bản dịch ${c.categories.translation}★</span>` : ''}
+                      ${c.categories.story ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300">Cốt truyện ${c.categories.story}★</span>` : ''}
+                      ${c.categories.visuals ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300">Đồ họa ${c.categories.visuals}★</span>` : ''}
+                      ${c.categories.audio ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300">Âm thanh ${c.categories.audio}★</span>` : ''}
+                    </div>
+                  ` : ''}
                   <p class="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line pl-10">${escapeHtml(c.content || '')}</p>
                 </div>
               `;
@@ -1406,15 +1442,29 @@
 
     // TIEMVH STYLE GAME CARD
     function getGameCategoryScores(g) {
+      const all = loadAllComments();
+      const list = Array.isArray(all['game:' + g.id]) ? all['game:' + g.id] : [];
+      const keys = [
+        { k: 'translation', label: 'Bản dịch' },
+        { k: 'story', label: 'Cốt truyện' },
+        { k: 'visuals', label: 'Đồ họa' },
+        { k: 'audio', label: 'Âm thanh' }
+      ];
       const base = Math.min(4.9, Math.max(4.4, parseFloat(g.rating) || 4.8));
       const h = (g.id || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
       const jitter = (n) => Math.min(5.0, Math.max(4.2, +(base - ((h + n) % 4) * 0.08).toFixed(1)));
-      return [
-        { label: 'Bản dịch', score: Math.min(5.0, +(base + 0.05).toFixed(1)) },
-        { label: 'Cốt truyện', score: jitter(1) },
-        { label: 'Đồ họa', score: jitter(2) },
-        { label: 'Âm thanh', score: jitter(3) }
-      ];
+      const fallback = [Math.min(5.0, +(base + 0.05).toFixed(1)), jitter(1), jitter(2), jitter(3)];
+
+      return keys.map((item, idx) => {
+        const vals = list
+          .map((c) => c && c.categories ? Number(c.categories[item.k]) : 0)
+          .filter((v) => v >= 1 && v <= 5);
+        if (vals.length) {
+          const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+          return { label: item.label, score: +avg.toFixed(1), count: vals.length };
+        }
+        return { label: item.label, score: fallback[idx], count: 0 };
+      });
     }
 
     function renderGameCard(g, opts = {}) {
@@ -2063,7 +2113,7 @@
             </div>
 
             <!-- Interactive Media & Trailer Showcase -->
-            <div class="gsl-panel p-4 sm:p-5 space-y-3">
+            <div id="detailMediaShowcase" class="gsl-panel p-4 sm:p-5 space-y-3">
               <div class="flex items-center justify-between">
                 <div class="text-sm font-extrabold text-white flex items-center gap-2">
                   <i data-lucide="play-square" class="w-4 h-4 text-amber-400"></i>
@@ -3447,6 +3497,36 @@
       const dtTab = e.target.closest('[data-detail-tab]');
       if (dtTab) { fastSwapDetailTab(dtTab.getAttribute('data-detail-tab')); return; }
 
+      const vidToggle = e.target.closest('[data-detail-video-toggle]');
+      if (vidToggle) {
+        const wasOtherTab = state.detailTab !== 'overview';
+        state.detailTab = 'overview';
+        state.detailShowVideo = wasOtherTab ? true : !state.detailShowVideo;
+        render();
+        const showcase = document.getElementById('detailMediaShowcase');
+        if (showcase) showcase.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+
+      const catStarBtn = e.target.closest('[data-pick-cat-star]');
+      if (catStarBtn) {
+        const [ck, cvStr] = (catStarBtn.getAttribute('data-pick-cat-star') || '').split(':');
+        const cv = Number(cvStr) || 5;
+        const box = catStarBtn.closest('[data-cat-box]');
+        if (box && ck) {
+          const hid = box.querySelector(`input[name="cat_${ck}"]`);
+          if (hid) hid.value = String(cv);
+          const lbl = box.querySelector(`[data-cat-val="${ck}"]`);
+          if (lbl) lbl.textContent = `${cv}/5`;
+          box.querySelectorAll('[data-pick-cat-star]').forEach((b) => {
+            const n = Number((b.getAttribute('data-pick-cat-star') || '').split(':')[1]) || 0;
+            b.classList.toggle('text-emerald-400', n <= cv);
+            b.classList.toggle('text-slate-600', n > cv);
+          });
+        }
+        return;
+      }
+
       const stripScrollBtn = e.target.closest('[data-strip-scroll]');
       if (stripScrollBtn) {
         const wrap = stripScrollBtn.parentElement;
@@ -3592,8 +3672,11 @@
                 if (d) {
                   if (Array.isArray(d.screenshots) && d.screenshots.length) {
                     const merged = [...(state.proposeSelected.screenshots || [])];
-                    if (merged.length <= 1) state.proposeSelected.screenshots = d.screenshots.slice(0, 15);
-                    else {
+                    if (merged.length <= 1 || d.screenshots.length > merged.length) {
+                      const next = [...d.screenshots];
+                      for (const u of merged) { if (u && !next.includes(u) && next.length < 15) next.push(u); }
+                      state.proposeSelected.screenshots = next.slice(0, 15);
+                    } else {
                       for (const u of d.screenshots) { if (u && !merged.includes(u)) merged.push(u); if (merged.length >= 15) break; }
                       state.proposeSelected.screenshots = merged.slice(0, 15);
                     }
@@ -4380,7 +4463,13 @@
       if (!Array.isArray(all[key])) all[key] = [];
       const ratingInp = form.querySelector('input[name="rating"]');
       const rating = ratingInp ? (Number(ratingInp.value) || 0) : 0;
-      all[key].unshift({ id, author, content, rating, time: timeStr, likes: 0 });
+      let categories = null;
+      if (key.startsWith('game:')) {
+        const getCat = (n) => { const el = form.querySelector(`input[name="cat_${n}"]`); return el ? (Number(el.value) || 0) : 0; };
+        const tr = getCat('translation'), st = getCat('story'), vi = getCat('visuals'), au = getCat('audio');
+        if (tr || st || vi || au) categories = { translation: tr, story: st, visuals: vi, audio: au };
+      }
+      all[key].unshift({ id, author, content, rating, categories, time: timeStr, likes: 0 });
       saveAllComments(all);
       addOwnedCommentId(id);
       render();
