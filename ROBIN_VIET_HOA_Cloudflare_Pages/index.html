@@ -1070,7 +1070,7 @@
       if (!force && state.liveNewsLoaded[mode]) return;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       // Doc cache nhanh 5 phut tu sessionStorage de hien tuc thi 0ms
-      const ssKey = 'robin_live_news_v3_' + mode;
+      const ssKey = 'robin_live_news_v4_' + mode;
       if (!force) {
         try {
           const raw = sessionStorage.getItem(ssKey);
@@ -3566,8 +3566,9 @@
       const liveItems = is18 ? (state.liveNewsNsfw || []) : (state.liveNewsSfw || []);
       const cats = is18
         ? [
-            { k: 'all', l: 'Tất cả 18+' },
-            { k: 'f95_new', l: '🔥 F95Zone' },
+            { k: 'all', l: '🕒 Tất cả (Mới nhất)' },
+            { k: 'trending_18', l: '🔥 Đang Trending' },
+            { k: 'f95_new', l: '🔞 F95Zone' },
             { k: 'dlsite_18', l: '🇯🇵 DLsite R18' },
             { k: 'steam_18', l: '🎮 Steam 18+' },
             { k: 'vndb_18', l: '📖 VNDB 18+' },
@@ -3584,8 +3585,16 @@
       const combined = is18
         ? liveItems
         : (activeCat === 'robin' ? robinItems : (activeCat === 'all' ? [...liveItems, ...robinItems] : liveItems.filter((x) => x.catKey === activeCat)));
+      const trending18Items = is18
+        ? combined.filter((x) => x.catKey === 'trending_18' || x.isTrending).sort((a, b) => (b.trendScore || 0) - (a.trendScore || 0))
+        : [];
       const filtered = is18
-        ? (activeCat === 'all' ? combined : combined.filter((x) => x.catKey === activeCat))
+        ? (activeCat === 'trending_18'
+            ? trending18Items
+            : (activeCat === 'all'
+                ? combined.filter((x) => x.catKey !== 'trending_18')
+                : combined.filter((x) => x.catKey === activeCat)
+              ).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0)))
         : combined;
 
       return `
@@ -3611,6 +3620,40 @@
           <div class="flex flex-wrap gap-2">
             ${cats.map((c) => `<button type="button" data-news-cat="${c.k}" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${activeCat === c.k ? 'chip-active' : 'bg-surface border-subtle text-muted hover:text-white'}">${c.l}</button>`).join('')}
           </div>
+
+          ${is18 && activeCat === 'all' && trending18Items.length ? `
+            <div class="bg-surface border border-rose-500/30 rounded-2xl p-4 sm:p-5 space-y-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-[11px] font-black text-rose-300">🔥 HOT</span>
+                  <h2 class="text-sm sm:text-base font-black text-white">Game 18+ Đang Trending Nổi Bật</h2>
+                </div>
+                <button type="button" data-news-cat="trending_18" class="text-xs font-extrabold text-amber-300 hover:text-amber-200 inline-flex items-center gap-1">
+                  <span>Xem tất cả Trending (${trending18Items.length})</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                ${trending18Items.slice(0, 6).map((tr) => `
+                  <div class="rounded-xl bg-surface-2/80 border border-subtle hover:border-rose-400/50 p-2.5 flex items-center gap-3 transition group">
+                    <div data-open-live-news="${escapeHtml(tr.id)}" class="w-24 h-14 rounded-lg bg-black/40 overflow-hidden shrink-0 cursor-pointer relative">
+                      ${tr.cover ? `<img src="${toFastSrc(tr.cover)}" alt="${escapeHtml(tr.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="w-full h-full object-cover group-hover:scale-105 transition-transform" />` : ''}
+                    </div>
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded bg-rose-600/85 text-[9px] font-extrabold text-white shrink-0">${escapeHtml(tr.badge || '🔥 Hot')}</span>
+                        <span class="text-[10px] text-muted truncate">${escapeHtml(tr.source || '')}</span>
+                      </div>
+                      <div data-open-live-news="${escapeHtml(tr.id)}" class="text-xs font-extrabold text-white group-hover:text-amber-300 line-clamp-1 cursor-pointer">${escapeHtml(tr.title)}</div>
+                      <div class="flex items-center gap-2">
+                        <button type="button" data-open-live-news="${escapeHtml(tr.id)}" class="text-[10px] font-bold text-amber-300 hover:underline">Đọc ngay →</button>
+                        ${tr.gameTitle ? `<button type="button" data-quick-vote-title="${escapeHtml(tr.gameTitle)}" class="text-[10px] font-bold text-emerald-300 hover:underline">+ Đề xuất</button>` : ''}
+                      </div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
 
           ${state.liveNewsLoading && !filtered.length ? `
             <div class="gsl-panel p-12 text-center text-sm text-muted">Đang lấy tin game mới nhất từ các nguồn uy tín...</div>
@@ -5717,27 +5760,21 @@
 
       const qvBtn = e.target.closest('[data-quick-vote-title]');
       if (qvBtn) {
-        const gTitle = qvBtn.getAttribute('data-quick-vote-title') || '';
+        const rawTitle = qvBtn.getAttribute('data-quick-vote-title') || '';
+        const gTitle = rawTitle.replace(/(?:\s*\[[^\]]+\])+\s*$/g, '').replace(/\s*\(v?\d[^)]*\)\s*$/i, '').trim() || rawTitle;
         const targetUrl = new URL(window.location.href);
         targetUrl.search = '';
         targetUrl.searchParams.set('view', 'vote');
         if (gTitle) targetUrl.searchParams.set('propose', gTitle);
         if (state.nsfwMode) targetUrl.searchParams.set('nsfw', '1');
-        const win = window.open(targetUrl.toString(), '_blank', 'noopener');
-        if (!win) {
-          state.view = 'vote';
-          render();
-          setTimeout(() => {
-            const inp = document.getElementById('proposeGameName');
-            if (inp && gTitle) {
-              inp.value = gTitle;
-              inp.focus();
-              inp.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-          }, 60);
-        } else {
-          showToast(`Đã mở trang Đề xuất "${gTitle}" ở tab mới!`);
-        }
+        const a = document.createElement('a');
+        a.href = targetUrl.toString();
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast(`Đã mở Đề xuất "${gTitle}" ở tab mới!`);
         return;
       }
 

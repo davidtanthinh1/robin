@@ -88,6 +88,31 @@ const hashId = (prefix, str) => {
   return `${prefix}-${Math.abs(h).toString(36)}`;
 };
 
+function parseFlexibleDateMs(raw) {
+  if (!raw) return 0;
+  if (typeof raw === 'number' && raw > 1e9) return raw < 1e12 ? raw * 1000 : raw;
+  const s = String(raw).trim();
+  if (!s) return 0;
+  // DD/MM/YYYY
+  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])).getTime() || 0;
+  // Vietnamese Steam date: "14 Thg12, 2026" or "14 Thg 12, 2026"
+  const vnM = s.match(/(\d{1,2})\s*Thg\s*(\d{1,2}),?\s*(\d{4})/i);
+  if (vnM) return new Date(Number(vnM[3]), Number(vnM[2]) - 1, Number(vnM[1])).getTime() || 0;
+  // Relative F95Zone dates: "Today", "Yesterday", "X hours ago", "X days ago"
+  const low = s.toLowerCase();
+  if (low.includes('just now') || low.includes('today') || low.includes('hôm nay')) return Date.now();
+  if (low.includes('yesterday') || low.includes('hôm qua')) return Date.now() - 86400000;
+  const minAgo = low.match(/(\d+)\s*(?:min|minute|phút)/);
+  if (minAgo) return Date.now() - Number(minAgo[1]) * 60000;
+  const hrAgo = low.match(/(\d+)\s*(?:hr|hour|giờ)/);
+  if (hrAgo) return Date.now() - Number(hrAgo[1]) * 3600000;
+  const dayAgo = low.match(/(\d+)\s*(?:day|ngày)/);
+  if (dayAgo) return Date.now() - Number(dayAgo[1]) * 86400000;
+  const parsed = Date.parse(s);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
 async function fetchWithTimeout(url, opts = {}, ms = 5500) {
   const ctrl = new AbortController();
   const tm = setTimeout(() => ctrl.abort(), ms);
@@ -1035,11 +1060,9 @@ export async function onRequestGet({ request, env }) {
           if (!r || !r.ok) return;
           const d = await r.json();
           const rows = (d && d.msg && Array.isArray(d.msg.data)) ? d.msg.data : [];
-          // Uu tien game F95Zone HOT / Trending (nhieu luot thich & rating cao) len truoc o trang 1
-          const rankedRows = page === 1
-            ? [...rows].sort((a, b) => ((Number(b.likes) || 0) + (Number(b.rating) || 0) * 150) - ((Number(a.likes) || 0) + (Number(a.rating) || 0) * 150))
-            : rows;
-          for (const g of rankedRows.slice(0, 24)) {
+          // Giu dung thu tu moi cap nhat giam dan (sort=date)
+          for (let fi = 0; fi < Math.min(rows.length, 24); fi++) {
+            const g = rows[fi];
             if (!g || !g.title) continue;
             const cover = normF95Url(g.cover || '');
             const rating = Number(g.rating) ? Math.min(5, Math.round(Number(g.rating) * 10) / 10) : 0;
@@ -1054,7 +1077,7 @@ export async function onRequestGet({ request, env }) {
               url: g.thread_id ? `https://f95zone.to/threads/${g.thread_id}/` : 'https://f95zone.to/sam/latest_alpha/',
               cover: cover ? toProxy(cover, true) : '',
               date: g.date ? String(g.date).trim() : 'Mới cập nhật',
-              ts: Date.now() - items.length * 1000,
+              ts: parseFlexibleDateMs(g.ts || g.date) || (Date.now() - (page * 100 + fi) * 60000),
               excerpt: `Phát triển bởi ${dev}${ver ? ` · Bản mới: ${ver}` : ''}${rating ? ` · ★ ${rating.toFixed(1)}/5 F95` : ''}${likes ? ` · ${likes.toLocaleString('en-US')} lượt thích` : ''}.`,
               source: 'F95Zone Live',
               catKey: 'f95_new',
@@ -1260,7 +1283,7 @@ export async function onRequestGet({ request, env }) {
             url: `https://store.steampowered.com/app/${aid}/`,
             cover: toProxy(steamCover),
             date: relRaw || 'Mới ra mắt',
-            ts: Date.now() - cnt * 2000,
+            ts: parseFlexibleDateMs(relRaw) || (Date.now() - (page * 100 + cnt) * 60000),
             excerpt: `Game 18+ mới phát hành trên Steam${priceTxt ? ` · Giá VN: ${priceTxt}` : ''}${pctM ? ` · ${pctM[1]}% đánh giá tích cực` : ''}. Bấm để xem đầy đủ mô tả, bộ ảnh HD & cấu hình PC ngay tại web.`,
             source: 'Steam 18+',
             catKey: 'steam_18',
@@ -1277,7 +1300,7 @@ export async function onRequestGet({ request, env }) {
     tasks.push((async () => {
       try {
         if (page === 1) {
-          const r = await fetchWithTimeout('https://itch.io/games/popular/nsfw.xml', {
+          const r = await fetchWithTimeout('https://itch.io/games/newest/nsfw.xml', {
             headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
           }, 4500);
           if (!r || !r.ok) return;
@@ -1317,7 +1340,7 @@ export async function onRequestGet({ request, env }) {
           }
         } else {
           let htmlContent = '';
-          const rj = await fetchWithTimeout(`https://itch.io/games/popular/nsfw?page=${page}&format=json`, {
+          const rj = await fetchWithTimeout(`https://itch.io/games/newest/nsfw?page=${page}&format=json`, {
             headers: { 'User-Agent': UA, 'Accept': 'application/json' }
           }, 4500).catch(() => null);
           if (rj && rj.ok) {
@@ -1325,7 +1348,7 @@ export async function onRequestGet({ request, env }) {
             if (jd && typeof jd.content === 'string') htmlContent = jd.content;
           }
           if (!htmlContent) {
-            const rh = await fetchWithTimeout(`https://itch.io/games/popular/nsfw?page=${page}`, {
+            const rh = await fetchWithTimeout(`https://itch.io/games/newest/nsfw?page=${page}`, {
               headers: { 'User-Agent': UA, 'Accept': 'text/html' }
             }, 4500).catch(() => null);
             if (rh && rh.ok) htmlContent = await rh.text();
@@ -1367,7 +1390,159 @@ export async function onRequestGet({ request, env }) {
       } catch (_) {}
     })());
 
+    // 6. 🔥 GAME 18+ ĐANG TRENDING (F95Zone Hot + Steam 18+ Top Sellers + Itch.io 18+ Popular)
+    tasks.push((async () => {
+      const trendTasks = [];
+      // 6a. F95Zone Trending (sort=likes)
+      if (env && env.F95_COOKIE) {
+        trendTasks.push((async () => {
+          try {
+            const cookieVal = String(env.F95_COOKIE).includes('=') ? String(env.F95_COOKIE).trim() : `xf_user=${String(env.F95_COOKIE).trim()}`;
+            const r = await fetchWithTimeout(`https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&sort=likes&rows=16&page=${page}`, {
+              headers: { 'User-Agent': UA, 'Accept': 'application/json', 'Referer': 'https://f95zone.to/sam/latest_alpha/', 'Cookie': cookieVal }
+            }, 4500);
+            if (!r || !r.ok) return;
+            const d = await r.json();
+            const rows = (d && d.msg && Array.isArray(d.msg.data)) ? d.msg.data : [];
+            for (let ti = 0; ti < Math.min(rows.length, 10); ti++) {
+              const g = rows[ti];
+              if (!g || !g.title) continue;
+              const cover = normF95Url(g.cover || '');
+              const rating = Number(g.rating) ? Math.min(5, Math.round(Number(g.rating) * 10) / 10) : 0;
+              const likes = Number(g.likes) || 0;
+              const ver = g.version ? String(g.version).trim() : '';
+              const dev = g.creator ? String(g.creator).trim() : 'F95Zone Dev';
+              items.push({
+                id: 'trend-f95-' + (g.thread_id || hashId('tf', g.title)),
+                title: ver ? `${g.title} (${ver})` : g.title,
+                gameTitle: g.title,
+                url: g.thread_id ? `https://f95zone.to/threads/${g.thread_id}/` : 'https://f95zone.to/sam/latest_alpha/',
+                cover: cover ? toProxy(cover, true) : '',
+                date: g.date ? String(g.date).trim() : 'Đang thịnh hành',
+                ts: parseFlexibleDateMs(g.ts || g.date) || (Date.now() - ti * 60000),
+                trendScore: likes + rating * 250 + (12 - ti) * 50,
+                excerpt: `🔥 Top Trending F95Zone · ${dev}${ver ? ` · ${ver}` : ''}${rating ? ` · ★ ${rating.toFixed(1)}/5` : ''}${likes ? ` · ${likes.toLocaleString('en-US')} lượt thích` : ''}.`,
+                source: 'F95Zone Trending',
+                catKey: 'trending_18',
+                badge: `🔥 Top #${(page - 1) * 10 + ti + 1} F95`,
+                isNsfw: true,
+                isTrending: true,
+                isGameRelease: true
+              });
+            }
+          } catch (_) {}
+        })());
+      }
+      // 6b. Steam 18+ Top Sellers / Trending
+      trendTasks.push((async () => {
+        try {
+          const r = await fetchWithTimeout(
+            `https://store.steampowered.com/search/results/?query&start=${(page - 1) * 12}&count=12&dynamic_data=&filter=topsellers&category1=998&tags=12095&infinite=1&cc=VN&l=vietnamese`,
+            { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
+            4500
+          );
+          if (!r || !r.ok) return;
+          const d = await r.json();
+          const htmlStr = (d && d.results_html) || '';
+          const blockRe = /<a[^>]+data-ds-appid="(\d+)(?:,\d+)*"[^>]*>[\s\S]*?<\/a>/gi;
+          let m;
+          let ti = 0;
+          while ((m = blockRe.exec(htmlStr)) !== null && ti < 10) {
+            const aid = m[1];
+            const block = m[0];
+            const tm = block.match(/<span class="title">([\s\S]*?)<\/span>/i);
+            if (!tm) continue;
+            const tName = stripHtml(tm[1]);
+            if (!tName) continue;
+            const rm = block.match(/<div class="col search_released[^>]*>([\s\S]*?)<\/div>/i);
+            const relRaw = rm ? stripHtml(rm[1]) : 'Đang hot';
+            const revM = block.match(/data-tooltip-html="([^"]+)"/i);
+            const pctM = revM && revM[1].match(/(\d+)%/);
+            const priceM = block.match(/<div class="discount_final_price">([\s\S]*?)<\/div>/i);
+            const priceTxt = priceM ? stripHtml(priceM[1]) : '';
+            const imgTagM = block.match(/<img[^>]+src="([^"]+)"/i);
+            const steamCover = imgTagM
+              ? decodeEntities(imgTagM[1]).replace(/capsule_sm_120(?:_alt_assets_\d+)?/i, 'header').replace(/\?.*$/, '')
+              : `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${aid}/header.jpg`;
+            items.push({
+              id: 'trend-steam18-' + aid,
+              appId: aid,
+              title: tName,
+              gameTitle: tName,
+              url: `https://store.steampowered.com/app/${aid}/`,
+              cover: toProxy(steamCover),
+              date: relRaw || 'Đang bán chạy',
+              ts: parseFlexibleDateMs(relRaw) || (Date.now() - ti * 60000),
+              trendScore: (pctM ? Number(pctM[1]) * 15 : 800) + (12 - ti) * 80,
+              excerpt: `🔥 Top Bán Chạy Steam 18+${priceTxt ? ` · ${priceTxt}` : ''}${pctM ? ` · ${pctM[1]}% tích cực` : ''}. Bấm để xem chi tiết, ảnh HD & cấu hình PC.`,
+              source: 'Steam 18+ Hot',
+              catKey: 'trending_18',
+              badge: `🔥 Top #${(page - 1) * 10 + ti + 1} Steam`,
+              isNsfw: true,
+              isTrending: true,
+              isGameRelease: true
+            });
+            ti++;
+          }
+        } catch (_) {}
+      })());
+      // 6c. Itch.io 18+ Popular
+      trendTasks.push((async () => {
+        try {
+          if (page === 1) {
+            const r = await fetchWithTimeout('https://itch.io/games/popular/nsfw.xml', {
+              headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
+            }, 4000);
+            if (!r || !r.ok) return;
+            const xml = await r.text();
+            const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+            let m;
+            let ti = 0;
+            while ((m = itemRe.exec(xml)) !== null && ti < 8) {
+              const block = m[1];
+              const getTag = (tag) => {
+                const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+                return tm ? tm[1] : '';
+              };
+              const rawTitle = stripHtml(getTag('title'));
+              const link = stripHtml(getTag('link'));
+              if (!rawTitle || !link) continue;
+              const pubDate = getTag('pubDate');
+              const descRaw = getTag('description');
+              const imgM = descRaw.match(/<img[^>]+src="([^"]+)"/i);
+              const cleanTitle = rawTitle.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || rawTitle;
+              items.push({
+                id: 'trend-' + hashId('itch18', link),
+                title: rawTitle,
+                gameTitle: cleanTitle,
+                url: link,
+                cover: imgM ? toProxy(imgM[1]) : '',
+                date: fmtDateVi(pubDate) || 'Đang phổ biến',
+                ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
+                trendScore: 1000 + (10 - ti) * 60,
+                excerpt: `🔥 Top Phổ Biến Itch.io 18+ · ${stripHtml(descRaw).slice(0, 140)}`,
+                source: 'Itch.io Hot',
+                catKey: 'trending_18',
+                badge: '🔥 Itch Hot',
+                isNsfw: true,
+                isTrending: true,
+                isGameRelease: true
+              });
+              ti++;
+            }
+          }
+        } catch (_) {}
+      })());
+      await Promise.allSettled(trendTasks);
+    })());
+
     await Promise.allSettled(tasks);
+
+    // Sap xep tin thuong theo moi nhat giam dan (ts DESC), giu trending theo do hot (trendScore DESC)
+    const trendList = items.filter((x) => x.catKey === 'trending_18').sort((a, b) => (b.trendScore || 0) - (a.trendScore || 0));
+    const latestList = items.filter((x) => x.catKey !== 'trending_18').sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    items.length = 0;
+    items.push(...latestList, ...trendList);
   }
 
   const finalResp = Response.json(
@@ -1376,7 +1551,7 @@ export async function onRequestGet({ request, env }) {
       page,
       hasMore: items.length > 0 && page < 20,
       updatedAt: new Date().toISOString(),
-      items: items.slice(0, 96)
+      items: items.slice(0, 130)
     },
     {
       headers: {
