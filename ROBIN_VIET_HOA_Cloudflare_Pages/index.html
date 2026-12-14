@@ -2875,6 +2875,8 @@
                   if (Array.isArray(d.screenshots) && d.screenshots.length) state.proposeSelected.screenshots = d.screenshots.slice(0, 10);
                   if (typeof d.isNsfw === 'boolean') { state.proposeSelected.isNsfw = d.isNsfw; state.proposeNsfw = d.isNsfw; }
                   if (d.meta && !state.proposeSelected.meta) state.proposeSelected.meta = d.meta;
+                  if (d.steamReview) state.proposeSelected.steamReview = d.steamReview;
+                  if (d.communityRating && !state.proposeSelected.meta && !state.proposeSelected.communityRating) state.proposeSelected.communityRating = d.communityRating;
                   if (d.genre && state.proposeSelected.genre === 'Steam Game') state.proposeSelected.genre = d.genre;
                 }
                 render();

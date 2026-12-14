@@ -26,6 +26,8 @@ export async function onRequestGet({ request, env }) {
   let meta = 0;
   let genre = '';
   let isNsfw = false;
+  let steamReview = '';
+  let communityRating = 0;
 
   // F95Zone Live da tra san toi da 10 anh gameplay/visual tu search-games.js -> khong ghi de bang 1 anh VNDB
   if (source === 'f95zone live') {
@@ -138,6 +140,26 @@ export async function onRequestGet({ request, env }) {
           }
         }
       }
+      // Lay them diem danh gia nguoi choi Steam (SteamSpy) cho moi game Indie/AAA chua co Metascore
+      try {
+        const spyRes = await fetch(`https://steamspy.com/api.php?request=appdetails&appid=${encodeURIComponent(appId)}`, { headers });
+        if (spyRes.ok) {
+          const spy = await spyRes.json();
+          const pos = Number(spy && spy.positive) || 0;
+          const neg = Number(spy && spy.negative) || 0;
+          const tot = pos + neg;
+          if (tot > 0) {
+            const pct = Math.round((pos / tot) * 100);
+            const lbl = (pct >= 95 && tot >= 50) ? 'Cực kỳ tích cực'
+              : pct >= 80 ? 'Rất tích cực'
+              : pct >= 70 ? 'Khá tích cực'
+              : pct >= 40 ? 'Trái chiều'
+              : 'Tiêu cực';
+            steamReview = `${pct}% ${lbl} (${tot.toLocaleString('en-US')} đánh giá Steam)`;
+            if (!meta) communityRating = Math.round((pct / 20) * 10) / 10;
+          }
+        }
+      } catch (_) {}
     }
 
     // 4. Neu van chua co anh -> thu VNDB
@@ -184,7 +206,9 @@ export async function onRequestGet({ request, env }) {
       screenshots: screenshots.slice(0, 10),
       meta,
       genre,
-      isNsfw
+      isNsfw,
+      steamReview,
+      communityRating
     },
     {
       headers: {
