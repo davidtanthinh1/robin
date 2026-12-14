@@ -1393,106 +1393,246 @@ export async function onRequestGet({ request, env }) {
     // 6. 🔥 GAME 18+ ĐANG TRENDING (F95Zone Hot + Steam 18+ Top Sellers + Itch.io 18+ Popular)
     tasks.push((async () => {
       const trendTasks = [];
-      // 6a. F95Zone Trending (lay truc tiep tu muc Forums -> Trending & latest_data 7 ngay gan nhat)
-      if (env && env.F95_COOKIE) {
-        trendTasks.push((async () => {
-          try {
-            const cookieVal = String(env.F95_COOKIE).includes('=') ? String(env.F95_COOKIE).trim() : `xf_user=${String(env.F95_COOKIE).trim()}`;
-            const f95Hdrs = { 'User-Agent': UA, 'Referer': 'https://f95zone.to/', 'Cookie': cookieVal };
+      // 6a. F95Zone Trending (lay truc tiep tu https://f95zone.to/trending/ - dung thu tu #1..#100)
+      trendTasks.push((async () => {
+        try {
+          const hasCookie = !!(env && env.F95_COOKIE);
+          const cookieVal = hasCookie
+            ? (String(env.F95_COOKIE).includes('=') ? String(env.F95_COOKIE).trim() : `xf_user=${String(env.F95_COOKIE).trim()}`)
+            : '';
+          const f95Hdrs = {
+            'User-Agent': UA,
+            'Referer': 'https://f95zone.to/',
+            ...(cookieVal ? { 'Cookie': cookieVal } : {})
+          };
 
-            // Chay song song: (1) Trang Forums -> Trending truc tiep + (2) latest_data 7 ngay (sort=views / sort=likes) de lay anh bia HD & rating
-            const [trendPageResp, api7dResp] = await Promise.all([
-              fetchWithTimeout(`https://f95zone.to/trending/${page > 1 ? `?page=${page}` : ''}`, {
-                headers: { ...f95Hdrs, 'Accept': 'text/html,application/xhtml+xml' }
-              }, 4500).catch(() => null),
-              fetchWithTimeout(`https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&sort=views&range=7&rows=24&page=${page}`, {
-                headers: { ...f95Hdrs, 'Accept': 'application/json', 'Referer': 'https://f95zone.to/sam/latest_alpha/' }
-              }, 4500).catch(() => null)
-            ]);
+          // Chay song song: (1) Trang Trending: Games (/trending/) + (2) latest_data 7 & 30 ngay (dung tham so date=7/30) de bo sung anh bia HD, version & rating
+          const reqs = [
+            fetchWithTimeout('https://f95zone.to/trending/', {
+              headers: { ...f95Hdrs, 'Accept': 'text/html,application/xhtml+xml' }
+            }, 5000).catch(() => null),
+            hasCookie ? fetchWithTimeout(`https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&sort=views&date=7&rows=60&page=1`, {
+              headers: { ...f95Hdrs, 'Accept': 'application/json', 'Referer': 'https://f95zone.to/sam/latest_alpha/' }
+            }, 4500).catch(() => null) : Promise.resolve(null),
+            hasCookie ? fetchWithTimeout(`https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&sort=likes&date=30&rows=60&page=1`, {
+              headers: { ...f95Hdrs, 'Accept': 'application/json', 'Referer': 'https://f95zone.to/sam/latest_alpha/' }
+            }, 4500).catch(() => null) : Promise.resolve(null)
+          ];
+          const [trendPageResp, api7dResp, api30dResp] = await Promise.all(reqs);
 
-            // Map du lieu HD tu latest_data (7 ngay) theo thread_id
-            let apiRows = [];
-            if (api7dResp && api7dResp.ok) {
-              const d = await api7dResp.json().catch(() => null);
-              if (d && d.msg && Array.isArray(d.msg.data)) apiRows = d.msg.data;
+          // Map du lieu HD tu latest_data theo thread_id
+          const byTid = new Map();
+          const api7dRows = [];
+          for (const [resp, is7d] of [[api7dResp, true], [api30dResp, false]]) {
+            if (!resp || !resp.ok) continue;
+            const d = await resp.json().catch(() => null);
+            const rows = (d && d.msg && Array.isArray(d.msg.data)) ? d.msg.data : [];
+            for (const g of rows) {
+              if (!g || !g.thread_id) continue;
+              const k = String(g.thread_id);
+              if (!byTid.has(k)) byTid.set(k, g);
+              if (is7d) api7dRows.push(g);
             }
-            if (!apiRows.length) {
-              const rFallback = await fetchWithTimeout(`https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&sort=likes&range=30&rows=20&page=${page}`, {
-                headers: { ...f95Hdrs, 'Accept': 'application/json', 'Referer': 'https://f95zone.to/sam/latest_alpha/' }
-              }, 4000).catch(() => null);
-              if (rFallback && rFallback.ok) {
-                const df = await rFallback.json().catch(() => null);
-                if (df && df.msg && Array.isArray(df.msg.data)) apiRows = df.msg.data;
+          }
+
+          // Helper tach Ten game + [Version] + [Dev] tu tieu de thread F95Zone
+          const parseF95Title = (raw) => {
+            const brackets = [];
+            const clean = String(raw || '').replace(/\[([^\]]+)\]/g, (_, b) => {
+              brackets.push(b.trim());
+              return ' ';
+            }).replace(/\s+/g, ' ').trim();
+            let ver = '';
+            let dev = '';
+            for (const b of brackets) {
+              if (!ver && /^(?:v?\d|ep\.?\s*\d|ch\.?\s*\d|act\s*\d|season|part|final|complete|demo|beta|alpha|build|ver)/i.test(b)) {
+                ver = b;
+              } else if (!dev && !/^(?:ren'?py|unity|rpgm|html|flash|godot|unreal|others|vn|completed|onhold|abandoned|new|hot)$/i.test(b)) {
+                dev = b;
               }
             }
-            const byTid = new Map();
-            for (const g of apiRows) {
-              if (g && g.thread_id) byTid.set(String(g.thread_id), g);
+            return { clean: clean || raw, ver, dev };
+          };
+
+          // Boc tach danh sach Trending theo dung thu tu #1..#100 tu HTML cua https://f95zone.to/trending/
+          const parsedTrending = [];
+          const seenTrendTid = new Set();
+
+          if (trendPageResp && trendPageResp.ok) {
+            const fullHtml = await trendPageResp.text().catch(() => '');
+
+            // Pass 1: Kiem tra xem trang co nhung JSON mang thread_id khong
+            if (fullHtml && /"thread_id"\s*:\s*\d+/.test(fullHtml)) {
+              const jsonRe = /"thread_id"\s*:\s*(\d+)[\s\S]{0,600}?"title"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"/g;
+              let jm;
+              while ((jm = jsonRe.exec(fullHtml)) !== null && parsedTrending.length < 100) {
+                const tid = jm[1];
+                if (seenTrendTid.has(tid)) continue;
+                let title = jm[2].replace(/\\"/g, '"').replace(/\\\//g, '/').replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).trim();
+                if (!title || title.length < 2) continue;
+                const chunk = fullHtml.slice(Math.max(0, jm.index - 200), Math.min(fullHtml.length, jm.index + 900));
+                const covM = chunk.match(/"(?:cover|image|thumbnail|thumb)"\s*:\s*"(https?:\\?\/\\?\/[^"]+)"/i);
+                const covUrl = covM ? normF95Url(covM[1].replace(/\\\//g, '/')) : '';
+                seenTrendTid.add(tid);
+                parsedTrending.push({ tid, href: `/threads/${tid}/`, rawTitle: title, cover: covUrl, dateIso: '' });
+              }
             }
 
-            const addedTids = new Set();
-            let rankIdx = 0;
+            // Cat bo header/nav/aside/footer/script/style de tranh bat nham link menu
+            const bodyStart = fullHtml.search(/class="[^"]*p-body-content\b|<main\b/i);
+            let mainHtml = bodyStart >= 0 ? fullHtml.slice(bodyStart) : fullHtml;
+            mainHtml = mainHtml
+              .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+              .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+              .replace(/<nav\b[\s\S]*?<\/nav>/gi, ' ')
+              .replace(/<aside\b[\s\S]*?<\/aside>/gi, ' ')
+              .replace(/<footer\b[\s\S]*?<\/footer>/gi, ' ');
 
-            // Uu tien 1: Boc tach dung danh sach tu muc Forums -> Trending (/trending/)
-            if (trendPageResp && trendPageResp.ok) {
-              const tHtml = await trendPageResp.text().catch(() => '');
-              if (tHtml && tHtml.includes('structItem--thread')) {
-                const blocks = tHtml.split(/<div[^>]+class="[^"]*structItem--thread\b/i).slice(1);
-                for (const blk of blocks) {
-                  if (rankIdx >= 16) break;
-                  const linkM = blk.match(/<div class="structItem-title"[\s\S]*?<a[^>]+href="(\/threads\/[^"]+?\.(\d+)\/?)"[^>]*>([\s\S]*?)<\/a>/i)
-                    || blk.match(/href="(\/threads\/[^"]+?\.(\d+)\/?)"[^>]*data-tp-primary="on"[^>]*>([\s\S]*?)<\/a>/i);
-                  if (!linkM) continue;
-                  const relHref = linkM[1];
-                  const tid = linkM[2];
-                  if (addedTids.has(tid)) continue;
-                  const rawTitle = stripHtml(linkM[3]).trim();
-                  if (!rawTitle || rawTitle.length < 2) continue;
-                  // Bo qua cac topic khong phai game (Rules, Requests, Off-topic) neu co nhan ro rang
-                  const forumM = blk.match(/<a[^>]+href="\/forums\/[^"]+"[^>]*>([\s\S]*?)<\/a>/i);
-                  const forumName = forumM ? stripHtml(forumM[1]).trim() : '';
-                  if (forumName && /rules|news|announcement|request|help|support|general|off-topic|chit-chat/i.test(forumName)) continue;
+            // Pass 2: Kieu XenForo structItem--thread (neu trang tra ve dang List chuan)
+            if (parsedTrending.length < 5 && mainHtml.includes('structItem--thread')) {
+              const blocks = mainHtml.split(/<div[^>]+class="[^"]*structItem--thread\b/i).slice(1);
+              for (const blk of blocks) {
+                if (parsedTrending.length >= 100) break;
+                const linkM = blk.match(/<div class="structItem-title"[\s\S]*?<a[^>]+href="(?:https?:\/\/f95zone\.to)?(\/threads\/[^"'?#]+?\.(\d+)\/?)"[^>]*>([\s\S]*?)<\/a>/i)
+                  || blk.match(/<a[^>]+href="(?:https?:\/\/f95zone\.to)?(\/threads\/[^"'?#]+?\.(\d+)\/?)"[^>]*data-tp-primary="on"[^>]*>([\s\S]*?)<\/a>/i);
+                if (!linkM) continue;
+                const tid = linkM[2];
+                if (seenTrendTid.has(tid)) continue;
+                const rawTitle = stripHtml(linkM[3]).trim();
+                if (!rawTitle || rawTitle.length < 2) continue;
+                const thumbM = blk.match(/(?:src|data-src|data-lazy|url\()=["']?(https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"')\s]+)/i);
+                const dateM = blk.match(/<time[^>]+datetime="([^"]+)"/i);
+                seenTrendTid.add(tid);
+                parsedTrending.push({
+                  tid,
+                  href: linkM[1],
+                  rawTitle,
+                  cover: thumbM ? normF95Url(thumbM[1]) : '',
+                  dateIso: dateM ? dateM[1] : ''
+                });
+              }
+            }
 
-                  addedTids.add(tid);
-                  const meta = byTid.get(tid) || null;
-                  const thumbM = blk.match(/<img[^>]+src="(https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"]+)"/i);
-                  const rawCover = (meta && meta.cover) ? normF95Url(meta.cover) : (thumbM ? normF95Url(thumbM[1]) : '');
-                  const cleanGameTitle = (meta && meta.title) ? meta.title : rawTitle.replace(/\s*\[[^\]]+\]\s*/g, ' ').replace(/\s+/g, ' ').trim();
-                  const ver = meta && meta.version ? String(meta.version).trim() : '';
-                  const dev = meta && meta.creator ? String(meta.creator).trim() : 'F95Zone Trending';
-                  const rating = meta && Number(meta.rating) ? Math.min(5, Math.round(Number(meta.rating) * 10) / 10) : 0;
-                  const likes = meta && Number(meta.likes) ? Number(meta.likes) : 0;
-                  const dateM = blk.match(/<time[^>]+datetime="([^"]+)"/i);
-                  const dateIso = dateM ? dateM[1] : '';
+            // Pass 3: Kieu Custom Cards tren https://f95zone.to/trending/ (moi card co anh bia attachments/preview.f95zone.to + link /threads/... - tu bo qua cac chip nho CLIMBING / NEW IN THE TOP 100 khong co anh bia)
+            if (parsedTrending.length < 5 && mainHtml) {
+              const anchorRe = /<a\b[^>]*href="(?:https?:\/\/f95zone\.to)?(\/threads\/[^"'?#]+?\.(\d+)\/?(?:\?[^"]*)?)"[^>]*>([\s\S]*?)<\/a>/gi;
+              const cardMatches = [];
+              const textOnlyMatches = [];
+              let am;
+              while ((am = anchorRe.exec(mainHtml)) !== null) {
+                const relHref = am[1].split('?')[0];
+                const tid = am[2];
+                const innerHtml = am[3] || '';
+                const innerText = stripHtml(innerHtml).replace(/\s+/g, ' ').trim();
+                const fullTag = am[0] || '';
+                const titleAttrM = fullTag.match(/\btitle="([^"]+)"/i) || fullTag.match(/\baria-label="([^"]+)"/i);
+                const altM = innerHtml.match(/\balt="([^"]+)"/i);
+                const candidateTitle = (innerText && innerText.length >= 2 ? innerText : (titleAttrM ? stripHtml(titleAttrM[1]).trim() : (altM ? stripHtml(altM[1]).trim() : '')));
 
-                  items.push({
-                    id: 'trend-f95-' + tid,
-                    title: (meta && ver) ? `${cleanGameTitle} (${ver})` : rawTitle,
-                    gameTitle: cleanGameTitle,
-                    url: `https://f95zone.to${relHref.startsWith('/') ? relHref : '/' + relHref}`,
-                    cover: rawCover ? toProxy(rawCover, true) : '',
-                    date: (meta && meta.date) ? String(meta.date).trim() : (fmtDateVi(dateIso) || 'Đang Trending'),
-                    ts: parseFlexibleDateMs((meta && (meta.ts || meta.date)) || dateIso) || (Date.now() - rankIdx * 60000),
-                    trendScore: 10000 - rankIdx * 120 + likes,
-                    excerpt: `🔥 Mục Trending F95Zone · ${dev}${ver ? ` · ${ver}` : ''}${rating ? ` · ★ ${rating.toFixed(1)}/5` : ''}${likes ? ` · ${likes.toLocaleString('en-US')} thích` : ''}.`,
-                    source: 'F95Zone Trending',
-                    catKey: 'trending_18',
-                    badge: `🔥 Trending #${(page - 1) * 16 + rankIdx + 1}`,
-                    isNsfw: true,
-                    isTrending: true,
-                    isGameRelease: true
+                // Bo qua link phan trang, latest post, hoac chip CLIMBING (bat dau bang mui ten / so) / NEW IN TOP 100
+                if (/\/(?:latest|unread|page-\d+)\/?$/i.test(relHref)) continue;
+                if (/^(?:↑|▲|\+\s*\d+|\d+\s*$)/i.test(innerText)) continue;
+                if (/^New\s+/i.test(innerText) && !/<img\b/i.test(innerHtml)) continue;
+
+                // Kiem tra vung xung quanh (trong cung card) co anh bia F95Zone khong
+                const winBefore = mainHtml.slice(Math.max(0, am.index - 850), am.index);
+                const winAfter = mainHtml.slice(am.index, Math.min(mainHtml.length, am.index + 850));
+                const ctx = winBefore + winAfter;
+                const imgM = innerHtml.match(/(?:src|data-src|data-lazy|data-url)="?(https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"'\s>]+)/i)
+                  || ctx.match(/(?:src|data-src|data-lazy|data-url)="?(https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"'\s>]+)/i)
+                  || ctx.match(/background-image\s*:\s*url\(["']?(https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"')\s]+)/i);
+                const dateM = ctx.match(/<time[^>]+datetime="([^"]+)"/i);
+
+                if (imgM) {
+                  // Neu anchor chi bao quanh anh (khong co text), tim text tieu de gan do cho cung tid
+                  cardMatches.push({
+                    tid,
+                    href: relHref,
+                    rawTitle: candidateTitle,
+                    cover: normF95Url(imgM[1]),
+                    dateIso: dateM ? dateM[1] : ''
                   });
-                  rankIdx++;
+                } else if (candidateTitle && candidateTitle.length >= 3 && !/^(?:read more|view|open|latest|last|next|prev|page \d+)$/i.test(candidateTitle)) {
+                  textOnlyMatches.push({
+                    tid,
+                    href: relHref,
+                    rawTitle: candidateTitle,
+                    cover: '',
+                    dateIso: dateM ? dateM[1] : ''
+                  });
                 }
               }
-            }
 
-            // Bo sung them tu F95Zone 7-Day Trending API (de luon co du anh bia HD & du so luong)
-            for (const g of apiRows) {
-              if (rankIdx >= 16) break;
-              if (!g || !g.title) continue;
+              // Gop tieu de text cho cac card chi co link anh bia
+              const titleByTid = new Map();
+              for (const t of [...cardMatches, ...textOnlyMatches]) {
+                if (t.rawTitle && t.rawTitle.length >= 3 && (!titleByTid.has(t.tid) || t.rawTitle.length > titleByTid.get(t.tid).length)) {
+                  titleByTid.set(t.tid, t.rawTitle);
+                }
+              }
+
+              const sourceList = cardMatches.length >= 5 ? cardMatches : textOnlyMatches;
+              for (const m of sourceList) {
+                if (parsedTrending.length >= 100) break;
+                if (seenTrendTid.has(m.tid)) continue;
+                const finalTitle = (m.rawTitle && m.rawTitle.length >= 3) ? m.rawTitle : (titleByTid.get(m.tid) || '');
+                if (!finalTitle || finalTitle.length < 2) continue;
+                seenTrendTid.add(m.tid);
+                parsedTrending.push({
+                  tid: m.tid,
+                  href: m.href,
+                  rawTitle: finalTitle,
+                  cover: m.cover,
+                  dateIso: m.dateIso
+                });
+              }
+            }
+          }
+
+          const pageSize = 20;
+          const startIdx = (page - 1) * pageSize;
+          const addedTids = new Set();
+
+          if (parsedTrending.length > 0) {
+            const slice = parsedTrending.slice(startIdx, startIdx + pageSize);
+            slice.forEach((tr, idx) => {
+              const globalRank = startIdx + idx + 1;
+              const meta = byTid.get(tr.tid) || null;
+              const parsedT = parseF95Title(tr.rawTitle);
+              const cleanGameTitle = (meta && meta.title) ? meta.title : parsedT.clean;
+              const ver = (meta && meta.version) ? String(meta.version).trim() : parsedT.ver;
+              const dev = (meta && meta.creator) ? String(meta.creator).trim() : (parsedT.dev || 'F95Zone');
+              const rawCover = (meta && meta.cover) ? normF95Url(meta.cover) : tr.cover;
+              const rating = meta && Number(meta.rating) ? Math.min(5, Math.round(Number(meta.rating) * 10) / 10) : 0;
+              const likes = meta && Number(meta.likes) ? Number(meta.likes) : 0;
+              addedTids.add(tr.tid);
+              items.push({
+                id: 'trend-f95-' + tr.tid,
+                title: ver ? `${cleanGameTitle} (${ver})` : cleanGameTitle,
+                gameTitle: cleanGameTitle,
+                url: `https://f95zone.to${tr.href.startsWith('/') ? tr.href : '/' + tr.href}`,
+                cover: rawCover ? toProxy(rawCover, true) : '',
+                date: (meta && meta.date) ? String(meta.date).trim() : (fmtDateVi(tr.dateIso) || 'Đang Trending'),
+                ts: parseFlexibleDateMs((meta && (meta.ts || meta.date)) || tr.dateIso) || (Date.now() - globalRank * 60000),
+                // Giu DUNG thu tu #1, #2, #3... tren https://f95zone.to/trending/ (khong cong +likes lam xao tron rank)
+                trendScore: 100000 - globalRank * 100,
+                excerpt: `🔥 F95Zone Trending #${globalRank} · ${dev}${ver ? ` · ${ver}` : ''}${rating ? ` · ★ ${rating.toFixed(1)}/5` : ''}${likes ? ` · ${likes.toLocaleString('en-US')} thích` : ''}.`,
+                source: 'F95Zone Trending',
+                catKey: 'trending_18',
+                badge: `🔥 Trending #${globalRank}`,
+                isNsfw: true,
+                isTrending: true,
+                isGameRelease: true
+              });
+            });
+          } else if (api7dRows.length > 0) {
+            // Fallback: neu trang /trending/ bi chan/khong tra HTML, dung F95Zone 7-Day Views (date=7)
+            const slice = api7dRows.slice(startIdx, startIdx + pageSize);
+            slice.forEach((g, idx) => {
+              if (!g || !g.title) return;
+              const globalRank = startIdx + idx + 1;
               const tid = String(g.thread_id || '');
-              if (tid && addedTids.has(tid)) continue;
+              if (tid && addedTids.has(tid)) return;
               if (tid) addedTids.add(tid);
               const cover = normF95Url(g.cover || '');
               const rating = Number(g.rating) ? Math.min(5, Math.round(Number(g.rating) * 10) / 10) : 0;
@@ -1505,22 +1645,22 @@ export async function onRequestGet({ request, env }) {
                 gameTitle: g.title,
                 url: tid ? `https://f95zone.to/threads/${tid}/` : 'https://f95zone.to/trending/',
                 cover: cover ? toProxy(cover, true) : '',
-                date: g.date ? String(g.date).trim() : 'Trending 7 ngày',
-                ts: parseFlexibleDateMs(g.ts || g.date) || (Date.now() - rankIdx * 60000),
-                trendScore: 8000 - rankIdx * 100 + likes,
-                excerpt: `🔥 Trending 7 Ngày F95Zone · ${dev}${ver ? ` · ${ver}` : ''}${rating ? ` · ★ ${rating.toFixed(1)}/5` : ''}${likes ? ` · ${likes.toLocaleString('en-US')} lượt thích` : ''}.`,
+                date: g.date ? String(g.date).trim() : 'Hot 7 ngày',
+                ts: parseFlexibleDateMs(g.ts || g.date) || (Date.now() - globalRank * 60000),
+                trendScore: 80000 - globalRank * 100,
+                excerpt: `🔥 Hot 7 Ngày F95Zone · ${dev}${ver ? ` · ${ver}` : ''}${rating ? ` · ★ ${rating.toFixed(1)}/5` : ''}${likes ? ` · ${likes.toLocaleString('en-US')} lượt thích` : ''}.`,
                 source: 'F95Zone Trending',
                 catKey: 'trending_18',
-                badge: `🔥 Top #${(page - 1) * 16 + rankIdx + 1} F95`,
+                badge: `🔥 Top 7D #${globalRank}`,
                 isNsfw: true,
                 isTrending: true,
                 isGameRelease: true
               });
-              rankIdx++;
-            }
-          } catch (_) {}
-        })());
-      }
+            });
+          }
+        } catch (_) {}
+      })());
+
       // 6b. Steam 18+ Top Sellers / Trending
       trendTasks.push((async () => {
         try {
@@ -1561,7 +1701,7 @@ export async function onRequestGet({ request, env }) {
               cover: toProxy(steamCover),
               date: relRaw || 'Đang bán chạy',
               ts: parseFlexibleDateMs(relRaw) || (Date.now() - ti * 60000),
-              trendScore: (pctM ? Number(pctM[1]) * 15 : 800) + (12 - ti) * 80,
+              trendScore: 40000 - ((page - 1) * 12 + ti) * 100,
               excerpt: `🔥 Top Bán Chạy Steam 18+${priceTxt ? ` · ${priceTxt}` : ''}${pctM ? ` · ${pctM[1]}% tích cực` : ''}. Bấm để xem chi tiết, ảnh HD & cấu hình PC.`,
               source: 'Steam 18+ Hot',
               catKey: 'trending_18',
@@ -1607,7 +1747,7 @@ export async function onRequestGet({ request, env }) {
                 cover: imgM ? toProxy(imgM[1]) : '',
                 date: fmtDateVi(pubDate) || 'Đang phổ biến',
                 ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
-                trendScore: 1000 + (10 - ti) * 60,
+                trendScore: 20000 - ((page - 1) * 10 + ti) * 100,
                 excerpt: `🔥 Top Phổ Biến Itch.io 18+ · ${stripHtml(descRaw).slice(0, 140)}`,
                 source: 'Itch.io Hot',
                 catKey: 'trending_18',
