@@ -1,12 +1,21 @@
+// Cloudflare Pages Function: /api/search-games?q=<keyword>
+// Chi lay GAME GOC khop dung ten (loc sach ban dich fan, Demo, DLC, OST, Mod va ket qua rac khong lien quan)
 const toProxy = (u) => {
   if (!u || typeof u !== 'string') return '';
   if (u.startsWith('/api/img-proxy?')) return u;
   return `/api/img-proxy?url=${encodeURIComponent(u)}`;
 };
 
-// Cloudflare Pages Function: /api/search-games?q=<keyword>
-// Chi lay GAME GOC (tu dong loc bo Demo, DLC, OST, Mod, ban dich fan/Tradução, Guide, Walkthrough...)
-// Nguon: Steam Store, F95Zone (thang 5 sao + screens), Itch.io, CheapShark & RAWG (neu co RAWG_API_KEY)
+const decodeEntities = (s) => String(s || '')
+  .replace(/&amp;/g, '&')
+  .replace(/&#0*39;|&apos;/g, "'")
+  .replace(/&quot;/g, '"')
+  .replace(/&mdash;|&#8212;/g, '—')
+  .replace(/&ndash;|&#8211;/g, '–')
+  .replace(/&nbsp;/g, ' ')
+  .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+  .trim();
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const q = (url.searchParams.get('q') || '').trim();
@@ -17,11 +26,11 @@ export async function onRequestGet({ request, env }) {
     'Accept': 'application/json, text/html'
   };
 
-  // Bo loc rac: chi giu lai game goc, loai bo Demo, DLC, OST, Artbook, Mod, Ban dich fan (PT-BR, ES, RU, FR...), Walkthrough
+  // 1. Bo loc rac: chi giu lai game goc
   const JUNK_RE = new RegExp(
     [
-      '\\b(demo|prologue|playtest|open\\s*beta|closed\\s*beta|trial\\s*version|benchmark|dedicated\\s*server|sdk|mod\\s*tools)\\b',
-      '\\b(tradu[çc][ãa]o|traducci[óo]n|traduction|translation|translated|traduzido|portugu[êe]s|espa[ñn]ol|spanish|french|german|russian|turkish|italian|polish|korean|chinese|viet\\s*hoa|việt\\s*hóa)\\b',
+      '\\b(demo|prologue|playtest|open\\s*beta|closed\\s*beta|trial\\s*version|benchmark|dedicated\\s*server|sdk|mod\\s*tools|rom\\s*hack)\\b',
+      '\\b(tradu[çc][ãa]o|traducci[óo]n|traduction|translation|translated|traduzido|portugu[êe]s|espa[ñn]ol|spanish|french|german|russian|turkish|italian|polish|korean|chinese|viet\\s*hoa|việt\\s*hóa|bahasa|indonesian|thai|arabic)\\b',
       '\\b(pt[\\s-]?br|es[\\s-]?la|zh[\\s-]?cn|zh[\\s-]?tw|ko[\\s-]?kr|ru[\\s-]?ru)\\b',
       '[\\(\\[\\-–—]\\s*(pt[\\s-]?br|br|es|esp|ru|fr|de|it|pl|tr|kr|cn|vn|mod|cheat|patch|walkthrough|guide)\\s*[\\)\\]]?$',
       '\\b(walkthrough|strategy\\s*guide|cheat\\s*mod|save\\s*file|save\\s*editor|mod\\s*pack|fan\\s*patch|unofficial\\s*patch|android\\s*port|apk\\s*port|compressed\\s*version)\\b',
@@ -30,22 +39,40 @@ export async function onRequestGet({ request, env }) {
     'i'
   );
 
-  // Lam sach ten game khoi tag phien ban o cuoi nhu [v0.8], (PC/Android), [Final]
+  // 2. Kiem tra muc do lien quan: loai bo ket qua khong chua tu khoa (nhu "capybara on a skateboard")
+  const STOP_WORDS = new Set(['the', 'a', 'an', 'of', 'in', 'on', 'at', 'to', 'is', 'my', 'and', 'or', 'for', 'with', 'by']);
+  const qTokensAll = q.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  const qTokens = qTokensAll.filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
+  const checkTokens = qTokens.length ? qTokens : qTokensAll.filter((w) => w.length >= 2);
+
+  const isRelevant = (title) => {
+    const tLow = String(title || '').toLowerCase();
+    if (q.length >= 4 && tLow.includes(q.toLowerCase())) return true;
+    if (!checkTokens.length) return true;
+    let matched = 0;
+    for (const tok of checkTokens) {
+      if (tLow.includes(tok)) matched++;
+    }
+    if (checkTokens.length === 1) return matched === 1;
+    // Voi cum tu dai (>= 2 tu quan trong), bat buoc khop it nhat 60% so tu (hoac >= 2 tu)
+    return matched >= Math.max(2, Math.ceil(checkTokens.length * 0.6));
+  };
+
   const cleanTitle = (raw) => {
-    return String(raw || '')
+    return decodeEntities(raw)
       .replace(/\s*[\[\(]\s*(v?\d[\d.\w\s-]*|pc\s*\/\s*android|android|mac|linux|final|completed|ch\.?\s*\d+|ep\.?\s*\d+|season\s*\d+)\s*[\]\)]/gi, '')
       .replace(/\s{2,}/g, ' ')
       .trim();
   };
 
   const isBaseGame = (title) => {
-    const t = String(title || '').trim();
+    const t = decodeEntities(title);
     if (!t || t.length < 2) return false;
     if (JUNK_RE.test(t)) return false;
-    // Loai bo tieu de chu yeu la ky tu Nga/Trung/Han/Nhat khi nguoi dung go tieng Anh/Latin
     if (/^[a-z0-9\s:'\-&]+$/i.test(q) && /[\u0400-\u04FF\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/.test(t)) {
       return false;
     }
+    if (!isRelevant(t)) return false;
     return true;
   };
 
@@ -58,7 +85,12 @@ export async function onRequestGet({ request, env }) {
     const k = cleaned.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (!k || seen.has(k)) return;
     seen.add(k);
-    results.push({ ...it, title: cleaned, thumb: toProxy(it.thumb || ''), screenshots: Array.isArray(it.screenshots) ? it.screenshots.map(toProxy).filter(Boolean) : [] });
+    results.push({
+      ...it,
+      title: cleaned,
+      thumb: toProxy(it.thumb || ''),
+      screenshots: Array.isArray(it.screenshots) ? it.screenshots.map(toProxy).filter(Boolean) : []
+    });
   };
 
   const mapEngine = (raw) => {
@@ -86,7 +118,7 @@ export async function onRequestGet({ request, env }) {
 
   const tasks = [];
 
-  // 1. Steam Store Search (chi lay game goc, loc DLC/Demo/OST)
+  // 1. Steam Store Search
   tasks.push((async () => {
     try {
       const r = await fetch(
@@ -116,7 +148,7 @@ export async function onRequestGet({ request, env }) {
     } catch (_) {}
   })());
 
-  // 2. F95Zone Latest Data API (Ren'Py, RPGM, Unity — thang 5 sao F95 + screens)
+  // 2. F95Zone Latest Data API
   tasks.push((async () => {
     try {
       const r = await fetch(
@@ -158,7 +190,7 @@ export async function onRequestGet({ request, env }) {
     } catch (_) {}
   })());
 
-  // 3. Itch.io Live Search (Indie / Ren'Py — tu dong loc bo ban dich PT-BR / ES / Mod)
+  // 3. Itch.io Live Search
   tasks.push((async () => {
     try {
       const r = await fetch(
@@ -167,11 +199,11 @@ export async function onRequestGet({ request, env }) {
       );
       if (!r.ok) return;
       const html = await r.text();
-      const blocks = html.split('class="game_cell ').slice(1, 10);
+      const blocks = html.split('class="game_cell ').slice(1, 16);
       for (const b of blocks) {
         const titleM = b.match(/class="title game_link"[^>]*>([^<]+)</);
         if (!titleM) continue;
-        const title = titleM[1].replace(/&amp;/g, '&').replace(/&#039;/g, "'").replace(/&quot;/g, '"').trim();
+        const title = decodeEntities(titleM[1]);
         const thumbM = b.match(/data-lazy_src="(https?:\/\/[^"]+)"/) || b.match(/src="(https?:\/\/img\.itch\.zone[^"]+)"/);
         const genreM = b.match(/class="game_genre">([^<]+)</);
         const authorM = b.match(/class="game_author"[^>]*><a[^>]*>([^<]+)</);
@@ -180,9 +212,9 @@ export async function onRequestGet({ request, env }) {
           title,
           thumb: thumbM ? thumbM[1] : '',
           screenshots: thumbM ? [thumbM[1]] : [],
-          series: authorM ? authorM[1].trim() : '',
+          series: authorM ? decodeEntities(authorM[1]) : '',
           engine: isRenpy ? "Ren'Py" : 'Indie',
-          genre: genreM ? genreM[1].trim() : 'Indie · Itch.io',
+          genre: genreM ? decodeEntities(genreM[1]) : 'Indie · Itch.io',
           meta: 0,
           communityRating: 0,
           steamReview: 'Itch.io Community',
@@ -265,7 +297,6 @@ export async function onRequestGet({ request, env }) {
     for (const it of list) addItem(it);
   }
 
-  // Sap xep thong minh: khop chinh xac ten game goc -> bat dau bang tu khoa -> co diem cao
   const qNorm = q.toLowerCase().trim();
   results.sort((a, b) => {
     const an = a.title.toLowerCase();
@@ -279,10 +310,10 @@ export async function onRequestGet({ request, env }) {
   });
 
   return Response.json(
-    { items: results.slice(0, 15) },
+    { items: results.slice(0, 12) },
     {
       headers: {
-        'Cache-Control': 'public, max-age=300'
+        'Cache-Control': 'no-store'
       }
     }
   );
