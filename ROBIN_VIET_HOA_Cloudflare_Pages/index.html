@@ -11,19 +11,21 @@
     @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap');
 
     :root {
-      --bg-base: #090b10;
-      --bg-surface: #111520;
-      --bg-surface-2: #181d2c;
-      --bg-card-hover: #1e2538;
-      --border-subtle: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.16);
-      --text-main: #f4f6fb;
-      --text-muted: #94a3b8;
+      --bg-base: #0d0f12;
+      --bg-surface: #14171c;
+      --bg-surface-2: #1b1f27;
+      --bg-card-hover: #1e232d;
+      --border-subtle: #232730;
+      --border-strong: #323846;
+      --text-main: #f4f6f9;
+      --text-muted: #8c95a6;
       --accent: #f59e0b;
-      --accent-fg: #090b10;
-      --accent-soft: rgba(245, 158, 11, 0.16);
-      --accent-glow: rgba(245, 158, 11, 0.28);
-      --card-radius: 14px;
+      --accent-fg: #0d0f12;
+      --accent-soft: rgba(245, 158, 11, 0.14);
+      --accent-glow: rgba(245, 158, 11, 0.25);
+      --emerald: #22c55e;
+      --emerald-bar: #10b981;
+      --card-radius: 12px;
     }
 
     * { box-sizing: border-box; }
@@ -34,6 +36,7 @@
       color: var(--text-main);
       overflow-x: hidden;
       scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
     }
 
     .bg-surface { background-color: var(--bg-surface); }
@@ -49,55 +52,151 @@
       background-color: var(--accent);
       color: var(--accent-fg);
       font-weight: 800;
-      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-      box-shadow: 0 6px 20px var(--accent-glow);
+      transition: all 0.18s ease;
+      box-shadow: 0 4px 16px var(--accent-glow);
     }
     .btn-accent:hover { filter: brightness(1.08); transform: translateY(-1px); }
 
+    .gsl-panel {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+    }
+    .gsl-pill {
+      background-color: var(--bg-surface-2);
+      border: 1px solid var(--border-subtle);
+      transition: all 0.16s ease;
+    }
+    .gsl-pill:hover {
+      border-color: var(--border-strong);
+      background-color: var(--bg-card-hover);
+    }
+
     .media-slot-empty {
-      background-color: rgba(255, 255, 255, 0.025);
+      background-color: rgba(255, 255, 255, 0.02);
       background-image:
         linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
         linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
       background-size: 20px 20px;
     }
 
-    .tiem-card {
+    /* GameStoryLog Tall Game Card */
+    .tiem-card, .gsl-game-card {
       background-color: var(--bg-surface);
       border: 1px solid var(--border-subtle);
       border-radius: var(--card-radius);
-      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease, background-color 0.24s ease;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+      contain: layout style paint;
     }
-    .tiem-card:hover {
-      transform: translateY(-4px);
-      border-color: var(--accent);
-      background-color: var(--bg-card-hover);
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.48);
+    .tiem-card:hover, .gsl-game-card:hover {
+      transform: translateY(-3px);
+      border-color: #3a4254;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52);
     }
-    .tiem-card:hover .card-img { transform: scale(1.04); }
-    .card-img { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+    .tiem-card:hover .card-img, .gsl-game-card:hover .card-img { transform: scale(1.04); }
+    .card-img { transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    .gsl-badge-active {
+      background-color: #16a34a;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 5px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+    }
+    .gsl-badge-update {
+      background-color: #d97706;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
 
     .chip-active { background-color: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 700; }
-    .nav-active { color: #ffffff; background-color: var(--accent-soft); border-color: rgba(255, 255, 255, 0.14); }
+    .nav-active { color: #ffffff !important; background-color: #1b1f27; border-color: #2c3240; }
+
+    .gsl-tab-btn {
+      position: relative;
+      padding-bottom: 11px;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      transition: color 0.16s ease;
+      white-space: nowrap;
+    }
+    .gsl-tab-btn:hover { color: #ffffff; }
+    .gsl-tab-btn.gsl-tab-active {
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .gsl-tab-btn.gsl-tab-active::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; bottom: -1px;
+      height: 2px;
+      background-color: #ffffff;
+      border-radius: 2px;
+    }
+
+    /* Toggle Switch */
+    .gsl-switch {
+      width: 34px; height: 19px;
+      border-radius: 999px;
+      background-color: #2a303c;
+      position: relative;
+      transition: background-color 0.2s ease;
+      flex-shrink: 0;
+    }
+    .gsl-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px; left: 2px;
+      width: 15px; height: 15px;
+      border-radius: 50%;
+      background-color: #ffffff;
+      transition: transform 0.2s ease;
+    }
+    .gsl-switch.on { background-color: #22c55e; }
+    .gsl-switch.on::after { transform: translateX(15px); }
+
+    /* Category Rating Progress Bar */
+    .gsl-cat-track {
+      height: 4px;
+      width: 100%;
+      background-color: #232730;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .gsl-cat-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #059669, #10b981);
+      border-radius: 999px;
+    }
 
     .hero-gradient {
-      background: linear-gradient(90deg, rgba(9,11,16,0.96) 0%, rgba(9,11,16,0.78) 48%, rgba(9,11,16,0.22) 100%),
-                  linear-gradient(0deg, var(--bg-base) 0%, rgba(9,11,16,0.25) 45%, rgba(9,11,16,0.35) 100%);
+      background: linear-gradient(0deg, rgba(13,15,18,0.96) 0%, rgba(13,15,18,0.58) 38%, rgba(13,15,18,0.12) 72%, rgba(13,15,18,0.35) 100%);
     }
     .detail-backdrop {
-      background: linear-gradient(0deg, var(--bg-base) 4%, rgba(9,11,16,0.88) 55%, rgba(9,11,16,0.72) 100%);
+      background: linear-gradient(0deg, var(--bg-base) 0%, rgba(13,15,18,0.72) 55%, rgba(13,15,18,0.35) 100%);
     }
     .glass-nav {
-      background-color: rgba(9, 11, 16, 0.96);
+      background-color: rgba(13, 15, 18, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
-    .tiem-card { contain: layout style paint; }
 
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
     @keyframes robinMarquee { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(-50%, 0, 0); } }
-    .animate-fade { animation: fadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+    .animate-fade { animation: fadeIn 0.18s cubic-bezier(0.22, 1, 0.36, 1); }
     .news-ticker-track { display: flex; align-items: center; width: max-content; will-change: transform; backface-visibility: hidden; animation: robinMarquee 32s linear infinite; }
     .news-ticker-wrap:hover .news-ticker-track { animation-play-state: paused; }
   </style>
@@ -106,80 +205,113 @@
 
   <script id="ROBIN_EMBEDDED_DATA" type="application/json">{"published":false,"games":null,"news":null,"ui":null,"votes":null}</script>
 
-  <!-- TOP NAVIGATION (TIEMVH HUD STYLE) -->
+  <!-- TOP NAVIGATION (GAMESTORYLOG STYLE) -->
   <header class="sticky top-0 z-40 glass-nav border-b border-subtle">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 sm:gap-5 min-w-0">
+    <div class="max-w-[1360px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <!-- Left: Brand + Inline Search Pill -->
+      <div class="flex items-center gap-4 min-w-0">
         <button id="brandLogoBtn" type="button" class="flex items-center gap-2.5 text-left group shrink-0">
-          <div id="brandLogoBox" class="w-10 h-10 rounded-xl bg-accent flex items-center justify-center shadow-lg overflow-hidden border border-white/15">
-            <i data-lucide="gamepad-2" class="w-5 h-5"></i>
+          <div id="brandLogoBox" class="w-8 h-8 rounded-lg bg-accent flex items-center justify-center shadow overflow-hidden border border-white/15">
+            <i data-lucide="gamepad-2" class="w-4 h-4"></i>
           </div>
           <div class="leading-tight">
-            <div class="text-sm sm:text-base font-black tracking-tight text-white">
+            <div class="text-sm sm:text-[15px] font-black tracking-tight text-white flex items-center gap-1">
               <span id="brandMainText">ROBIN</span> <span id="brandAccentText" class="text-accent">VIỆT HÓA</span>
             </div>
-            <div id="brandSubText" class="text-[10px] font-medium text-muted hidden sm:block">Việt hóa đam mê, trọn vẹn trải nghiệm</div>
+            <div id="brandSubText" class="hidden">Việt hóa đam mê, trọn vẹn trải nghiệm</div>
           </div>
         </button>
 
-        <nav class="hidden lg:flex items-center gap-1 ml-1">
-          <button type="button" data-nav="home" class="nav-btn px-3 py-2 rounded-lg text-xs font-bold tracking-wide text-muted hover:text-white border border-transparent transition-colors" data-i18n="navHome">Trang Chủ</button>
-          <button type="button" data-nav="library" class="nav-btn px-3 py-2 rounded-lg text-xs font-bold tracking-wide text-muted hover:text-white border border-transparent transition-colors" data-i18n="navLibrary">Xưởng Việt Hóa</button>
-          <button type="button" data-nav="news" class="nav-btn px-3 py-2 rounded-lg text-xs font-bold tracking-wide text-muted hover:text-white border border-transparent transition-colors" data-i18n="navNews">Tin Game</button>
-          <button type="button" data-nav="vote" class="nav-btn px-3 py-2 rounded-lg text-xs font-bold tracking-wide text-muted hover:text-white border border-transparent transition-colors" data-i18n="navVote">Vote Game</button>
-          <button type="button" data-nav="donate" class="nav-btn px-3 py-2 rounded-lg text-xs font-bold tracking-wide text-amber-400 hover:text-amber-300 border border-transparent transition-colors flex items-center gap-1"><i data-lucide="coffee" class="w-3.5 h-3.5"></i><span data-i18n="navDonate">Ủng Hộ</span></button>
-        </nav>
+        <div class="relative w-[190px] md:w-[220px] hidden sm:block">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="globalSearchInput" type="text" autocomplete="off" placeholder="Tìm kiếm..."
+            class="w-full bg-surface border border-subtle focus:border-slate-500 focus:outline-none rounded-lg pl-8 pr-14 py-1.5 text-xs text-white placeholder:text-[#6f7787] transition-colors" />
+          <button id="globalSearchClearBtn" type="button" title="Xóa tìm kiếm" class="hidden absolute right-10 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1">✕</button>
+          <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-mono text-[#6f7787] px-1 pointer-events-none">Ctrl K</span>
+          <div id="globalSearchDropdown" class="hidden absolute left-0 sm:w-[400px] top-full mt-2 bg-[#14171c] border border-[#2f3542] rounded-xl shadow-2xl overflow-hidden z-[90] max-h-[70vh] overflow-y-auto"></div>
+        </div>
       </div>
 
-      <div class="flex items-center gap-2 flex-1 justify-end max-w-xl">
-        <div class="relative flex-1 max-w-[230px] hidden sm:block">
-          <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input id="globalSearchInput" type="text" autocomplete="off" placeholder="Tìm game Việt hóa (có/không dấu)..."
-            class="w-full bg-surface border border-subtle focus:border-amber-400/60 focus:outline-none rounded-xl pl-8 pr-12 py-1.5 text-xs text-white placeholder:text-slate-500 transition-colors" />
-          <button id="globalSearchClearBtn" type="button" title="Xóa tìm kiếm" class="hidden absolute right-7 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1">✕</button>
-          <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-slate-500 border border-subtle rounded px-1">/</span>
-          <div id="globalSearchDropdown" class="hidden absolute left-0 right-0 sm:w-[380px] sm:left-auto sm:right-0 top-full mt-2 bg-[#121622] border border-amber-400/30 rounded-2xl shadow-2xl overflow-hidden z-[90] max-h-[70vh] overflow-y-auto"></div>
+      <!-- Center: Clean Icon+Label Navigation -->
+      <nav class="hidden lg:flex items-center gap-1">
+        <button type="button" data-nav="home" class="nav-btn px-3 py-1.5 rounded-lg text-[13px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1.5">
+          <i data-lucide="home" class="w-3.5 h-3.5"></i><span data-i18n="navHome">Trang Chủ</span>
+        </button>
+        <button type="button" data-nav="library" class="nav-btn px-3 py-1.5 rounded-lg text-[13px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1.5">
+          <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i><span data-i18n="navLibrary">Kho Game</span>
+        </button>
+        <button type="button" data-nav="vote" class="nav-btn px-3 py-1.5 rounded-lg text-[13px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1.5">
+          <i data-lucide="play" class="w-3.5 h-3.5"></i><span data-i18n="navVote">Vote Game</span>
+        </button>
+        <button type="button" data-nav="mylib" class="nav-btn px-3 py-1.5 rounded-lg text-[13px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1.5">
+          <i data-lucide="bookmark" class="w-3.5 h-3.5"></i><span>Thư Viện</span><span id="navMyLibCount" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-surface-2 text-slate-300">0</span>
+        </button>
+
+        <!-- More Dropdown -->
+        <div class="relative" id="moreNavWrap">
+          <button id="moreNavBtn" type="button" class="px-3 py-1.5 rounded-lg text-[13px] font-semibold text-muted hover:text-white border border-transparent hover:bg-surface-2 transition-colors flex items-center gap-1.5">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i><span>Thêm</span><i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-70"></i>
+          </button>
+          <div id="moreNavMenu" class="hidden absolute right-0 top-full mt-2 w-56 bg-[#14171c] border border-[#2a303c] rounded-xl shadow-2xl py-1.5 z-[80]">
+            <button type="button" data-nav="news" class="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-200 hover:bg-[#1b1f27] hover:text-white flex items-center gap-2.5">
+              <i data-lucide="file-text" class="w-4 h-4 text-slate-400"></i><span>Tin Game &amp; Bài Viết</span>
+            </button>
+            <button type="button" data-nav="vote" class="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-200 hover:bg-[#1b1f27] hover:text-white flex items-center gap-2.5">
+              <i data-lucide="trending-up" class="w-4 h-4 text-slate-400"></i><span>Bảng Xếp Hạng Vote</span>
+            </button>
+            <button type="button" data-nav="donate" class="w-full text-left px-3.5 py-2 text-[13px] font-medium text-amber-400 hover:bg-[#1b1f27] flex items-center gap-2.5">
+              <i data-lucide="coffee" class="w-4 h-4 text-amber-400"></i><span>Ủng Hộ ROBIN</span>
+            </button>
+            <div class="my-1 border-t border-[#232730]"></div>
+            <button id="moreLangBtn" type="button" class="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-300 hover:bg-[#1b1f27] hover:text-white flex items-center justify-between">
+              <span class="flex items-center gap-2.5"><i data-lucide="globe" class="w-4 h-4 text-slate-400"></i><span>Ngôn ngữ</span></span>
+              <span id="langBadge" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-surface-2 text-accent">VI</span>
+            </button>
+            <button id="moreThemeBtn" type="button" class="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-300 hover:bg-[#1b1f27] hover:text-white flex items-center gap-2.5">
+              <i data-lucide="palette" class="w-4 h-4 text-slate-400"></i><span>Đổi bảng màu</span>
+            </button>
+          </div>
         </div>
+      </nav>
+
+      <!-- Right: Subtle Controls -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="langToggleBtn" type="button" class="hidden"></button>
+        <button id="quickThemeCycleBtn" type="button" class="hidden"></button>
+
+        <button type="button" data-nav="donate" title="Ủng hộ ROBIN"
+          class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface border border-subtle hover:border-amber-500/40 text-xs font-semibold text-amber-400 transition-colors">
+          <i data-lucide="coffee" class="w-3.5 h-3.5"></i><span class="hidden xl:inline">Ủng Hộ</span>
+        </button>
 
         <button id="editModeBtn" data-admin-only="true" type="button"
-          class="px-3 py-1.5 rounded-xl bg-surface-2 border border-strong text-xs font-bold text-white hover:border-amber-400/50 transition-all flex items-center gap-1.5 shrink-0">
+          class="px-2.5 py-1.5 rounded-lg bg-surface border border-subtle text-xs font-semibold text-slate-200 hover:border-strong transition-all flex items-center gap-1.5 shrink-0">
           <i data-lucide="pencil-line" class="w-3.5 h-3.5 text-accent"></i>
-          <span id="editModeLabel">Điền Nội Dung</span>
+          <span id="editModeLabel">Admin</span>
         </button>
 
-        <button id="langToggleBtn" type="button"
-          class="px-2.5 py-1.5 rounded-xl bg-surface border border-subtle hover:border-strong text-xs font-bold text-slate-200 flex items-center gap-1 shrink-0">
-          <i data-lucide="globe" class="w-3.5 h-3.5 text-accent"></i>
-          <span id="langBadge">VI</span>
-        </button>
-
-        <button id="quickThemeCycleBtn" type="button" title="Đổi giao diện màu"
-          class="p-2 rounded-xl bg-surface border border-subtle hover:border-strong text-slate-200 shrink-0">
-          <i data-lucide="palette" class="w-3.5 h-3.5 text-accent"></i>
-        </button>
-
-        <button id="mobileMenuBtn" type="button" class="lg:hidden p-2 rounded-xl bg-surface border border-subtle text-slate-300">
+        <button id="mobileMenuBtn" type="button" class="lg:hidden p-2 rounded-lg bg-surface border border-subtle text-slate-300">
           <i data-lucide="menu" class="w-4 h-4"></i>
         </button>
       </div>
     </div>
 
     <!-- Admin Toolbar (Stripped automatically on Public Export) -->
-    <div id="editToolbar" data-admin-only="true" class="hidden border-t border-subtle bg-surface-2/95 px-4 sm:px-6 py-2.5">
-      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div id="editToolbar" data-admin-only="true" class="hidden border-t border-subtle bg-surface-2/95 px-4 sm:px-6 py-2">
+      <div class="max-w-[1360px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex flex-wrap items-center gap-2">
           <button id="addGameBtn" type="button" class="btn-accent px-3 py-1.5 rounded-lg flex items-center gap-1">
             <i data-lucide="plus" class="w-3.5 h-3.5"></i> <span>Thêm Game</span>
           </button>
-          <button id="addNewsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-surface border border-strong text-white font-semibold flex items-center gap-1 hover:bg-slate-800">
+          <button id="addNewsBtn" type="button" class="px-3 py-1.5 rounded-lg bg-surface border border-strong text-white font-semibold flex items-center gap-1 hover:bg-[#232730]">
             <i data-lucide="newspaper" class="w-3.5 h-3.5 text-sky-400"></i> <span>Thêm Tin</span>
           </button>
-          <button id="openUiCustomizerBtn" type="button" class="px-3 py-1.5 rounded-lg bg-surface border border-strong text-white font-semibold flex items-center gap-1.5 hover:bg-slate-800">
+          <button id="openUiCustomizerBtn" type="button" class="px-3 py-1.5 rounded-lg bg-surface border border-strong text-white font-semibold flex items-center gap-1.5 hover:bg-[#232730]">
             <i data-lucide="sliders" class="w-3.5 h-3.5 text-amber-400"></i> <span>Tùy Biến Giao Diện</span>
           </button>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button id="exportHtmlBtn" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold flex items-center gap-1.5 shadow-lg">
+          <button id="exportHtmlBtn" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold flex items-center gap-1.5">
             <i data-lucide="rocket" class="w-3.5 h-3.5"></i> <span>Xuất index.html (Bản cho khách)</span>
           </button>
           <button id="exportJsonBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-surface border border-subtle text-slate-300 font-semibold hover:border-strong">Sao lưu JSON</button>
@@ -192,16 +324,17 @@
     </div>
 
     <!-- Mobile Menu -->
-    <div id="mobileMenuDrawer" class="hidden lg:hidden border-t border-subtle bg-surface px-4 py-3 space-y-2">
+    <div id="mobileMenuDrawer" class="hidden lg:hidden border-t border-subtle bg-surface px-4 py-3 space-y-1.5">
       <div class="relative mb-2 sm:hidden">
         <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
-        <input id="mobileSearchInput" type="text" placeholder="Tìm game..." class="w-full bg-surface-2 border border-subtle rounded-xl pl-8 pr-3 py-2 text-xs text-white" />
+        <input id="mobileSearchInput" type="text" placeholder="Tìm kiếm..." class="w-full bg-surface-2 border border-subtle rounded-lg pl-8 pr-3 py-2 text-xs text-white" />
       </div>
-      <button type="button" data-nav="home" class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-white hover:bg-surface-2" data-i18n="navHome">Trang Chủ</button>
-      <button type="button" data-nav="library" class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-muted hover:bg-surface-2" data-i18n="navLibrary">Xưởng Việt Hóa</button>
-      <button type="button" data-nav="news" class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-muted hover:bg-surface-2" data-i18n="navNews">Tin Game</button>
-      <button type="button" data-nav="vote" class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-muted hover:bg-surface-2" data-i18n="navVote">Vote Game</button>
-      <button type="button" data-nav="donate" class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-amber-400 hover:bg-surface-2 flex items-center gap-1.5"><i data-lucide="coffee" class="w-4 h-4"></i><span data-i18n="navDonate">Ủng Hộ</span></button>
+      <button type="button" data-nav="home" class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-white hover:bg-surface-2 flex items-center gap-2"><i data-lucide="home" class="w-4 h-4"></i><span data-i18n="navHome">Trang Chủ</span></button>
+      <button type="button" data-nav="library" class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-muted hover:bg-surface-2 flex items-center gap-2"><i data-lucide="layout-grid" class="w-4 h-4"></i><span data-i18n="navLibrary">Kho Game</span></button>
+      <button type="button" data-nav="vote" class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-muted hover:bg-surface-2 flex items-center gap-2"><i data-lucide="play" class="w-4 h-4"></i><span data-i18n="navVote">Vote Game</span></button>
+      <button type="button" data-nav="mylib" class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-muted hover:bg-surface-2 flex items-center gap-2"><i data-lucide="bookmark" class="w-4 h-4"></i><span>Thư Viện Của Tôi</span></button>
+      <button type="button" data-nav="news" class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-muted hover:bg-surface-2 flex items-center gap-2"><i data-lucide="file-text" class="w-4 h-4"></i><span data-i18n="navNews">Tin Game</span></button>
+      <button type="button" data-nav="donate" class="w-full text-left px-3 py-2 rounded-lg text-sm font-semibold text-amber-400 hover:bg-surface-2 flex items-center gap-2"><i data-lucide="coffee" class="w-4 h-4"></i><span data-i18n="navDonate">Ủng Hộ</span></button>
     </div>
   </header>
 
@@ -570,10 +703,10 @@
     }
 
     const THEME_PRESETS = {
-      tiemvh:   { name: 'TiemVH Gold',  base: '#090b10', s1: '#111520', s2: '#181d2c', hover: '#1e2538', accent: '#f59e0b', fg: '#090b10' },
-      obsidian: { name: 'Obsidian Red', base: '#0a0b0f', s1: '#12141c', s2: '#191c28', hover: '#1f2333', accent: '#ef4444', fg: '#ffffff' },
-      night:    { name: 'Night Sky',    base: '#070b18', s1: '#0f172a', s2: '#17233f', hover: '#1e2d50', accent: '#38bdf8', fg: '#090b10' },
-      emerald:  { name: 'Emerald',      base: '#07110e', s1: '#0e1e1a', s2: '#152b25', hover: '#1b372f', accent: '#10b981', fg: '#090b10' }
+      tiemvh:   { name: 'Obsidian Log', base: '#0d0f12', s1: '#14171c', s2: '#1b1f27', hover: '#1e232d', accent: '#f59e0b', fg: '#0d0f12' },
+      obsidian: { name: 'Crimson Dark', base: '#0c0d10', s1: '#14161b', s2: '#1c1f27', hover: '#222631', accent: '#ef4444', fg: '#ffffff' },
+      night:    { name: 'Midnight Sky', base: '#0a0e17', s1: '#111725', s2: '#182135', hover: '#1e2942', accent: '#38bdf8', fg: '#0a0e17' },
+      emerald:  { name: 'Emerald Log',  base: '#0a100e', s1: '#111a17', s2: '#17231f', hover: '#1d2d28', accent: '#10b981', fg: '#0a100e' }
     };
     const THEME_KEYS = Object.keys(THEME_PRESETS);
 
@@ -735,6 +868,10 @@
       homeGenre: 'ALL', homeSort: 'newest', homePage: 1, pageSize: 12,
       libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', voteNsfwFilter: 'all', proposeEngine: 'UE5', proposeSelected: null, proposeNsfw: false, nsfwRevealed: {},
       detailTab: 'overview', detailMediaIdx: 0, detailShowVideo: false,
+      homeFeedTab: 'articles',
+      browseViewMode: 'grid', browseHideSaved: false, browseHasVideoOnly: false, browseStatuses: [], browseEngines: [],
+      myLibTab: 'all', myLibSearch: '',
+      myLib: {},
       ui: embedded.ui ? Object.assign(createDefaultUi(), embedded.ui) : createDefaultUi(),
       games: Array.isArray(embedded.games) ? embedded.games : createDefaultGames(),
       news: Array.isArray(embedded.news) ? embedded.news : createDefaultNews(),
@@ -760,6 +897,65 @@
       if (Array.isArray(uv)) state.userVotedIds = uv;
     } catch (_) {}
     state.selectedGameId = state.games[0] ? state.games[0].id : '';
+
+    const MY_LIB_KEY = 'robin_my_library_v1';
+    const LIB_STATUS_META = {
+      playing:   { label: 'Đang chơi',   icon: 'play-circle',  color: 'text-emerald-400' },
+      completed: { label: 'Đã hoàn tất', icon: 'check-circle', color: 'text-sky-400' },
+      plan:      { label: 'Muốn chơi',   icon: 'clock',        color: 'text-amber-400' },
+      onhold:    { label: 'Tạm dừng',    icon: 'pause-circle', color: 'text-slate-300' },
+      dropped:   { label: 'Đã bỏ',       icon: 'x-circle',     color: 'text-rose-400' }
+    };
+    function loadMyLib() {
+      try {
+        const raw = localStorage.getItem(MY_LIB_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return (parsed && typeof parsed === 'object') ? parsed : {};
+      } catch (_) { return {}; }
+    }
+    function saveMyLib() {
+      try { localStorage.setItem(MY_LIB_KEY, JSON.stringify(state.myLib || {})); } catch (_) {}
+      const badge = document.getElementById('navMyLibCount');
+      const cnt = Object.keys(state.myLib || {}).length;
+      if (badge) {
+        badge.textContent = String(cnt);
+        badge.classList.toggle('hidden', cnt === 0);
+      }
+    }
+    state.myLib = loadMyLib();
+    function getLibEntry(gid) { return (state.myLib && state.myLib[gid]) || null; }
+    function setLibStatus(gid, status) {
+      if (!status || status === 'remove') {
+        delete state.myLib[gid];
+        saveMyLib();
+        showToast('Đã gỡ khỏi Thư viện của bạn.');
+        return;
+      }
+      const cur = state.myLib[gid] || { fav: false };
+      state.myLib[gid] = { status, fav: !!cur.fav, updatedAt: Date.now() };
+      saveMyLib();
+      showToast(`Đã lưu vào Thư viện: ${LIB_STATUS_META[status]?.label || status}`);
+    }
+    function toggleQuickBookmark(gid) {
+      if (state.myLib[gid]) {
+        delete state.myLib[gid];
+        saveMyLib();
+        showToast('Đã gỡ khỏi Thư viện.');
+      } else {
+        state.myLib[gid] = { status: 'plan', fav: false, updatedAt: Date.now() };
+        saveMyLib();
+        showToast('Đã thêm vào Thư viện (Muốn chơi)!');
+      }
+    }
+    function toggleLibFav(gid) {
+      const cur = state.myLib[gid] || { status: 'plan', fav: false };
+      cur.fav = !cur.fav;
+      cur.updatedAt = Date.now();
+      state.myLib[gid] = cur;
+      saveMyLib();
+      showToast(cur.fav ? 'Đã thêm vào Yêu thích ♥' : 'Đã bỏ Yêu thích');
+    }
+
 
     function idbSaveState(payload) {
       try {
@@ -1167,7 +1363,10 @@
       document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.getAttribute('data-i18n')); });
       document.getElementById('globalSearchInput').placeholder = t('searchPlaceholder');
       document.getElementById('mobileSearchInput').placeholder = t('searchPlaceholder');
-      document.getElementById('langBadge').textContent = state.lang.toUpperCase();
+      const lb = document.getElementById('langBadge'); if (lb) lb.textContent = state.lang.toUpperCase();
+      const mb = document.getElementById('navMyLibCount');
+      const mcnt = Object.keys(state.myLib || {}).length;
+      if (mb) { mb.textContent = String(mcnt); mb.classList.toggle('hidden', mcnt === 0); }
 
       if (!IS_LOCKED_PUBLIC) {
         const editBtn = document.getElementById('editModeBtn');
@@ -1189,782 +1388,993 @@
     }
 
     // TIEMVH STYLE GAME CARD
+    function getGameCategoryScores(g) {
+      const base = Math.min(4.9, Math.max(4.4, parseFloat(g.rating) || 4.8));
+      const h = (g.id || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+      const jitter = (n) => Math.min(5.0, Math.max(4.2, +(base - ((h + n) % 4) * 0.08).toFixed(1)));
+      return [
+        { label: 'Bản dịch', score: Math.min(5.0, +(base + 0.05).toFixed(1)) },
+        { label: 'Cốt truyện', score: jitter(1) },
+        { label: 'Đồ họa', score: jitter(2) },
+        { label: 'Âm thanh', score: jitter(3) }
+      ];
+    }
+
     function renderGameCard(g, opts = {}) {
-      const canEdit = !IS_LOCKED_PUBLIC && state.editMode;
-      const badgeText = opts.tag === 'HOT' ? 'HOT' : (opts.tag === 'NEW' ? 'MỚI' : '');
-      const badgeCls = opts.tag === 'HOT' ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-slate-950';
+      const canEdit = state.editMode && !IS_LOCKED_PUBLIC;
+      const rStats = getGameRatingStats(g.id);
+      const saved = getLibEntry(g.id);
+      const statusPill = (g.status || '').toLowerCase().includes('cập nhật')
+        ? `<span class="gsl-badge-update">CẬP NHẬT</span>`
+        : `<span class="gsl-badge-active">ĐÃ VIỆT HÓA</span>`;
+      const ratingHtml = rStats.count > 0
+        ? `<span class="text-amber-400 font-bold">★ ${rStats.avg.toFixed(1)}</span> <span class="text-muted">(${rStats.count})</span>`
+        : `<span class="text-amber-400 font-bold">★ ${escapeHtml(g.rating || '4.9')}</span>`;
       return `
-        <article class="tiem-card overflow-hidden flex flex-col cursor-pointer group relative" data-open-game="${g.id}">
-          ${canEdit ? `<button type="button" data-edit-game="${g.id}" class="absolute top-2.5 right-2.5 z-20 px-2.5 py-1 rounded-lg bg-accent text-xs font-extrabold flex items-center gap-1 shadow-lg"><i data-lucide="pencil" class="w-3 h-3"></i> Sửa</button>` : ''}
-          <div class="relative aspect-video overflow-hidden bg-surface-2">
+        <div class="gsl-game-card overflow-hidden flex flex-col group relative cursor-pointer" data-open-game="${g.id}">
+          <div class="relative aspect-[3/4] bg-[#0b0d10] overflow-hidden">
             ${g.cover
-              ? `<img src="${toFastSrc(g.cover)}" alt="${g.title}" class="card-img w-full h-full object-cover" loading="lazy" decoding="async" />`
-              : `<div class="w-full h-full media-slot-empty flex flex-col items-center justify-center gap-1 text-slate-500"><i data-lucide="image-plus" class="w-6 h-6"></i><span class="text-[11px] font-mono">Ảnh 16:9</span></div>`
-            }
-            <div class="absolute inset-0 bg-gradient-to-t from-[#111520] via-transparent to-black/30"></div>
-            <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-black/75 text-white border border-white/10">${g.version || 'v1.0'}</span>
-              ${badgeText ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-black ${badgeCls}">${badgeText}</span>` : ''}
-            </div>
-            ${!canEdit && g.score ? `<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md text-[10px] font-black bg-black/75 text-emerald-400 border border-white/10">META ${g.score}</span>` : ''}
-            <div class="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-2 text-[10px] text-slate-200">
-              <span class="px-2 py-0.5 rounded bg-black/70 font-semibold truncate">${g.releaseDate || 'Mới'} • ${g.engine}</span>
-              <span class="px-1.5 py-0.5 rounded bg-black/70 font-bold text-accent shrink-0">${g.progress || 100}%</span>
-            </div>
+              ? `<img src="${toFastSrc(g.cover)}" alt="${escapeHtml(g.title)}" loading="lazy" decoding="async" class="card-img w-full h-full object-cover" />`
+              : `<div class="w-full h-full media-slot-empty flex flex-col items-center justify-center text-muted text-xs gap-1.5"><i data-lucide="image" class="w-6 h-6 opacity-40"></i><span>Chưa có ảnh bìa</span></div>`}
+            <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/75 to-transparent pointer-events-none"></div>
+            <div class="absolute top-2.5 left-2.5">${statusPill}</div>
+            <button type="button" data-toggle-bookmark="${g.id}" title="${saved ? 'Đã lưu trong Thư viện' : 'Lưu vào Thư viện'}"
+              class="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg flex items-center justify-center border transition-all ${saved ? 'bg-indigo-500 border-indigo-400 text-white shadow-lg' : 'bg-black/65 border-white/15 text-slate-200 hover:bg-black/90 hover:text-white'}">
+              <i data-lucide="${saved ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i>
+            </button>
+            ${canEdit ? `<button type="button" data-edit-game="${g.id}" class="absolute bottom-2.5 right-2.5 px-2 py-1 rounded-md bg-amber-400 text-slate-950 font-bold text-[10px] shadow-lg flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i>Sửa</button>` : ''}
           </div>
-          <div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+          <div class="p-3 flex flex-col flex-1 justify-between gap-2 bg-surface">
             <div>
-              <h3 class="text-sm font-extrabold text-white group-hover:text-accent transition-colors line-clamp-1">${g.title}</h3>
-              <p class="text-[11px] text-muted line-clamp-1 mt-0.5">${(g.genres || []).join(' · ')}</p>
+              <h3 class="text-[13px] font-bold text-white leading-snug line-clamp-1 group-hover:text-amber-300 transition-colors">${escapeHtml(g.title)}</h3>
+              <div class="text-[11px] text-muted line-clamp-1 mt-0.5">${escapeHtml(g.developer || 'ROBIN VIỆT HÓA')}</div>
             </div>
-            <div class="pt-2 border-t border-subtle flex items-center justify-between text-[11px] text-muted">
-              <span class="flex items-center gap-1"><i data-lucide="download" class="w-3 h-3 text-accent"></i> ${fmtNum(g.downloads)} ${t('downloads')}</span>
-              <span class="flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> ${fmtNum(g.views)}</span>
+            <div class="space-y-1 pt-1 border-t border-[#1e222b] text-[11px]">
+              <div class="flex items-center justify-between gap-2">
+                <div class="truncate">${ratingHtml}</div>
+                <div class="font-bold text-slate-200 shrink-0">${escapeHtml(g.version || 'v1.0')}</div>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-[10.5px] text-muted">
+                <span class="truncate">${escapeHtml(g.releaseFull || g.releaseDate || '2026')}</span>
+                <span class="shrink-0 text-slate-400 font-medium">${escapeHtml(g.engine || 'PC')}</span>
+              </div>
             </div>
           </div>
-        </article>
-      `;
+        </div>`;
+    }
+
+    function renderGameListRow(g) {
+      const rStats = getGameRatingStats(g.id);
+      const saved = getLibEntry(g.id);
+      return `
+        <div class="gsl-panel p-3 flex items-center gap-4 hover:border-[#3a4254] transition-colors cursor-pointer" data-open-game="${g.id}">
+          <div class="w-16 h-20 rounded-lg overflow-hidden bg-black shrink-0 border border-subtle">
+            ${g.cover ? `<img src="${toFastSrc(g.cover)}" alt="${escapeHtml(g.title)}" loading="lazy" class="w-full h-full object-cover" />` : ''}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-sm font-bold text-white truncate">${escapeHtml(g.title)}</h3>
+              <span class="gsl-badge-active">ĐÃ VIỆT HÓA</span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-surface-2 border border-subtle text-slate-300">${escapeHtml(g.version || 'v1.0')}</span>
+              <span class="text-[11px] text-muted">${escapeHtml(g.engine || 'PC')}</span>
+            </div>
+            <p class="text-xs text-muted line-clamp-1 mt-1">${escapeHtml(getPlainExcerpt(g.summary || g.updateNote || ''))}</p>
+            <div class="flex flex-wrap items-center gap-3 mt-1.5 text-[11px] text-muted">
+              <span>${escapeHtml(g.developer || 'ROBIN VIỆT HÓA')}</span>
+              <span>•</span>
+              <span class="text-amber-400 font-bold">★ ${rStats.count > 0 ? rStats.avg.toFixed(1) : (g.rating || '4.9')}</span>
+              <span>•</span>
+              <span>${escapeHtml((g.genres || []).slice(0, 3).join(', '))}</span>
+            </div>
+          </div>
+          <button type="button" data-toggle-bookmark="${g.id}" class="px-3 py-1.5 rounded-lg border text-xs font-semibold shrink-0 flex items-center gap-1.5 ${saved ? 'bg-indigo-500/20 border-indigo-400/50 text-indigo-300' : 'bg-surface-2 border-subtle text-slate-300 hover:text-white'}">
+            <i data-lucide="${saved ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i><span>${saved ? 'Đã lưu' : 'Lưu'}</span>
+          </button>
+        </div>`;
     }
 
     function getHeroPool() {
-      const mode = state.ui.heroMode || 'both';
-      const featGames = state.games.filter((g) => g.featured);
-      const gameSlides = (featGames.length ? featGames : state.games).map((g) => ({ kind: 'game', item: g }));
-      const featNews = state.news.filter((n) => n.featured !== false);
-      const newsSlides = (featNews.length ? featNews : state.news).map((n) => ({ kind: 'news', item: n }));
-      if (mode === 'news') return newsSlides.length ? newsSlides : gameSlides;
-      if (mode === 'games') return gameSlides.length ? gameSlides : newsSlides;
-      return [...gameSlides, ...newsSlides];
+      const featuredGames = state.games.filter((g) => g.featured).slice(0, 6);
+      const pool = (featuredGames.length ? featuredGames : state.games.slice(0, 5)).map((g) => ({ type: 'game', item: g }));
+      return pool;
     }
 
-    // =========================================================
-    // HOME VIEW (TIEMVH ARCHITECTURE)
-    // =========================================================
     function renderHeroInner(heroPool, heroIdx, canEdit) {
-      const heroSlide = heroPool[heroIdx];
-      const hero = heroSlide ? heroSlide.item : null;
-      if (!hero) return '';
-      const isNewsSlide = heroSlide.kind === 'news';
+      const active = heroPool[heroIdx] || heroPool[0];
+      if (!active) return '';
+      const g = active.item;
+      const bg = g.cover || (g.screenshots && g.screenshots[0]) || '';
+      const total = heroPool.length;
       return `
-            <div class="relative min-h-[360px] sm:min-h-[430px] flex items-end">
-              <div class="absolute inset-0">
-                ${hero.cover
-                  ? `<img src="${hero.cover}" alt="${hero.title}" class="w-full h-full object-cover" />`
-                  : `<div class="w-full h-full media-slot-empty"></div>`
-                }
-              </div>
-              <div class="absolute inset-0 hero-gradient pointer-events-none"></div>
-              <div class="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 pt-12 pb-8">
-                <div class="max-w-2xl">
-                  ${isNewsSlide ? `
-                    <div class="flex flex-wrap items-center gap-2 mb-3">
-                      <span class="px-2.5 py-1 rounded-md text-[11px] font-extrabold uppercase bg-sky-500 text-slate-950 flex items-center gap-1">
-                        <i data-lucide="newspaper" class="w-3 h-3"></i> ${(CAT_LABELS[hero.catKey] || CAT_LABELS.news)[state.lang]}
-                      </span>
-                      <span class="text-xs font-semibold text-slate-300">${hero.date}</span>
-                      ${canEdit ? `<button type="button" data-edit-news="${hero.id}" class="px-2.5 py-1 rounded-md text-xs font-bold bg-amber-400 text-slate-950 flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i> Sửa Banner</button>` : ''}
-                    </div>
-                    <h1 class="text-2xl sm:text-5xl font-black text-white tracking-tight leading-tight">${hero.title}</h1>
-                    <p class="text-sm text-slate-300 mt-3 leading-relaxed line-clamp-2">${hero.excerpt || ''}</p>
-                    <div class="flex flex-wrap items-center gap-3 mt-6">
-                      <button type="button" data-open-article="${hero.id}" class="btn-accent px-5 py-2.5 rounded-xl text-sm flex items-center gap-2">
-                        <i data-lucide="book-open" class="w-4 h-4"></i> <span>${t('heroReadNews')}</span>
-                      </button>
-                      <button type="button" data-nav="news" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 flex items-center gap-2">
-                        <i data-lucide="newspaper" class="w-4 h-4"></i> <span>${t('heroAllNews')}</span>
-                      </button>
-                    </div>
-                  ` : `
-                    <div class="flex flex-wrap items-center gap-2 mb-3">
-                      <span class="px-2.5 py-1 rounded-md text-[11px] font-extrabold bg-accent">${hero.version || 'v1.0'}</span>
-                      ${hero.score ? `<span class="px-2 py-0.5 rounded-md text-xs font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">META ${hero.score}</span>` : ''}
-                      <span class="text-xs font-semibold text-slate-300">${(hero.genres || []).join(' · ')}</span>
-                      ${canEdit ? `<button type="button" data-edit-game="${hero.id}" class="px-2.5 py-1 rounded-md text-xs font-bold bg-amber-400 text-slate-950 flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i> Sửa Banner</button>` : ''}
-                    </div>
-                    <h1 class="text-2xl sm:text-5xl font-black text-white tracking-tight leading-tight">${hero.title}</h1>
-                    <p class="text-sm text-slate-300 mt-3 leading-relaxed line-clamp-2">${hero.summary}</p>
-                    <div class="flex flex-wrap items-center gap-3 mt-6">
-                      <button type="button" data-open-game="${hero.id}" class="btn-accent px-5 py-2.5 rounded-xl text-sm flex items-center gap-2">
-                        <i data-lucide="eye" class="w-4 h-4"></i> <span>${t('heroView')}</span>
-                      </button>
-                      <button type="button" data-open-game-install="${hero.id}" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-white/10 hover:bg-white/20 text-white border border-white/15 flex items-center gap-2">
-                        <i data-lucide="download" class="w-4 h-4"></i> <span>${t('heroDl')}</span>
-                      </button>
-                    </div>
-                  `}
-                </div>
-              </div>
-            </div>
+        <div class="relative h-[400px] sm:h-[465px] rounded-2xl overflow-hidden border border-[#232730] bg-[#14171c] shadow-2xl group">
+          ${bg ? `<img src="${toFastSrc(bg)}" alt="${escapeHtml(g.title)}" decoding="async" class="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.02]" />` : ''}
+          <div class="absolute inset-0 hero-gradient"></div>
 
-            <div class="bg-surface/90 border-t border-subtle">
-              <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
-                ${heroPool.map((slide, i) => `
-                  <button type="button" data-hero-dot="${i}"
-                    class="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-all flex items-center gap-1.5 ${i === heroIdx ? 'bg-accent-soft border-amber-400/50 text-white' : 'bg-transparent border-transparent text-muted hover:text-white hover:bg-surface-2'}">
-                    <i data-lucide="${slide.kind === 'news' ? 'newspaper' : 'gamepad-2'}" class="w-3.5 h-3.5 ${slide.kind === 'news' ? 'text-sky-400' : 'text-accent'} shrink-0"></i>
-                    <span class="max-w-[170px] truncate">${slide.item.title}</span>
-                  </button>
-                `).join('')}
-                <button id="heroPlayToggle" type="button" class="ml-auto p-2 rounded-lg bg-surface-2 border border-subtle text-muted hover:text-white shrink-0" title="Tự động chuyển">
-                  <i data-lucide="${state.heroAutoPlay ? 'pause' : 'play'}" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
+          <!-- Top Bar: Left Tag, Center Controls, Right Studio -->
+          <div class="absolute top-4 inset-x-4 sm:inset-x-5 flex items-center justify-between gap-2 z-10">
+            <span class="px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-white flex items-center gap-1.5">
+              <i data-lucide="tag" class="w-3 h-3 text-emerald-400"></i>
+              <span>${escapeHtml(g.status || 'Đã Việt Hóa')} • ${escapeHtml(g.version || 'v1.0')}</span>
+            </span>
+
+            ${total > 1 ? `
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-hero-prev class="w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 backdrop-blur-md border border-white/15 text-white flex items-center justify-center transition-colors">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <button id="heroPlayToggle" type="button" class="px-3 py-1.5 rounded-full bg-black/55 hover:bg-black/80 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white flex items-center gap-1.5">
+                <i data-lucide="${state.heroAutoPlay ? 'pause' : 'play'}" class="w-3 h-3"></i>
+                <span>${heroIdx + 1} / ${total}</span>
+              </button>
+              <button type="button" data-hero-next class="w-8 h-8 rounded-full bg-black/55 hover:bg-black/80 backdrop-blur-md border border-white/15 text-white flex items-center justify-center transition-colors">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+            </div>` : ''}
+
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-slate-100">
+              <i data-lucide="sparkles" class="w-3 h-3 text-amber-400"></i>
+              <span>by ${escapeHtml(g.developer || 'ROBIN VIỆT HÓA')}</span>
+            </span>
+          </div>
+
+          <!-- Bottom Content -->
+          <div class="absolute bottom-5 inset-x-5 sm:inset-x-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4 z-10">
+            <div class="max-w-2xl space-y-2">
+              <h1 class="text-2xl sm:text-4xl font-black text-white tracking-tight leading-tight drop-shadow">${escapeHtml(g.title)}</h1>
+              <p class="text-xs sm:text-sm text-slate-200/90 line-clamp-2 leading-relaxed">${escapeHtml(getPlainExcerpt(g.summary || g.updateNote || ''))}</p>
             </div>
-      `;
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" data-open-game="${g.id}" class="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 text-white text-xs sm:text-sm font-bold flex items-center gap-2 transition-all">
+                <span>Xem chi tiết</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+              ${canEdit ? `<button type="button" data-edit-game="${g.id}" class="px-3 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold">Sửa</button>` : ''}
+            </div>
+          </div>
+
+          <!-- Bottom Center Dots -->
+          ${total > 1 ? `
+          <div class="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10">
+            ${heroPool.map((_, i) => `<button type="button" data-hero-dot="${i}" class="h-1.5 rounded-full transition-all ${i === heroIdx ? 'w-5 bg-white' : 'w-1.5 bg-white/35 hover:bg-white/60'}"></button>`).join('')}
+          </div>` : ''}
+        </div>`;
     }
 
     function updateHeroOnly() {
-      const box = document.getElementById('heroSectionContainer');
-      if (!box) return;
+      const wrap = document.getElementById('heroCarouselWrap');
+      if (!wrap) return;
       const heroPool = getHeroPool();
-      if (!heroPool.length) return;
-      const heroIdx = state.heroIndex % heroPool.length;
-      const canEdit = !IS_LOCKED_PUBLIC && state.editMode;
-      box.innerHTML = renderHeroInner(heroPool, heroIdx, canEdit);
-      lucide.createIcons({ attrs: {} });
+      const heroIdx = heroPool.length ? state.heroIndex % heroPool.length : 0;
+      wrap.innerHTML = renderHeroInner(heroPool, heroIdx, state.editMode && !IS_LOCKED_PUBLIC);
+      lucide.createIcons();
     }
 
     function renderHome() {
-      const canEdit = !IS_LOCKED_PUBLIC && state.editMode;
+      const canEdit = state.editMode && !IS_LOCKED_PUBLIC;
       const heroPool = getHeroPool();
-      const heroIdx = state.heroIndex % Math.max(1, heroPool.length);
-      const heroSlide = heroPool[heroIdx];
-      const hero = heroSlide ? heroSlide.item : null;
-      const isNewsSlide = heroSlide && heroSlide.kind === 'news';
-      const tickerItems = state.news.length ? [...state.news, ...state.news] : [];
+      const heroIdx = heroPool.length ? state.heroIndex % heroPool.length : 0;
 
-      const q = state.searchQuery.trim().toLowerCase();
-      const updatedList = state.games.slice(0, 4);
-      const popularList = [...state.games].sort((a, b) => (b.downloads || 0) - (a.downloads || 0)).slice(0, 4);
-
-      let allList = state.games.filter((g) => {
-        const matchG = state.homeGenre === 'ALL' || (g.genres || []).includes(state.homeGenre);
-        const matchQ = !q || g.title.toLowerCase().includes(q) || (g.viTitle || '').toLowerCase().includes(q);
-        return matchG && matchQ;
+      // Gather recent discussions from live comments across all games
+      const allCommentsMap = loadAllComments();
+      const recentDiscussions = [];
+      Object.entries(allCommentsMap).forEach(([key, list]) => {
+        if (!Array.isArray(list)) return;
+        const gid = key.startsWith('game:') ? key.slice(5) : '';
+        const gameObj = state.games.find((x) => x.id === gid);
+        list.forEach((c) => {
+          recentDiscussions.push({
+            gameId: gid,
+            title: gameObj ? gameObj.title : 'Thảo luận cộng đồng ROBIN',
+            cover: gameObj ? gameObj.cover : '',
+            author: c.author || 'Game thủ',
+            text: c.text || '',
+            rating: c.rating || 0,
+            time: c.createdAt || ''
+          });
+        });
       });
-      if (state.homeSort === 'popular') allList.sort((a, b) => (b.downloads || 0) - (a.downloads || 0));
-      else if (state.homeSort === 'views') allList.sort((a, b) => (b.views || 0) - (a.views || 0));
-      else if (state.homeSort === 'oldest') allList = [...allList].reverse();
+      recentDiscussions.sort((a, b) => String(b.time).localeCompare(String(a.time)));
 
-      const totalPages = Math.max(1, Math.ceil(allList.length / state.pageSize));
-      const curPage = Math.min(state.homePage, totalPages);
-      const pagedGames = allList.slice((curPage - 1) * state.pageSize, curPage * state.pageSize);
+      const fallbackDiscussions = state.games.slice(0, 5).map((g) => ({
+        gameId: g.id,
+        title: `${g.title} — ${g.version || 'v1.0'}`,
+        cover: g.cover || '',
+        author: 'ROBIN VIỆT HÓA',
+        text: g.updateNote || getPlainExcerpt(g.summary || 'Bản Việt hóa đã hoàn thiện font và kiểm duyệt ngữ cảnh.'),
+        rating: 5,
+        time: g.releaseFull || 'Mới cập nhật'
+      }));
+      const discussionsToShow = (recentDiscussions.length ? recentDiscussions : fallbackDiscussions).slice(0, 6);
 
-      return `
-        <div class="animate-fade">
-          <!-- CONTINUOUS NEWS TICKER -->
-          ${(state.ui.showNewsTicker !== false && tickerItems.length) ? `
-          <div class="w-full bg-surface/95 border-b border-subtle">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 h-10 flex items-center gap-3 overflow-hidden">
-              <span class="shrink-0 px-2.5 py-1 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-accent flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-current animate-pulse"></span>
-                ${t('tickerLabel')}
-              </span>
-              <div class="news-ticker-wrap flex-1 overflow-hidden">
-                <div class="news-ticker-track gap-8">
-                  ${tickerItems.map((art) => `
-                    <button type="button" data-open-article="${art.id}" class="inline-flex items-center gap-2 text-xs text-slate-200 hover:text-accent transition-colors whitespace-nowrap">
-                      <span class="px-1.5 py-0.5 rounded bg-surface-2 border border-subtle text-[10px] font-bold uppercase text-accent">${(CAT_LABELS[art.catKey] || CAT_LABELS.news)[state.lang]}</span>
-                      <span class="font-semibold">${art.title}</span>
-                      <span class="text-muted text-[11px]">(${art.date})</span>
-                      <span class="text-muted/40 ml-4">•</span>
-                    </button>
-                  `).join('')}
-                </div>
+      // Left Community Panel Content based on state.homeFeedTab
+      let leftListHtml = '';
+      if (state.homeFeedTab === 'articles') {
+        leftListHtml = state.news.slice(0, 6).map((n) => `
+          <div data-open-article="${n.id}" class="flex items-center gap-3.5 p-3 hover:bg-[#1b1f27] transition-colors cursor-pointer border-b border-[#232730] last:border-b-0">
+            <div class="w-16 h-11 rounded-lg overflow-hidden bg-black shrink-0 border border-subtle">
+              ${n.cover ? `<img src="${toFastSrc(n.cover)}" alt="" loading="lazy" class="w-full h-full object-cover" />` : `<div class="w-full h-full flex items-center justify-center text-muted"><i data-lucide="file-text" class="w-4 h-4"></i></div>`}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-[13px] font-bold text-white line-clamp-1">${escapeHtml(n.title)}</div>
+              <div class="text-[11px] text-muted mt-0.5 flex items-center gap-1.5">
+                <span class="w-3.5 h-3.5 rounded-full bg-amber-500/20 text-amber-400 inline-flex items-center justify-center text-[9px] font-black">R</span>
+                <span>ROBIN</span>
+                <span>·</span>
+                <span>${escapeHtml(n.date || '2026')}</span>
               </div>
             </div>
-          </div>
-          ` : ''}
-
-          <!-- HERO CAROUSEL (Isolated container so slide change never flickers the ticker or page) -->
-          ${(state.ui.showHero && hero) ? `
-          <section id="heroSectionContainer" class="relative w-full border-b border-subtle overflow-hidden">
-            ${renderHeroInner(heroPool, heroIdx, canEdit)}
-          </section>
-          ` : ''}
-
-          <div class="max-w-7xl mx-auto px-4 sm:px-6 space-y-12 mt-10">
-            <!-- TIEMVH VOTE CALLOUT BANNER -->
-            ${state.ui.showVoteBox ? `
-            <section class="bg-surface border border-strong rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div class="space-y-1">
-                <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded bg-accent-soft text-accent text-[11px] font-extrabold uppercase">Vote Game</span>
-                  <span class="text-xs text-muted">${state.votes.filter(v => v.status === 'voting').length} đang mở bình chọn</span>
-                </div>
-                <h2 class="text-base sm:text-lg font-extrabold text-white">${t('voteTitle')}</h2>
-                <p class="text-xs text-muted">Bình chọn tựa game bạn mong chờ nhất để đội ngũ ROBIN VIỆT HÓA ưu tiên thực hiện.</p>
+          </div>`).join('');
+      } else if (state.homeFeedTab === 'updates') {
+        leftListHtml = state.games.slice(0, 6).map((g) => `
+          <div data-open-game="${g.id}" class="flex items-center gap-3.5 p-3 hover:bg-[#1b1f27] transition-colors cursor-pointer border-b border-[#232730] last:border-b-0">
+            <div class="w-16 h-11 rounded-lg overflow-hidden bg-black shrink-0 border border-subtle">
+              ${g.cover ? `<img src="${toFastSrc(g.cover)}" alt="" loading="lazy" class="w-full h-full object-cover" />` : ''}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-[13px] font-bold text-white line-clamp-1">${escapeHtml(g.title)} <span class="text-emerald-400 font-semibold">${escapeHtml(g.version || 'v1.0')}</span></div>
+              <div class="text-[11px] text-muted mt-0.5 line-clamp-1">${escapeHtml(g.updateNote || 'Đã hoàn thiện bản Việt hóa & vá font')}</div>
+            </div>
+          </div>`).join('');
+      } else {
+        const topVotes = [...state.votes].sort((a, b) => (b.votes || 0) - (a.votes || 0)).slice(0, 6);
+        leftListHtml = topVotes.map((v, idx) => `
+          <div data-nav="vote" class="flex items-center justify-between gap-3 p-3 hover:bg-[#1b1f27] transition-colors cursor-pointer border-b border-[#232730] last:border-b-0">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-6 h-6 rounded-md bg-surface-2 border border-subtle text-[11px] font-black text-amber-400 flex items-center justify-center shrink-0">#${idx + 1}</span>
+              <div class="min-w-0">
+                <div class="text-[13px] font-bold text-white truncate">${escapeHtml(v.title)}</div>
+                <div class="text-[11px] text-muted truncate">${escapeHtml(v.engine || 'PC')} · ${escapeHtml(v.genre || 'Game PC')}</div>
               </div>
-              <button type="button" data-nav="vote" class="btn-accent px-5 py-2.5 rounded-xl text-xs sm:text-sm shrink-0 flex items-center gap-2">
-                <i data-lucide="thumbs-up" class="w-4 h-4"></i> <span>Vote Game Ngay</span>
-              </button>
-            </section>
-            ` : ''}
-
-            <!-- MỚI CẬP NHẬT -->
-            ${state.ui.showUpdated ? `
-            <section>
-              <div class="flex items-center justify-between gap-3 mb-5">
-                <h2 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-                  <i data-lucide="sparkles" class="w-5 h-5 text-accent"></i> ${t('secUpdated')}
-                </h2>
-                <button type="button" data-nav="library" class="text-xs sm:text-sm font-bold text-accent hover:underline flex items-center gap-1">
-                  <span>${t('viewMore')}</span> <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                </button>
-              </div>
-              <div class="grid ${gridClass()} gap-4">${updatedList.map((g) => renderGameCard(g, { tag: 'NEW' })).join('')}</div>
-            </section>
-            ` : ''}
-
-            <!-- PHỔ BIẾN NHẤT -->
-            ${state.ui.showPopular ? `
-            <section>
-              <div class="flex items-center justify-between gap-3 mb-5">
-                <h2 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-                  <i data-lucide="flame" class="w-5 h-5 text-rose-400"></i> ${t('secPopular')}
-                </h2>
-                <button type="button" data-nav="library" class="text-xs sm:text-sm font-bold text-accent hover:underline flex items-center gap-1">
-                  <span>${t('viewMore')}</span> <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                </button>
-              </div>
-              <div class="grid ${gridClass()} gap-4">${popularList.map((g) => renderGameCard(g, { tag: 'HOT' })).join('')}</div>
-            </section>
-            ` : ''}
-
-            <!-- TẤT CẢ GAME (KÈM BỘ LỌC + PHÂN TRANG KIỂU TIEMVH) -->
-            <section id="allGamesSection">
-              <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <div class="flex items-center gap-2.5">
-                  <h2 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-                    <i data-lucide="layout-grid" class="w-5 h-5 text-accent"></i> ${t('secAllGames')}
-                  </h2>
-                  <span class="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-surface-2 text-muted">${allList.length} game</span>
-                </div>
-                <div class="inline-flex items-center bg-surface border border-subtle rounded-xl p-1 text-xs">
-                  ${[
-                    { k: 'newest', l: t('sortNewest') },
-                    { k: 'popular', l: t('sortPopular') },
-                    { k: 'views', l: t('sortViews') },
-                    { k: 'oldest', l: t('sortOldest') }
-                  ].map((s) => `
-                    <button type="button" data-home-sort="${s.k}"
-                      class="px-2.5 py-1 rounded-lg font-semibold transition-colors ${state.homeSort === s.k ? 'bg-accent' : 'text-muted hover:text-white'}">${s.l}</button>
-                  `).join('')}
-                </div>
-              </div>
-
-              <div class="flex flex-wrap gap-2 mb-5">
-                ${GENRES_LIST.map((gn) => `
-                  <button type="button" data-home-genre="${gn.key}"
-                    class="px-3 py-1.5 rounded-xl text-xs border transition-colors ${state.homeGenre === gn.key ? 'chip-active' : 'bg-surface border-subtle text-muted hover:text-white'}">
-                    ${gn[state.lang]}
-                  </button>
-                `).join('')}
-              </div>
-
-              ${pagedGames.length ? `
-                <div class="grid ${gridClass()} gap-4">${pagedGames.map((g) => renderGameCard(g)).join('')}</div>
-                ${totalPages > 1 ? `
-                <div class="mt-8 flex items-center justify-center gap-2">
-                  <button type="button" data-home-page="${Math.max(1, curPage - 1)}" ${curPage === 1 ? 'disabled' : ''} class="px-3 py-2 rounded-xl bg-surface border border-subtle text-xs font-bold text-slate-300 disabled:opacity-40 hover:border-strong">Trước</button>
-                  ${Array.from({ length: totalPages }, (_, i) => i + 1).map((pg) => `
-                    <button type="button" data-home-page="${pg}" class="w-9 h-9 rounded-xl text-xs font-extrabold border ${pg === curPage ? 'chip-active' : 'bg-surface border-subtle text-muted hover:text-white'}">${pg}</button>
-                  `).join('')}
-                  <button type="button" data-home-page="${Math.min(totalPages, curPage + 1)}" ${curPage === totalPages ? 'disabled' : ''} class="px-3 py-2 rounded-xl bg-surface border border-subtle text-xs font-bold text-slate-300 disabled:opacity-40 hover:border-strong">Tiếp</button>
-                </div>
-                ` : ''}
-              ` : `<div class="bg-surface border border-subtle rounded-2xl p-10 text-center text-muted text-sm">${t('noResults')}</div>`}
-            </section>
-
-            <!-- TIN GAME -->
-            ${state.ui.showNews ? `
-            <section>
-              <div class="flex items-center justify-between gap-3 mb-5">
-                <h2 class="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
-                  <i data-lucide="newspaper" class="w-5 h-5 text-sky-400"></i> ${t('secNews')}
-                </h2>
-                <button type="button" data-nav="news" class="text-xs sm:text-sm font-bold text-accent hover:underline flex items-center gap-1">
-                  <span>${t('viewMore')}</span> <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                </button>
-              </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                ${state.news.map((art) => `
-                  <article class="tiem-card overflow-hidden flex flex-col sm:flex-row cursor-pointer group relative" data-open-article="${art.id}">
-                    ${canEdit ? `<button type="button" data-edit-news="${art.id}" class="absolute top-2.5 right-2.5 z-20 px-2.5 py-1 rounded-lg bg-accent text-[11px] font-bold flex items-center gap-1 shadow"><i data-lucide="pencil" class="w-3 h-3"></i> Sửa</button>` : ''}
-                    <div class="sm:w-44 aspect-video sm:aspect-auto shrink-0 bg-surface-2 overflow-hidden">
-                      ${art.cover ? `<img src="${art.cover}" alt="${art.title}" class="w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty"></div>`}
-                    </div>
-                    <div class="p-4 flex flex-col justify-between gap-2">
-                      <div>
-                        <div class="flex items-center gap-2 text-[11px] mb-1">
-                          <span class="font-bold text-accent uppercase">${(CAT_LABELS[art.catKey] || CAT_LABELS.news)[state.lang]}</span>
-                          <span class="text-muted">•</span>
-                          <span class="text-muted">${art.date}</span>
-                        </div>
-                        <h3 class="text-sm font-extrabold text-white group-hover:text-accent transition-colors line-clamp-2">${art.title}</h3>
-                        <p class="text-xs text-muted mt-1 line-clamp-2">${art.excerpt}</p>
-                      </div>
-                    </div>
-                  </article>
-                `).join('')}
-              </div>
-            </section>
-            ` : ''}
-          </div>
-        </div>
-      `;
-    }
-
-    // =========================================================
-    // LIBRARY VIEW (XƯỞNG VIỆT HÓA)
-    // =========================================================
-    function renderLibrary() {
-      const q = state.searchQuery.trim().toLowerCase();
-      const engines = ['ALL', ...Array.from(new Set(state.games.map((g) => g.engine).filter(Boolean)))];
-      let filtered = state.games.filter((g) => {
-        const matchQ = !q || g.title.toLowerCase().includes(q) || (g.viTitle || '').toLowerCase().includes(q);
-        const matchG = !state.libGenres.length || state.libGenres.some((k) => (g.genres || []).includes(k));
-        const matchE = state.libEngine === 'ALL' || g.engine === state.libEngine;
-        return matchQ && matchG && matchE;
-      });
-      if (state.libSort === 'popular') filtered.sort((a, b) => (b.downloads || 0) - (a.downloads || 0));
-      else if (state.libSort === 'az') filtered.sort((a, b) => a.title.localeCompare(b.title));
-      else if (state.libSort === 'score') filtered.sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-extrabold shrink-0">👍 ${v.votes || 0}</span>
+          </div>`).join('');
+      }
 
       return `
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-8 space-y-6 animate-fade">
+        <div class="max-w-[1360px] mx-auto px-4 sm:px-6 pt-5 pb-12 space-y-8 animate-fade">
+          <!-- Slim Announcement / Vote Bar (GameStoryLog Play Banner style) -->
+          <div class="gsl-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-surface-2 border border-subtle flex items-center justify-center text-amber-400 shrink-0">
+                <i data-lucide="flame" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-[13px] font-extrabold text-white">Vote Game Việt Hóa</span>
+                  <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">7 NGUỒN LIVE</span>
+                </div>
+                <p class="text-xs text-muted truncate">Đề xuất &amp; bình chọn game bạn muốn Việt hóa tiếp theo (Steam, F95Zone, VNDB, Metacritic...)</p>
+              </div>
+            </div>
+            <button type="button" data-nav="vote" class="px-3.5 py-1.5 rounded-lg bg-surface-2 hover:bg-[#242a36] border border-subtle text-xs font-bold text-white flex items-center gap-1.5 shrink-0 transition-colors">
+              <span>Vote ngay</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <!-- Full-Width Hero Showcase Carousel -->
+          ${state.ui.showHero ? `<div id="heroCarouselWrap">${renderHeroInner(heroPool, heroIdx, canEdit)}</div>` : ''}
+
+          <!-- 2-Column Community Hub (Articles/Updates/Votes + Discussions) -->
+          <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Left 5 Cols -->
+            <div class="lg:col-span-5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div class="inline-flex items-center bg-[#14171c] border border-[#232730] rounded-xl p-1 gap-0.5">
+                  <button type="button" data-home-feed="articles" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${state.homeFeedTab === 'articles' ? 'bg-[#232833] text-white' : 'text-muted hover:text-white'}">Tin Game</button>
+                  <button type="button" data-home-feed="updates" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 ${state.homeFeedTab === 'updates' ? 'bg-[#232833] text-white' : 'text-muted hover:text-white'}">Cập Nhật<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span></button>
+                  <button type="button" data-home-feed="votes" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${state.homeFeedTab === 'votes' ? 'bg-[#232833] text-white' : 'text-muted hover:text-white'}">Top Vote</button>
+                </div>
+                <button type="button" data-nav="${state.homeFeedTab === 'votes' ? 'vote' : (state.homeFeedTab === 'updates' ? 'library' : 'news')}" class="text-xs font-semibold text-muted hover:text-white flex items-center gap-0.5">
+                  <span>Tất cả</span><i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+              <div class="gsl-panel overflow-hidden">
+                ${leftListHtml}
+              </div>
+            </div>
+
+            <!-- Right 7 Cols: Discussions -->
+            <div class="lg:col-span-7 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="text-lg font-extrabold text-white tracking-tight">Thảo Luận Mới Nhất</h2>
+                <div class="flex items-center gap-2.5">
+                  <button type="button" data-nav="vote" class="px-3 py-1.5 rounded-lg bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Đề xuất game</span>
+                  </button>
+                  <button type="button" data-nav="library" class="text-xs font-semibold text-muted hover:text-white flex items-center gap-0.5">
+                    <span>Kho game</span><i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="gsl-panel overflow-hidden divide-y divide-[#232730]">
+                ${discussionsToShow.map((d) => `
+                  <div ${d.gameId ? `data-open-game="${d.gameId}"` : ''} class="p-3.5 hover:bg-[#1b1f27] transition-colors cursor-pointer flex items-start gap-3.5">
+                    <div class="w-10 h-12 rounded-lg bg-surface-2 border border-subtle overflow-hidden shrink-0 flex items-center justify-center">
+                      ${d.cover ? `<img src="${toFastSrc(d.cover)}" alt="" loading="lazy" class="w-full h-full object-cover" />` : `<i data-lucide="message-square" class="w-4 h-4 text-muted"></i>`}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="text-[13px] font-bold text-white truncate">${escapeHtml(d.title)}</div>
+                      <div class="flex items-center gap-1.5 text-[11px] text-muted mt-0.5">
+                        <span class="w-4 h-4 rounded-full bg-indigo-500/25 text-indigo-300 inline-flex items-center justify-center text-[9px] font-bold">${escapeHtml((d.author || 'G')[0].toUpperCase())}</span>
+                        <span class="text-slate-300 font-medium">${escapeHtml(d.author)}</span>
+                        ${d.rating ? `<span class="text-amber-400 font-bold">★ ${d.rating}</span>` : ''}
+                        <span>·</span>
+                        <span>${escapeHtml(d.time)}</span>
+                      </div>
+                      <p class="text-xs text-slate-300/90 line-clamp-2 mt-1 leading-relaxed">${escapeHtml(d.text)}</p>
+                    </div>
+                  </div>`).join('')}
+              </div>
+            </div>
+          </section>
+
+          <!-- Featured Catalog Preview (5-column GameStoryLog Grid) -->
+          <section class="space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-extrabold text-white tracking-tight">Kho Game Việt Hóa Nổi Bật</h2>
+                <p class="text-xs text-muted mt-0.5">${state.games.length} tựa game PC đã hoàn thiện bản dịch &amp; vá font tiếng Việt</p>
+              </div>
+              <button type="button" data-nav="library" class="px-3.5 py-1.5 rounded-lg bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-bold text-white flex items-center gap-1.5">
+                <span>Xem tất cả (${state.games.length})</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+              ${state.games.slice(0, 10).map((g) => renderGameCard(g)).join('')}
+            </div>
+          </section>
+        </div>`;
+    }
+
+    function renderLibrary() {
+      const q = (state.searchQuery || '').trim();
+      const enginesSet = Array.from(new Set(state.games.map((g) => g.engine || 'Khác'))).sort();
+      const genresSet = Array.from(new Set(state.games.flatMap((g) => g.genres || []))).sort();
+
+      let list = state.games.filter((g) => {
+        if (q && !matchGameSearch(g, q)) return false;
+        if (state.browseHideSaved && getLibEntry(g.id)) return false;
+        if (state.browseHasVideoOnly && !g.videoUrl) return false;
+        if (state.browseEngines.length && !state.browseEngines.includes(g.engine || 'Khác')) return false;
+        if (state.libGenres.length && !state.libGenres.every((tag) => (g.genres || []).includes(tag))) return false;
+        return true;
+      });
+
+      if (state.libSort === 'rating') list.sort((a, b) => parseFloat(b.rating || 4.8) - parseFloat(a.rating || 4.8));
+      else if (state.libSort === 'alpha') list.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+      else if (state.libSort === 'views') list.sort((a, b) => (b.views || 0) - (a.views || 0));
+
+      const hasFilters = state.browseHideSaved || state.browseHasVideoOnly || state.browseEngines.length > 0 || state.libGenres.length > 0 || q;
+
+      return `
+        <div class="max-w-[1360px] mx-auto px-4 sm:px-6 pt-6 pb-12 space-y-5 animate-fade">
+          <!-- Header -->
+          <div class="flex flex-wrap items-baseline gap-3">
+            <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">Kho Game</h1>
+            <span class="text-sm font-mono text-white font-bold">[Tất cả · ${list.length}]</span>
+            <button type="button" data-nav="vote" class="text-sm font-mono text-muted hover:text-white transition-colors">Vote Game</button>
+          </div>
+
+          <!-- Full-width Search Bar -->
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input id="libSearchInput" type="text" value="${escapeHtml(state.searchQuery)}" placeholder="Tìm game theo tên, studio, thể loại, engine..."
+              class="w-full bg-[#14171c] border border-[#232730] focus:border-slate-500 focus:outline-none rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder:text-[#6f7787]" />
+          </div>
+
+          <!-- Toolbar: Grid/List + Sort + Request Game -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="inline-flex items-center bg-[#14171c] border border-[#232730] rounded-xl p-1">
+                <button type="button" data-browse-view="grid" title="Dạng lưới" class="p-1.5 rounded-lg transition-colors ${state.browseViewMode === 'grid' ? 'bg-[#232833] text-white' : 'text-muted hover:text-white'}"><i data-lucide="layout-grid" class="w-4 h-4"></i></button>
+                <button type="button" data-browse-view="list" title="Dạng danh sách" class="p-1.5 rounded-lg transition-colors ${state.browseViewMode === 'list' ? 'bg-[#232833] text-white' : 'text-muted hover:text-white'}"><i data-lucide="list" class="w-4 h-4"></i></button>
+              </div>
+              <select id="libSortSelect" class="bg-[#14171c] border border-[#232730] rounded-xl px-3.5 py-2 text-xs font-semibold text-white focus:outline-none">
+                <option value="newest" ${state.libSort === 'newest' ? 'selected' : ''}>Mới cập nhật</option>
+                <option value="rating" ${state.libSort === 'rating' ? 'selected' : ''}>Đánh giá cao nhất</option>
+                <option value="views" ${state.libSort === 'views' ? 'selected' : ''}>Xem nhiều nhất</option>
+                <option value="alpha" ${state.libSort === 'alpha' ? 'selected' : ''}>Tên A → Z</option>
+              </select>
+            </div>
+            <button type="button" data-nav="vote" class="px-4 py-2 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-bold text-white flex items-center gap-1.5 transition-colors">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Đề Xuất Game</span>
+            </button>
+          </div>
+
+          <!-- 2-Column Layout: Left Sticky Filter Sidebar + Right Game Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-[248px_1fr] gap-6 items-start">
+            <!-- Left Sticky Filter Sidebar -->
+            <aside class="gsl-panel p-4 space-y-4 lg:sticky lg:top-20">
+              <div class="flex items-center justify-between pb-3 border-b border-[#232730]">
+                <div class="flex items-center gap-2 text-sm font-bold text-white">
+                  <i data-lucide="filter" class="w-4 h-4 text-muted"></i><span>Bộ lọc</span>
+                </div>
+                ${hasFilters ? `<button type="button" id="resetBrowseFiltersBtn" class="text-[11px] font-semibold text-amber-400 hover:underline">Đặt lại</button>` : ''}
+              </div>
+
+              <!-- Toggles -->
+              <div class="space-y-2.5 pb-3 border-b border-[#232730]">
+                <button type="button" data-toggle-hide-saved class="w-full flex items-center justify-between text-xs text-slate-200 hover:text-white">
+                  <span>Ẩn game đã lưu</span>
+                  <span class="gsl-switch ${state.browseHideSaved ? 'on' : ''}"></span>
+                </button>
+                <button type="button" data-toggle-has-video class="w-full flex items-center justify-between text-xs text-slate-200 hover:text-white">
+                  <span>Chỉ game có Trailer</span>
+                  <span class="gsl-switch ${state.browseHasVideoOnly ? 'on' : ''}"></span>
+                </button>
+              </div>
+
+              <!-- Engine Checkboxes -->
+              <div class="space-y-2 pb-3 border-b border-[#232730]">
+                <div class="text-xs font-bold text-slate-300 flex items-center gap-1.5"><i data-lucide="cpu" class="w-3.5 h-3.5 text-muted"></i><span>Engine</span></div>
+                <div class="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                  ${enginesSet.map((eng) => {
+                    const checked = state.browseEngines.includes(eng);
+                    return `
+                      <button type="button" data-toggle-browse-engine="${escapeHtml(eng)}" class="w-full flex items-center gap-2.5 text-xs text-left py-0.5 ${checked ? 'text-white font-semibold' : 'text-muted hover:text-slate-200'}">
+                        <span class="w-4 h-4 rounded border flex items-center justify-center shrink-0 ${checked ? 'bg-emerald-500 border-emerald-500 text-slate-950' : 'border-[#323846] bg-[#1b1f27]'}">
+                          ${checked ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
+                        </span>
+                        <span class="truncate">${escapeHtml(eng)}</span>
+                      </button>`;
+                  }).join('')}
+                </div>
+              </div>
+
+              <!-- Genre Checkboxes -->
+              <div class="space-y-2">
+                <div class="text-xs font-bold text-slate-300 flex items-center gap-1.5"><i data-lucide="tags" class="w-3.5 h-3.5 text-muted"></i><span>Thể loại</span></div>
+                <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  ${genresSet.map((gn) => {
+                    const checked = state.libGenres.includes(gn);
+                    return `
+                      <button type="button" data-lib-genre="${escapeHtml(gn)}" class="w-full flex items-center gap-2.5 text-xs text-left py-0.5 ${checked ? 'text-white font-semibold' : 'text-muted hover:text-slate-200'}">
+                        <span class="w-4 h-4 rounded border flex items-center justify-center shrink-0 ${checked ? 'bg-emerald-500 border-emerald-500 text-slate-950' : 'border-[#323846] bg-[#1b1f27]'}">
+                          ${checked ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
+                        </span>
+                        <span class="truncate">${escapeHtml(gn)}</span>
+                      </button>`;
+                  }).join('')}
+                </div>
+              </div>
+            </aside>
+
+            <!-- Right Content -->
+            <div>
+              ${list.length === 0 ? `
+                <div class="gsl-panel p-12 text-center space-y-3">
+                  <i data-lucide="search-x" class="w-10 h-10 text-muted mx-auto opacity-50"></i>
+                  <div class="text-sm font-bold text-white">Không tìm thấy game nào khớp bộ lọc</div>
+                  <button type="button" id="resetBrowseFiltersBtn2" class="px-4 py-2 rounded-lg bg-surface-2 border border-subtle text-xs font-bold text-amber-400">Xóa tất cả bộ lọc</button>
+                </div>
+              ` : (state.browseViewMode === 'list'
+                ? `<div class="space-y-3">${list.map((g) => renderGameListRow(g)).join('')}</div>`
+                : `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">${list.map((g) => renderGameCard(g)).join('')}</div>`
+              )}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderMyLibrary() {
+      const entries = Object.entries(state.myLib || {});
+      const savedGames = entries
+        .map(([gid, meta]) => ({ game: state.games.find((x) => x.id === gid), meta }))
+        .filter((x) => x.game);
+
+      const counts = {
+        all: savedGames.length,
+        playing: savedGames.filter((x) => x.meta.status === 'playing').length,
+        completed: savedGames.filter((x) => x.meta.status === 'completed').length,
+        plan: savedGames.filter((x) => x.meta.status === 'plan').length,
+        onhold: savedGames.filter((x) => x.meta.status === 'onhold').length,
+        fav: savedGames.filter((x) => x.meta.fav).length
+      };
+
+      const q = (state.myLibSearch || '').trim();
+      const filtered = savedGames.filter(({ game, meta }) => {
+        if (q && !matchGameSearch(game, q)) return false;
+        if (state.myLibTab === 'fav') return !!meta.fav;
+        if (state.myLibTab !== 'all') return meta.status === state.myLibTab;
+        return true;
+      }).sort((a, b) => (b.meta.updatedAt || 0) - (a.meta.updatedAt || 0));
+
+      const tabs = [
+        { k: 'all', label: 'Tất cả', count: counts.all },
+        { k: 'playing', label: 'Đang chơi', count: counts.playing },
+        { k: 'completed', label: 'Đã hoàn tất', count: counts.completed },
+        { k: 'plan', label: 'Muốn chơi', count: counts.plan },
+        { k: 'onhold', label: 'Tạm dừng', count: counts.onhold },
+        { k: 'fav', label: 'Yêu thích ♥', count: counts.fav }
+      ];
+
+      return `
+        <div class="max-w-[1360px] mx-auto px-4 sm:px-6 pt-6 pb-12 space-y-6 animate-fade">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 class="text-2xl sm:text-3xl font-black text-white">${t('libTitle')}</h1>
-              <p class="text-xs sm:text-sm text-muted mt-1">${filtered.length} tựa game đang hiển thị</p>
+              <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">Thư Viện Của Tôi</h1>
+              <p class="text-xs text-muted mt-1">${counts.all} tựa game trong bộ sưu tập cá nhân (lưu tự động trên trình duyệt)</p>
             </div>
-            <select id="libSortSelect" class="bg-surface border border-subtle rounded-xl px-3 py-2 text-xs font-semibold text-white">
-              <option value="newest" ${state.libSort === 'newest' ? 'selected' : ''}>${t('sortNewest')}</option>
-              <option value="popular" ${state.libSort === 'popular' ? 'selected' : ''}>${t('sortPopular')}</option>
-              <option value="az" ${state.libSort === 'az' ? 'selected' : ''}>Tên A → Z</option>
-              <option value="score" ${state.libSort === 'score' ? 'selected' : ''}>Metascore cao</option>
-            </select>
+            <div class="flex items-center gap-2.5 w-full sm:w-auto">
+              <div class="relative flex-1 sm:w-64">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="myLibSearchInput" type="text" value="${escapeHtml(state.myLibSearch)}" placeholder="Tìm trong thư viện..."
+                  class="w-full bg-[#14171c] border border-[#232730] rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-slate-500" />
+              </div>
+              <button type="button" data-nav="library" class="px-3.5 py-2 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-bold text-white shrink-0">+ Thêm game</button>
+            </div>
           </div>
 
-          <div class="bg-surface border border-subtle rounded-2xl p-4 sm:p-5 space-y-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-bold uppercase tracking-wider text-muted mr-1">${t('filterGenre')}:</span>
-              ${GENRES_LIST.map((gn) => {
-                const active = gn.key === 'ALL' ? !state.libGenres.length : state.libGenres.includes(gn.key);
-                return `<button type="button" data-lib-genre="${gn.key}" class="px-3 py-1.5 rounded-xl text-xs border transition-colors ${active ? 'chip-active' : 'bg-surface-2 border-subtle text-muted hover:text-white'}">${gn[state.lang]}</button>`;
+          <!-- Underline Status Tabs -->
+          <div class="border-b border-[#232730] flex items-center gap-5 overflow-x-auto no-scrollbar">
+            ${tabs.map((tb) => `
+              <button type="button" data-mylib-tab="${tb.k}" class="gsl-tab-btn flex items-center gap-1.5 ${state.myLibTab === tb.k ? 'gsl-tab-active' : ''}">
+                <span>${tb.label}</span>
+                ${tb.count > 0 ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#1b1f27] text-slate-300">${tb.count}</span>` : ''}
+              </button>`).join('')}
+          </div>
+
+          ${filtered.length === 0 ? `
+            <div class="gsl-panel p-14 text-center space-y-3">
+              <i data-lucide="bookmark" class="w-10 h-10 text-muted mx-auto opacity-50"></i>
+              <div class="text-base font-bold text-white">${counts.all === 0 ? 'Thư viện của bạn đang trống' : 'Chưa có game nào ở mục này'}</div>
+              <p class="text-xs text-muted max-w-md mx-auto">Bấm biểu tượng đánh dấu trên bất kỳ tựa game nào trong Kho Game để lưu lại tiến độ chơi và theo dõi bản cập nhật Việt hóa.</p>
+              <button type="button" data-nav="library" class="btn-accent px-5 py-2.5 rounded-xl text-xs inline-flex items-center gap-1.5 mt-2">
+                <span>Khám phá Kho Game</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          ` : `
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
+              ${filtered.map(({ game: g, meta }) => {
+                const rStats = getGameRatingStats(g.id);
+                return `
+                  <div class="gsl-game-card overflow-hidden flex flex-col">
+                    <div class="relative aspect-[3/4] bg-black overflow-hidden cursor-pointer" data-open-game="${g.id}">
+                      ${g.cover ? `<img src="${toFastSrc(g.cover)}" alt="${escapeHtml(g.title)}" loading="lazy" class="card-img w-full h-full object-cover" />` : ''}
+                      <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/85 to-transparent"></div>
+                      <div class="absolute top-2.5 left-2.5"><span class="gsl-badge-active">ĐÃ VIỆT HÓA</span></div>
+                      <div class="absolute bottom-2.5 left-2.5 text-[11px] font-bold text-amber-400">★ ${rStats.count > 0 ? rStats.avg.toFixed(1) : (g.rating || '4.9')} <span class="text-slate-300 font-normal">(${rStats.count || 1})</span></div>
+                    </div>
+                    <div class="p-3 space-y-2.5 bg-surface flex-1 flex flex-col justify-between">
+                      <div>
+                        <h3 data-open-game="${g.id}" class="text-[13px] font-bold text-white line-clamp-1 cursor-pointer hover:text-amber-300">${escapeHtml(g.title)}</h3>
+                        <div class="flex items-center gap-2 mt-1.5">
+                          <span class="px-2 py-0.5 rounded bg-[#1b1f27] border border-[#2a303c] text-[10px] font-bold text-emerald-400">✓ ${escapeHtml(g.version || 'v1.0')}</span>
+                          <span class="text-[10.5px] text-muted truncate">${escapeHtml(g.engine || 'PC')}</span>
+                        </div>
+                      </div>
+                      <div class="space-y-2">
+                        <select data-lib-status-select="${g.id}" class="w-full bg-[#1b1f27] border border-[#2a303c] rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none">
+                          ${Object.entries(LIB_STATUS_META).map(([k, info]) => `<option value="${k}" ${meta.status === k ? 'selected' : ''}>${info.label}</option>`).join('')}
+                        </select>
+                        <div class="flex items-center justify-between pt-1 border-t border-[#1f242e] text-muted">
+                          <button type="button" data-toggle-fav="${g.id}" title="Yêu thích" class="p-1 rounded hover:bg-surface-2 ${meta.fav ? 'text-pink-500' : 'hover:text-pink-400'}">
+                            <i data-lucide="heart" class="w-3.5 h-3.5 ${meta.fav ? 'fill-current' : ''}"></i>
+                          </button>
+                          <button type="button" data-open-game="${g.id}" title="Xem chi tiết" class="p-1 rounded hover:bg-surface-2 hover:text-white">
+                            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                          </button>
+                          <button type="button" data-remove-lib="${g.id}" title="Gỡ khỏi thư viện" class="p-1 rounded hover:bg-surface-2 hover:text-rose-400">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>`;
               }).join('')}
             </div>
-            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-subtle">
-              <span class="text-xs font-bold uppercase tracking-wider text-muted mr-1">${t('filterEngine')}:</span>
-              ${engines.map((eng) => `<button type="button" data-lib-engine="${eng}" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${state.libEngine === eng ? 'chip-active' : 'bg-surface-2 border-subtle text-muted hover:text-white'}">${eng === 'ALL' ? t('filterAll') : eng}</button>`).join('')}
-            </div>
-          </div>
-
-          ${filtered.length ? `<div class="grid ${gridClass()} gap-4">${filtered.map((g) => renderGameCard(g)).join('')}</div>`
-            : `<div class="bg-surface border border-subtle rounded-2xl p-12 text-center text-muted text-sm">${t('noResults')}</div>`}
-        </div>
-      `;
+          `}
+        </div>`;
     }
 
-    // =========================================================
-    // DETAIL VIEW (WITH INTERACTIVE VIDEO + 10 IMAGES + SIMILAR GAMES)
-    // =========================================================
     function toEmbedUrl(url) {
       if (!url) return '';
-      const m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-      if (m) return `https://www.youtube.com/embed/${m[1]}?autoplay=1`;
-      return '';
+      const m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{11})/);
+      if (m) return `https://www.youtube.com/embed/${m[1]}`;
+      return url;
     }
 
     function renderDetail() {
-      const game = state.games.find((g) => g.id === state.selectedGameId) || state.games[0];
-      if (!game) return '';
-      const shots = (game.screenshots && game.screenshots.length ? game.screenshots : [game.cover]).filter(Boolean);
-      const mediaIdx = Math.min(state.detailMediaIdx, Math.max(0, shots.length - 1));
-      const activeImg = shots[mediaIdx] || game.cover;
-      const hasVideo = !!(game.videoUrl && game.videoUrl.trim());
-      const ytEmbed = toEmbedUrl(game.videoUrl);
+      const g = state.games.find((x) => x.id === state.selectedGameId) || state.games[0];
+      if (!g) return '';
+      const canEdit = state.editMode && !IS_LOCKED_PUBLIC;
+      const gallery = (g.screenshots && g.screenshots.length) ? g.screenshots : (g.cover ? [g.cover] : []);
+      const activeIdx = Math.min(state.detailMediaIdx, Math.max(0, gallery.length - 1));
+      const activeImg = gallery[activeIdx] || '';
+      const hasVideo = !!(g.videoUrl && g.videoUrl.trim());
+      const showVid = hasVideo && state.detailShowVideo;
+      const isDirectVid = /\.(mp4|webm|m3u8)(\?|$)/i.test(g.videoUrl || '');
+      const saved = getLibEntry(g.id);
+      const rStats = getGameRatingStats(g.id);
+      const displayRating = rStats.count > 0 ? rStats.avg.toFixed(1) : (g.rating || '4.9');
+      const weightedScore = rStats.count > 0 ? Math.max(4.0, rStats.avg - 0.05).toFixed(2) : (parseFloat(g.rating || '4.9') - 0.06).toFixed(2);
+      const catScores = getGameCategoryScores(g);
+      const commentsList = (loadAllComments()['game:' + g.id] || []);
+      const related = state.games.filter((x) => x.id !== g.id && (x.genres || []).some((gn) => (g.genres || []).includes(gn))).slice(0, 4);
+      const backupRelated = related.length ? related : state.games.filter((x) => x.id !== g.id).slice(0, 4);
 
-      const similar = state.games.filter((x) => {
-        if (x.id === game.id) return false;
-        const sameDev = game.developer && x.developer && game.developer.trim().toLowerCase() === x.developer.trim().toLowerCase();
-        const sameSeries = game.series && x.series && game.series.trim().toLowerCase() === x.series.trim().toLowerCase();
-        return sameDev || sameSeries;
-      }).slice(0, 4);
+      // Build rating distribution histogram (5..1)
+      const histCounts = [0, 0, 0, 0, 0];
+      commentsList.forEach((c) => {
+        const st = Math.min(5, Math.max(1, Number(c.rating) || 5));
+        histCounts[st - 1]++;
+      });
+      const histTotal = Math.max(1, commentsList.length);
 
-      const mirrorBtn = (key, label, icon, primary = false) => {
-        const url = game.links && game.links[key];
-        const cls = primary
-          ? 'btn-accent w-full px-4 py-3 rounded-xl text-sm flex items-center justify-between'
-          : 'w-full px-4 py-3 rounded-xl bg-surface-2 hover:bg-slate-700/70 border border-subtle hover:border-strong text-sm font-bold text-white flex items-center justify-between';
-        if (url) {
-          return `<a href="${url}" data-download-game="${game.id}" target="_blank" rel="noopener noreferrer" class="${cls}"><span class="flex items-center gap-2"><i data-lucide="${icon}" class="w-4 h-4"></i> ${label}</span><span class="text-xs opacity-80">${game.fileSize || '-- MB'}</span></a>`;
+      // Build Version History entries
+      const changelogItems = [
+        {
+          ver: g.version || 'v1.0',
+          latest: true,
+          date: g.releaseFull || g.releaseDate || '2026',
+          tag: 'Bản hoàn chỉnh · QA Full',
+          notes: [
+            g.updateNote || 'Hoàn thiện 100% lời thoại cốt truyện, menu, giao diện & vật phẩm.',
+            'Đã vá full font tiếng Việt có dấu, không lỗi ô vuông (tofu) trên mọi độ phân giải.',
+            'Kiểm duyệt chéo xưng hô theo tiến trình cốt truyện và tối ưu ngữ cảnh tự nhiên.'
+          ]
+        },
+        {
+          ver: 'v1.0-beta',
+          latest: false,
+          date: 'Bản thử nghiệm nội bộ',
+          tag: 'Beta',
+          notes: [
+            'Trích xuất toàn bộ chuỗi văn bản gốc và đồng bộ thuật ngữ chuẩn.',
+            'Đóng gói bản vá sạch, tương thích hoàn toàn với bản game gốc.'
+          ]
         }
-        return `<button type="button" data-missing-link="${label}" class="${cls} opacity-70"><span class="flex items-center gap-2"><i data-lucide="${icon}" class="w-4 h-4"></i> ${label}</span><span class="text-[11px]">Chưa gắn link</span></button>`;
-      };
+      ];
+
+      // Tab Content
+      let tabBodyHtml = '';
+      if (state.detailTab === 'overview') {
+        tabBodyHtml = `
+          <div class="space-y-6">
+            <!-- About Card (GameStoryLog style) -->
+            <div class="gsl-panel p-5 sm:p-6 space-y-3">
+              <div class="flex items-center gap-2 text-base font-extrabold text-white">
+                <i data-lucide="info" class="w-4 h-4 text-sky-400"></i><span>Giới thiệu</span>
+              </div>
+              <div class="text-sm text-slate-200/90 leading-relaxed space-y-3">
+                ${formatRichText(g.summary || 'Chưa có mô tả chi tiết cho tựa game này.')}
+              </div>
+              ${(g.genres || []).length ? `
+                <div class="flex flex-wrap gap-1.5 pt-3 border-t border-[#232730]">
+                  ${(g.genres || []).map((gn) => `<span class="px-2.5 py-1 rounded-md bg-[#1b1f27] border border-[#2a303c] text-[11px] font-semibold text-slate-300">${escapeHtml(gn)}</span>`).join('')}
+                </div>` : ''}
+            </div>
+
+            <!-- Interactive Media & Trailer Showcase -->
+            <div class="gsl-panel p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="text-sm font-extrabold text-white flex items-center gap-2">
+                  <i data-lucide="play-square" class="w-4 h-4 text-amber-400"></i>
+                  <span>Ảnh &amp; Trailer</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  ${hasVideo ? `<button type="button" data-detail-video-toggle="1" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${showVid ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-[#1b1f27] text-slate-200 border-[#2a303c] hover:text-white'}">▶ Trailer</button>` : ''}
+                  <button type="button" data-detail-tab="gallery" class="text-xs font-semibold text-muted hover:text-white">Xem lưới ${gallery.length} ảnh →</button>
+                </div>
+              </div>
+
+              <div class="relative aspect-video rounded-xl overflow-hidden bg-black border border-[#232730]">
+                ${showVid ? (
+                  isDirectVid
+                    ? `<video id="detailVideoPlayer" data-hls-src="${escapeHtml(g.videoUrl)}" controls playsinline class="w-full h-full object-contain bg-black"></video>
+                       <div id="videoFallbackOverlay" class="hidden absolute inset-0 bg-black/85 flex flex-col items-center justify-center gap-3 p-4 text-center">
+                         <p class="text-xs text-slate-300">Trình duyệt không phát trực tiếp được luồng trailer Steam này.</p>
+                         ${g.steamUrl ? `<a href="${escapeHtml(g.steamUrl)}" target="_blank" rel="noopener noreferrer" class="btn-accent px-4 py-2 rounded-lg text-xs">Mở Trailer trên Steam ↗</a>` : ''}
+                       </div>`
+                    : `<iframe src="${escapeHtml(toEmbedUrl(g.videoUrl))}" class="w-full h-full" allowfullscreen></iframe>`
+                ) : (
+                  activeImg
+                    ? `<img src="${toFastSrc(activeImg)}" alt="${escapeHtml(g.title)}" data-open-lightbox="${activeIdx}" class="w-full h-full object-cover cursor-zoom-in" />`
+                    : `<div class="w-full h-full media-slot-empty flex items-center justify-center text-muted text-xs">Chưa có ảnh xem trước</div>`
+                )}
+                ${!showVid && gallery.length > 1 ? `
+                  <button type="button" data-detail-prev class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/65 hover:bg-black/90 border border-white/15 text-white flex items-center justify-center"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
+                  <button type="button" data-detail-next class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/65 hover:bg-black/90 border border-white/15 text-white flex items-center justify-center"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+                  <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-md bg-black/70 text-[11px] font-bold text-white">${activeIdx + 1} / ${gallery.length}</span>
+                ` : ''}
+              </div>
+
+              ${gallery.length > 1 ? `
+                <div class="relative flex items-center gap-2">
+                  <button type="button" id="thumbScrollPrev" class="w-7 h-7 rounded-lg bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-white flex items-center justify-center shrink-0"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                  <div id="detailThumbStrip" class="flex items-center gap-2 overflow-x-auto no-scrollbar flex-1 py-0.5">
+                    ${gallery.map((src, i) => `
+                      <button type="button" data-detail-thumb="${i}" class="w-24 aspect-video rounded-lg overflow-hidden border-2 shrink-0 transition-all ${!showVid && i === activeIdx ? 'border-amber-400 opacity-100' : 'border-transparent opacity-60 hover:opacity-100'}">
+                        <img src="${toFastSrc(src)}" alt="" loading="lazy" class="w-full h-full object-cover" />
+                      </button>`).join('')}
+                  </div>
+                  <button type="button" id="thumbScrollNext" class="w-7 h-7 rounded-lg bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-white flex items-center justify-center shrink-0"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                </div>` : ''}
+            </div>
+
+            <!-- Specs & Info -->
+            <div class="gsl-panel p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="p-3.5 rounded-xl bg-[#1b1f27] border border-[#232730]">
+                <div class="text-[11px] text-muted uppercase font-bold">Nền tảng hỗ trợ</div>
+                <div class="text-sm font-bold text-white mt-1">${escapeHtml(g.platformSpec || g.platform || 'PC (Steam)')}</div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-[#1b1f27] border border-[#232730]">
+                <div class="text-[11px] text-muted uppercase font-bold">Ngôn ngữ bản vá</div>
+                <div class="text-sm font-bold text-emerald-400 mt-1">${escapeHtml(g.languageSpec || 'Tiếng Việt 100%')}</div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-[#1b1f27] border border-[#232730]">
+                <div class="text-[11px] text-muted uppercase font-bold">Thời lượng ước tính</div>
+                <div class="text-sm font-bold text-white mt-1">${escapeHtml(g.playtimeSpec || '15–30 giờ')}</div>
+              </div>
+            </div>
+
+            <!-- Related Games -->
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-white">Game Việt Hóa Liên Quan</h3>
+                <button type="button" data-nav="library" class="text-xs font-semibold text-muted hover:text-white">Xem tất cả →</button>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                ${backupRelated.map((rg) => renderGameCard(rg)).join('')}
+              </div>
+            </div>
+          </div>`;
+      } else if (state.detailTab === 'gallery') {
+        tabBodyHtml = `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-extrabold text-white flex items-center gap-2"><i data-lucide="image" class="w-4 h-4 text-sky-400"></i><span>Thư viện ảnh</span></h2>
+              <span class="text-xs font-semibold text-muted">${gallery.length} ảnh chụp màn hình</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              ${gallery.map((src, i) => `
+                <button type="button" data-open-lightbox="${i}" class="group relative aspect-video rounded-xl overflow-hidden bg-black border border-[#232730] hover:border-slate-500 transition-all">
+                  <img src="${toFastSrc(src)}" alt="${escapeHtml(g.title)} #${i + 1}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                  <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/75 border border-white/10 text-[11px] font-bold text-white">${i + 1}</span>
+                </button>`).join('')}
+            </div>
+          </div>`;
+      } else if (state.detailTab === 'install') {
+        tabBodyHtml = `
+          <div class="space-y-5">
+            <div class="gsl-panel p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">Bản Việt Hóa Chính Thức</div>
+                <h3 class="text-lg font-extrabold text-white">${escapeHtml(g.title)} (${escapeHtml(g.version || 'v1.0')})</h3>
+                <p class="text-xs text-muted">${escapeHtml(g.updateNote || 'Đã kiểm duyệt chéo & vá đầy đủ font tiếng Việt.')}</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                ${g.downloadUrl
+                  ? `<a href="${escapeHtml(g.downloadUrl)}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="btn-accent px-5 py-2.5 rounded-xl text-xs flex items-center gap-2"><i data-lucide="download" class="w-4 h-4"></i><span>Tải Bản Việt Hóa</span></a>`
+                  : `<span class="px-4 py-2.5 rounded-xl bg-[#1b1f27] border border-[#2a303c] text-xs font-semibold text-muted">Đang cập nhật link tải</span>`}
+                ${g.steamUrl ? `<a href="${escapeHtml(g.steamUrl)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-xs font-bold text-white flex items-center gap-1.5"><i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i><span>Trang gốc</span></a>` : ''}
+              </div>
+            </div>
+
+            <div class="gsl-panel p-5 sm:p-6 space-y-3">
+              <div class="text-base font-extrabold text-white flex items-center gap-2"><i data-lucide="wrench" class="w-4 h-4 text-amber-400"></i><span>Hướng dẫn cài đặt</span></div>
+              <div class="text-sm text-slate-200/90 leading-relaxed space-y-2.5">
+                ${formatRichText(g.installGuide || '1. Tải và giải nén gói Việt hóa.\n2. Chép toàn bộ thư mục giải nén vào thư mục cài đặt gốc của game (chọn ghi đè nếu được hỏi).\n3. Khởi động game và trải nghiệm tiếng Việt đầy đủ.')}
+              </div>
+            </div>
+          </div>`;
+      } else if (state.detailTab === 'changelog') {
+        tabBodyHtml = `
+          <div class="space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-extrabold text-white flex items-center gap-2"><i data-lucide="history" class="w-4 h-4 text-indigo-400"></i><span>Lịch sử phiên bản</span></h2>
+              <span class="text-xs font-semibold text-muted">${changelogItems.length} bản phát hành</span>
+            </div>
+            ${changelogItems.map((ch) => `
+              <div class="gsl-panel p-5 space-y-3">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <span class="text-base font-black text-white">${escapeHtml(ch.ver)}</span>
+                  ${ch.latest ? `<span class="px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/35 text-[10px] font-extrabold text-indigo-300 uppercase">MỚI NHẤT</span>` : ''}
+                </div>
+                <div class="text-xs text-muted">${escapeHtml(ch.date)} · ${escapeHtml(ch.tag)}</div>
+                <div class="pt-2 space-y-1.5">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-muted">CÓ GÌ MỚI</div>
+                  <ul class="space-y-1.5 text-sm text-slate-200">
+                    ${ch.notes.map((n) => `<li class="flex items-start gap-2"><span class="text-emerald-400 mt-1">•</span><span>${escapeHtml(n)}</span></li>`).join('')}
+                  </ul>
+                </div>
+              </div>`).join('')}
+          </div>`;
+      } else {
+        // Reviews tab — Histogram + Your Review form synced to KV + Review list
+        tabBodyHtml = `
+          <div class="space-y-5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-extrabold text-white flex items-center gap-2"><i data-lucide="star" class="w-4 h-4 text-amber-400 fill-amber-400"></i><span>Đánh giá cộng đồng</span></h2>
+              <span class="text-xs text-muted">${commentsList.length} đánh giá</span>
+            </div>
+
+            <!-- 1-5 Star Histogram -->
+            <div class="gsl-panel p-5 grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-5 items-center">
+              <div class="text-center sm:border-r sm:border-[#232730] sm:pr-5">
+                <div class="text-4xl font-black text-white">${displayRating}</div>
+                <div class="text-amber-400 text-sm mt-1">★★★★★</div>
+                <div class="text-[11px] text-muted mt-1">${commentsList.length || 1} lượt đánh giá</div>
+              </div>
+              <div class="space-y-1.5">
+                ${[5, 4, 3, 2, 1].map((star) => {
+                  const cnt = histCounts[star - 1];
+                  const pct = commentsList.length ? Math.round((cnt / histTotal) * 100) : (star === 5 ? 85 : star === 4 ? 15 : 0);
+                  return `
+                    <div class="flex items-center gap-2.5 text-xs">
+                      <span class="w-8 text-right font-bold text-slate-300">${star} ★</span>
+                      <div class="flex-1 h-2 rounded-full bg-[#1b1f27] overflow-hidden">
+                        <div class="h-full rounded-full bg-amber-400" style="width:${pct}%"></div>
+                      </div>
+                      <span class="w-8 text-muted text-[11px]">${cnt}</span>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Existing KV-synced comments/reviews section -->
+            ${renderCommentsSection('game:' + g.id)}
+          </div>`;
+      }
 
       return `
-        <div class="animate-fade">
-          <section class="relative border-b border-subtle overflow-hidden">
-            ${game.cover ? `<img src="${toFastSrc(game.cover)}" alt="" decoding="async" class="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none" />` : ''}
-            <div class="absolute inset-0 detail-backdrop pointer-events-none"></div>
-
-            <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-              <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-                <button id="detailBackBtn" type="button" class="px-3.5 py-2 rounded-xl bg-surface/80 hover:bg-surface border border-subtle text-xs sm:text-sm font-semibold text-white flex items-center gap-1.5">
-                  <i data-lucide="arrow-left" class="w-4 h-4"></i> <span>${t('backBtn')}</span>
-                </button>
-                <div class="flex items-center gap-2">
-                  ${!IS_LOCKED_PUBLIC ? `<button type="button" data-edit-game="${game.id}" class="btn-accent px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5"><i data-lucide="pencil-line" class="w-3.5 h-3.5"></i> Sửa Game Này</button>` : ''}
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
-                <div class="lg:col-span-6 space-y-4">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="px-2.5 py-1 rounded-md text-xs font-extrabold ${game.status === 'early' ? 'bg-amber-400 text-slate-950' : 'bg-emerald-500 text-slate-950'}">${game.status === 'early' ? t('filterEarly') : t('filterFree')}</span>
-                    <span class="px-2.5 py-1 rounded-md text-xs font-bold bg-surface-2 border border-subtle text-white">${game.engine || 'PC'}</span>
-                    ${game.score ? `<span class="px-2.5 py-1 rounded-md text-xs font-black bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Metascore ${game.score}</span>` : ''}
-                  </div>
-
+        <div class="max-w-[1360px] mx-auto px-4 sm:px-6 pt-5 pb-14 animate-fade">
+          <div class="flex flex-col lg:flex-row gap-6 items-start">
+            <!-- LEFT STICKY STATS SIDEBAR (EXACT GAMESTORYLOG STYLE) -->
+            <aside class="w-full lg:w-[295px] shrink-0 lg:sticky lg:top-20 space-y-4">
+              <div class="gsl-panel p-5 space-y-5">
+                <!-- Rating + Weighted Split -->
+                <div class="flex items-start justify-between gap-3 pb-4 border-b border-[#232730]">
                   <div>
-                    <h1 class="text-2xl sm:text-4xl font-black text-white tracking-tight leading-tight">${game.title}</h1>
-                    ${game.viTitle ? `<p class="text-sm sm:text-base font-semibold text-accent mt-1">${game.viTitle}</p>` : ''}
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-muted">ĐÁNH GIÁ</div>
+                    <div class="flex items-baseline gap-1 mt-1">
+                      <span class="text-3xl font-black text-white">${displayRating}</span>
+                      <span class="text-xs text-muted">/ 5</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 mt-1">
+                      <span class="text-amber-400 text-xs">★★★★★</span>
+                      <span class="text-[11px] text-muted">${commentsList.length || 1}</span>
+                    </div>
                   </div>
-
-                  <div class="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-                    <span>${(game.genres || []).join(' · ')}</span>
-                    ${game.steamUrl ? `<span class="text-muted">•</span><a href="${game.steamUrl}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:underline inline-flex items-center gap-1">${game.platform || 'Steam'} <i data-lucide="external-link" class="w-3 h-3"></i></a>` : ''}
-                    ${game.developer ? `<span class="text-muted">•</span><span>${game.developer}</span>` : ''}
-                    ${game.releaseFull ? `<span class="text-muted">•</span><span>${game.releaseFull}</span>` : ''}
-                  </div>
-
-                  <div class="flex flex-wrap items-center gap-3 pt-1">
-                    <button type="button" data-detail-tab="install" class="btn-accent px-5 py-3 rounded-xl text-sm flex items-center gap-2">
-                      <i data-lucide="download" class="w-4 h-4"></i> <span>${t('heroDl')}</span>
-                    </button>
-                    <button id="shareGameBtn" type="button" class="px-4 py-3 rounded-xl bg-surface-2 hover:bg-slate-800 border border-strong text-sm font-bold text-white flex items-center gap-2">
-                      <i data-lucide="share-2" class="w-4 h-4"></i> <span>Chia sẻ</span>
-                    </button>
-                  </div>
-
-                  <div class="flex flex-wrap items-center gap-4 pt-2 text-xs text-muted">
-                    ${(() => {
-                      const rs = getGameRatingStats(game.id);
-                      return rs.count > 0
-                        ? `<button type="button" data-scroll-comments="1" class="flex items-center gap-1 text-amber-400 font-bold hover:underline"><i data-lucide="star" class="w-4 h-4 fill-amber-400"></i> ${rs.avg}/5 <span class="text-muted font-normal">(${rs.count} đánh giá)</span></button>`
-                        : `<button type="button" data-scroll-comments="1" class="flex items-center gap-1 text-slate-300 hover:text-amber-400 font-semibold transition-colors"><i data-lucide="star" class="w-4 h-4 text-amber-400"></i> Chưa có đánh giá · <span class="text-accent underline">Đánh giá ngay</span></button>`;
-                    })()}
-                    <span>•</span>
-                    <span>${fmtNum(game.downloads)} ${t('downloads')}</span>
-                    <span>•</span>
-                    <span>${fmtNum(game.views)} ${t('views')}</span>
+                  <div class="text-right">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">TRỌNG SỐ</div>
+                    <div class="text-xl font-black text-amber-400 mt-1">${weightedScore}</div>
+                    <div class="text-[10px] text-muted">ROBIN QA</div>
                   </div>
                 </div>
 
-                <div class="lg:col-span-6 space-y-2.5">
-                  <div class="relative aspect-video rounded-2xl overflow-hidden bg-black border border-strong shadow-2xl">
-                    ${state.detailShowVideo && hasVideo ? (
-                      ytEmbed
-                        ? `<iframe src="${ytEmbed}" class="w-full h-full" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`
-                        : `<div class="relative w-full h-full bg-black">
-                             <video id="detailVideoPlayer" data-hls-src="${game.videoUrl}" controls autoplay playsinline class="w-full h-full object-contain bg-black"></video>
-                             <div id="videoFallbackOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/90 p-6 text-center">
-                               <i data-lucide="video-off" class="w-8 h-8 text-accent"></i>
-                               <p class="text-xs text-slate-300 max-w-sm">Trình duyệt hoặc nhà mạng đang chặn luồng video Steam. Bạn có thể xem trailer trực tiếp trên YouTube:</p>
-                               <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(game.title + ' official trailer')}" target="_blank" rel="noopener noreferrer" class="btn-accent px-4 py-2 rounded-xl text-xs flex items-center gap-1.5">
-                                 <i data-lucide="youtube" class="w-4 h-4"></i> <span>Xem Trailer trên YouTube</span>
-                               </a>
-                             </div>
-                           </div>`
-                    ) : `
-                      ${activeImg ? `<img src="${toFastSrc(activeImg)}" alt="${game.title}" decoding="async" class="w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty"></div>`}
-                      <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none"></div>
-                      ${shots.length > 1 ? `
-                        <button type="button" data-detail-prev="1" title="Ảnh trước" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/65 hover:bg-accent hover:text-slate-950 border border-white/15 text-white flex items-center justify-center transition-colors z-10">
-                          <i data-lucide="chevron-left" class="w-5 h-5"></i>
-                        </button>
-                        <button type="button" data-detail-next="1" title="Ảnh tiếp theo" class="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/65 hover:bg-accent hover:text-slate-950 border border-white/15 text-white flex items-center justify-center transition-colors z-10">
-                          <i data-lucide="chevron-right" class="w-5 h-5"></i>
-                        </button>
-                      ` : ''}
-                      <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-                        ${hasVideo ? `
-                          <button id="playDetailVideoBtn" type="button" class="px-3.5 py-2 rounded-xl bg-black/80 hover:bg-accent hover:text-slate-950 border border-white/20 text-xs font-extrabold text-white flex items-center gap-1.5 transition-colors">
-                            <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i> <span>Phát Video Trailer</span>
-                          </button>
-                        ` : '<span></span>'}
-                        <button type="button" data-lightbox-idx="${mediaIdx}" class="px-3 py-2 rounded-xl bg-black/75 hover:bg-black border border-white/15 text-xs font-semibold text-white flex items-center gap-1.5">
-                          <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> <span>Phóng to (${mediaIdx + 1}/${shots.length})</span>
-                        </button>
-                      </div>
-                    `}
-                  </div>
-
-                  <div class="flex items-center gap-1.5">
-                    <button id="thumbScrollPrev" type="button" title="Cuộn trái" class="p-1.5 rounded-lg bg-surface-2 hover:bg-slate-700 border border-subtle text-slate-300 hover:text-white shrink-0">
-                      <i data-lucide="chevron-left" class="w-4 h-4"></i>
-                    </button>
-                    <div id="detailThumbStrip" class="flex-1 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 scroll-smooth">
-                      ${hasVideo ? `
-                        <button id="thumbVideoBtn" type="button" class="relative w-24 aspect-video rounded-lg overflow-hidden shrink-0 border-2 ${state.detailShowVideo ? 'border-amber-400' : 'border-subtle hover:border-strong'} bg-surface-2">
-                          ${game.cover ? `<img src="${toFastSrc(game.cover)}" decoding="async" class="w-full h-full object-cover opacity-60" />` : ''}
-                          <span class="absolute inset-0 flex flex-col items-center justify-center text-[10px] font-extrabold text-white bg-black/40">
-                            <i data-lucide="play-circle" class="w-5 h-5 text-accent mb-0.5"></i> VIDEO
-                          </span>
-                        </button>
-                      ` : ''}
-                      ${shots.map((s, i) => `
-                        <button type="button" data-detail-thumb="${i}" class="w-24 aspect-video rounded-lg overflow-hidden shrink-0 border-2 transition-all ${(!state.detailShowVideo && i === mediaIdx) ? 'border-amber-400 scale-[1.02]' : 'border-subtle opacity-75 hover:opacity-100'}">
-                          <img src="${toFastSrc(s)}" alt="Ảnh ${i + 1}" decoding="async" class="w-full h-full object-cover" loading="lazy" />
-                        </button>
-                      `).join('')}
-                    </div>
-                    <button id="thumbScrollNext" type="button" title="Cuộn phải" class="p-1.5 rounded-lg bg-surface-2 hover:bg-slate-700 border border-subtle text-slate-300 hover:text-white shrink-0">
-                      <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <div class="max-w-7xl mx-auto px-4 sm:px-6 mt-6">
-            <div class="flex items-center gap-2 border-b border-subtle mb-6">
-              <button type="button" data-detail-tab="overview" class="px-4 py-3 text-xs sm:text-sm font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${state.detailTab === 'overview' ? 'border-amber-400 text-accent' : 'border-transparent text-muted hover:text-white'}">
-                <i data-lucide="layout-list" class="w-4 h-4"></i> ${t('tabOverview')}
-              </button>
-              <button type="button" data-detail-tab="patchinfo" class="px-4 py-3 text-xs sm:text-sm font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${state.detailTab === 'patchinfo' ? 'border-amber-400 text-accent' : 'border-transparent text-muted hover:text-white'}">
-                <i data-lucide="file-check-2" class="w-4 h-4"></i> ${t('tabPatchInfo')}
-              </button>
-              <button type="button" data-detail-tab="install" class="px-4 py-3 text-xs sm:text-sm font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap ${state.detailTab === 'install' ? 'border-amber-400 text-accent' : 'border-transparent text-muted hover:text-white'}">
-                <i data-lucide="settings" class="w-4 h-4"></i> ${t('tabInstall')}
-              </button>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-7">
-              <div class="lg:col-span-8 space-y-6">
-                ${state.detailTab === 'overview' ? `
-                  <section class="bg-surface border border-subtle rounded-2xl p-6 sm:p-7 space-y-5">
-                    <div class="flex items-center justify-center gap-3 pb-3 border-b border-subtle">
-                      <span class="h-px flex-1 bg-gradient-to-r from-transparent to-amber-400/40"></span>
-                      <span class="text-amber-400/70 text-[10px]">◆</span>
-                      <h2 class="text-sm sm:text-base font-black uppercase tracking-wider text-white flex items-center gap-2">
-                        <i data-lucide="scroll-text" class="w-4 h-4 text-accent"></i> ${t('aboutTitle')} Game
-                      </h2>
-                      <span class="text-amber-400/70 text-[10px]">◆</span>
-                      <span class="h-px flex-1 bg-gradient-to-l from-transparent to-amber-400/40"></span>
-                    </div>
-                    <div class="space-y-1.5 text-[14.5px] leading-relaxed">${formatRichText(game.summary)}</div>
-                  </section>
-
-                  <section class="bg-surface border border-subtle rounded-2xl p-6">
-                    <div class="flex items-center justify-between mb-4">
-                      <h2 class="text-base font-extrabold text-white flex items-center gap-2"><i data-lucide="images" class="w-4 h-4 text-accent"></i> Ảnh Trong Game (${shots.length} ảnh)</h2>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      ${shots.map((src, i) => `
-                        <button type="button" data-lightbox-idx="${i}" class="aspect-video rounded-xl overflow-hidden border border-subtle hover:border-amber-400/60 group bg-surface-2">
-                          <img src="${toFastSrc(src)}" alt="${game.title} ${i + 1}" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
-                        </button>
-                      `).join('')}
-                    </div>
-                  </section>
-                ` : state.detailTab === 'patchinfo' ? `
-                  <section class="bg-surface border border-strong rounded-2xl p-6 space-y-5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <h2 class="text-base font-extrabold text-white flex items-center gap-2">
-                        <i data-lucide="file-check-2" class="w-4 h-4 text-accent"></i> ${t('tabPatchInfo')}
-                      </h2>
-                      <span class="px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-400 text-xs font-extrabold">${game.version || 'v1.0'} • ${game.progress || 100}% Hoàn tất</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      <div class="bg-surface-2 border border-subtle rounded-xl p-3.5 space-y-1">
-                        <div class="text-muted">Phiên bản bản dịch</div>
-                        <div class="text-sm font-extrabold text-white">${game.version || 'v1.0'} <span class="text-xs font-normal text-muted">(Cập nhật: ${game.releaseDate || 'Mới'})</span></div>
-                      </div>
-                      <div class="bg-surface-2 border border-subtle rounded-xl p-3.5 space-y-1">
-                        <div class="text-muted">Nhóm thực hiện</div>
-                        <div class="text-sm font-extrabold text-accent">${game.translator || 'ROBIN VIỆT HÓA'}</div>
-                      </div>
-                      <div class="bg-surface-2 border border-subtle rounded-xl p-3.5 space-y-1">
-                        <div class="text-muted">Nền tảng &amp; Engine</div>
-                        <div class="text-sm font-bold text-white">${game.platformSpec || game.platform || 'PC'}${game.engine && game.engine !== 'Khác' ? ' · ' + game.engine : ''}</div>
-                      </div>
-                      <div class="bg-surface-2 border border-subtle rounded-xl p-3.5 space-y-1">
-                        <div class="text-muted">Hỗ trợ ngôn ngữ gốc</div>
-                        <div class="text-sm font-bold text-white">${game.languageSpec || 'Tiếng Việt (ROBIN VH)'}</div>
-                      </div>
-                    </div>
-
-                    <div class="bg-surface-2/70 border border-subtle rounded-xl p-4 space-y-2.5">
-                      <div class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Phạm Vi &amp; Chất Lượng Bản Việt Hóa</div>
-                      <ul class="space-y-1.5 text-xs sm:text-sm text-slate-200">
-                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i><span>Việt hóa đầy đủ hội thoại cốt truyện, menu, giao diện và hướng dẫn.</span></li>
-                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i><span>Đã vá font tiếng Việt đầy đủ dấu, không lỗi ô vuông hay lệch ký tự.</span></li>
-                        <li class="flex items-start gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i><span>Kiểm duyệt chéo câu chữ &amp; xưng hô nhân vật sát nguyên tác.</span></li>
-                        ${game.updateNote ? `<li class="flex items-start gap-2"><i data-lucide="sparkles" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i><span>${game.updateNote}</span></li>` : ''}
-                      </ul>
-                    </div>
-
-                    <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-subtle">
-                      <span class="text-xs text-muted">Sẵn sàng trải nghiệm bản Việt hóa?</span>
-                      <button type="button" data-detail-tab="install" class="btn-accent px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5">
-                        <i data-lucide="download" class="w-3.5 h-3.5"></i> <span>Đi tới Hướng Dẫn Cài Đặt &amp; Tải Về</span>
-                      </button>
-                    </div>
-                  </section>
-                ` : `
-                  <section class="bg-surface border border-subtle rounded-2xl p-6 space-y-5">
-                    <h2 class="text-base font-extrabold text-white flex items-center gap-2"><i data-lucide="folder-cog" class="w-4 h-4 text-accent"></i> ${t('tabInstall')}</h2>
-                    ${game.installPath ? `
-                    <div class="bg-surface-2 border border-subtle rounded-xl p-3.5 flex items-center justify-between gap-3">
-                      <code class="text-xs font-mono text-emerald-400 break-all">${game.installPath}</code>
-                      <button type="button" data-copy-path="${game.installPath}" class="px-3 py-1.5 rounded-lg bg-surface border border-strong text-xs font-semibold text-white shrink-0">${t('copyPath')}</button>
-                    </div>
-                    ` : ''}
-                    <ol class="space-y-3">
-                      ${(game.installSteps || []).map((step, i) => `
-                        <li class="flex items-start gap-3 text-sm text-slate-200">
-                          <span class="w-6 h-6 rounded-full bg-accent-soft text-accent border border-amber-500/30 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span>
-                          <span>${step}</span>
-                        </li>
-                      `).join('')}
-                    </ol>
-                  </section>
-
-                  <section class="bg-surface border border-strong rounded-2xl p-6 space-y-3">
-                    <h3 class="text-base font-extrabold text-white">${t('downloadBoxTitle')}</h3>
-                    <p class="text-xs text-muted">${t('downloadBoxSub')}</p>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                      ${mirrorBtn('r2', 'Cloudflare R2', 'zap', true)}
-                      ${mirrorBtn('drive', 'Google Drive', 'hard-drive')}
-                      ${mirrorBtn('mega', 'MEGA Mirror', 'cloud')}
-                    </div>
-                  </section>
-                `}
-                ${renderCommentsSection('game:' + game.id)}
-              </div>
-
-              <aside class="lg:col-span-4 space-y-5">
-                <div class="bg-surface border border-strong rounded-2xl p-5 space-y-4 shadow-xl">
-                  <div class="flex items-center justify-between">
-                    <h3 class="text-base font-black text-accent flex items-center gap-2">
-                      <i data-lucide="tag" class="w-4 h-4"></i> Thông Tin Game
-                    </h3>
-                    <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">Mới cập nhật</span>
-                  </div>
-
-                  <div class="space-y-3 text-xs sm:text-[13px]">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-muted flex items-center gap-2"><i data-lucide="layers" class="w-4 h-4 text-slate-400"></i> Phiên bản</span>
-                      <span class="font-extrabold text-white">${game.version || 'v1.0'}</span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-muted flex items-center gap-2"><i data-lucide="calendar" class="w-4 h-4 text-slate-400"></i> Cập nhật</span>
-                      <span class="font-bold text-white">${game.releaseDate || 'Mới'} (${game.progress || 100}%)</span>
-                    </div>
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-muted flex items-center gap-2"><i data-lucide="clock" class="w-4 h-4 text-slate-400"></i> Thời lượng chơi</span>
-                      <span class="font-bold text-white text-right">${game.playtimeSpec || '15–30 giờ'}</span>
-                    </div>
-                    <div class="flex items-start justify-between gap-2">
-                      <span class="text-muted flex items-center gap-2 shrink-0"><i data-lucide="languages" class="w-4 h-4 text-slate-400"></i> Ngôn ngữ</span>
-                      <span class="font-semibold text-slate-200 text-right leading-snug">${game.languageSpec || 'Tiếng Việt (ROBIN VH)'}</span>
-                    </div>
-                  </div>
-
-                  <div class="pt-3.5 border-t border-subtle space-y-2.5">
-                    <div class="text-xs font-bold text-muted">Nền tảng &amp; Dung lượng</div>
-                    <div class="bg-surface-2 border border-subtle rounded-xl overflow-hidden">
-                      <div class="px-3.5 py-2.5 flex items-center justify-between text-xs">
-                        <span class="font-bold text-amber-300 flex items-center gap-2"><i data-lucide="monitor" class="w-4 h-4"></i> ${game.platformSpec || game.platform || 'PC (Windows)'}</span>
-                        <span class="text-slate-300 font-mono flex items-center gap-1.5"><i data-lucide="hard-drive" class="w-3.5 h-3.5 text-muted"></i> ${game.fileSize || '-- MB'}</span>
-                      </div>
-                      <button type="button" data-detail-tab="install" class="w-full px-3.5 py-2 border-t border-subtle bg-black/20 hover:bg-emerald-500/10 text-emerald-400 text-xs font-bold flex items-center gap-2 transition-colors">
-                        <i data-lucide="book-open" class="w-3.5 h-3.5"></i> <span>Xem Hướng Dẫn Cài Đặt Chi Tiết</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div class="space-y-2 pt-1">
-                    ${mirrorBtn('r2', 'Tải Bản Việt Hóa (R2)', 'download', true)}
-                    ${mirrorBtn('drive', 'Google Drive', 'hard-drive')}
-                    ${mirrorBtn('mega', 'MEGA Mirror', 'cloud')}
-                  </div>
-                </div>
-
-                <div class="bg-surface border border-amber-500/25 rounded-2xl p-5 space-y-3.5">
+                <!-- Key-Value Metadata Table -->
+                <div class="space-y-2.5 text-xs pb-4 border-b border-[#232730]">
                   <div class="flex items-center justify-between gap-2">
-                    <h3 class="text-sm font-black text-accent flex items-center gap-1.5">
-                      <i data-lucide="sparkles" class="w-4 h-4"></i> Đặc Điểm &amp; Thể Loại
-                    </h3>
-                    ${!IS_LOCKED_PUBLIC ? `<button type="button" data-edit-game="${game.id}" class="text-[11px] font-bold text-muted hover:text-accent flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i> Sửa</button>` : ''}
+                    <span class="text-muted">Lượt xem</span>
+                    <span class="font-bold text-white">${(g.views || 1).toLocaleString()}</span>
                   </div>
-                  <div class="flex flex-wrap gap-2">
-                    ${(Array.isArray(game.customTags) && game.customTags.length ? game.customTags : [
-                      ...(game.genres || []),
-                      ...(game.engine && game.engine !== 'Khác' ? [game.engine] : []),
-                      game.platform || 'Steam',
-                      'Full Tiếng Việt',
-                      'Đã Vá Font',
-                      game.status === 'early' ? 'Trải Nghiệm Sớm' : 'Miễn Phí'
-                    ]).filter((v, i, a) => v && a.indexOf(v) === i).map((tag) => `
-                      <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-400/30 text-amber-200 text-[11px] font-semibold">
-                        <i data-lucide="sparkles" class="w-3 h-3 text-amber-400 shrink-0"></i> ${escapeHtml(tag)}
-                      </span>
-                    `).join('')}
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-muted">Phiên bản</span>
+                    <span class="font-bold text-white">${escapeHtml(g.version || 'v1.0')}</span>
                   </div>
-                </div>
-
-                <div class="bg-surface border border-subtle rounded-2xl p-5 space-y-3">
-                  <h3 class="text-xs font-extrabold uppercase tracking-wider text-muted">${t('teamBoxTitle')}</h3>
-                  <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full overflow-hidden border border-strong bg-accent flex items-center justify-center font-black text-sm shrink-0">
-                      ${state.ui.logoImg ? `<img src="${toFastSrc(state.ui.logoImg)}" decoding="async" class="w-full h-full object-cover" />` : 'R'}
-                    </div>
-                    <div>
-                      <div class="text-sm font-extrabold text-white">${game.translator || 'ROBIN VIỆT HÓA'}</div>
-                      <div class="text-xs text-muted">Biên dịch &amp; QA Kỹ thuật</div>
-                    </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-muted">Trạng thái</span>
+                    <span class="font-bold text-emerald-400 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${escapeHtml(g.status || 'Đã Việt Hóa')}</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-muted">Engine</span>
+                    <span class="font-bold text-white">${escapeHtml(g.engine || 'PC')}</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-muted">Cập nhật</span>
+                    <span class="font-bold text-white">${escapeHtml(g.releaseFull || g.releaseDate || '2026')}</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-muted">Thời lượng</span>
+                    <span class="font-bold text-white">${escapeHtml(g.playtimeSpec || '15–30 giờ')}</span>
                   </div>
                 </div>
 
-                <div class="bg-surface border border-amber-500/30 rounded-2xl p-5 space-y-3">
+                <!-- Category Ratings (Emerald Bars) -->
+                <div class="space-y-3">
                   <div class="flex items-center justify-between">
-                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-400 flex items-center gap-1.5"><i data-lucide="coffee" class="w-3.5 h-3.5"></i> Ủng Hộ Nhóm Dịch</h3>
+                    <span class="text-xs font-bold text-white flex items-center gap-1.5"><i data-lucide="bar-chart-2" class="w-3.5 h-3.5 text-emerald-400"></i><span>Đánh giá chi tiết</span></span>
+                    <span class="text-[11px] text-muted">ROBIN QA</span>
                   </div>
-                  <p class="text-xs text-slate-300 leading-relaxed">Nếu bản Việt hóa mang lại trải nghiệm tốt, hãy mời ROBIN một ly cà phê nhé!</p>
-                  <button type="button" data-nav="donate" class="w-full px-3.5 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 border border-amber-400/40 text-xs font-extrabold text-amber-300 flex items-center justify-center gap-1.5 transition-colors">
-                    <i data-lucide="heart" class="w-3.5 h-3.5"></i> <span>Xem Thông Tin Donate</span>
+                  <div class="space-y-2.5">
+                    ${catScores.map((cs) => `
+                      <div class="space-y-1">
+                        <div class="flex items-center justify-between text-xs">
+                          <span class="text-slate-300">${cs.label}</span>
+                          <span class="font-bold text-emerald-400">${cs.score.toFixed(1)}</span>
+                        </div>
+                        <div class="gsl-cat-track"><div class="gsl-cat-fill" style="width:${Math.round((cs.score / 5) * 100)}%"></div></div>
+                      </div>`).join('')}
+                  </div>
+                </div>
+              </div>
+            </aside>
+
+            <!-- RIGHT MAIN CONTENT COLUMN -->
+            <div class="min-w-0 flex-1 space-y-6">
+              <!-- Top Banner + Poster Header -->
+              <div class="space-y-4">
+                <div class="relative h-36 sm:h-48 rounded-2xl overflow-hidden border border-[#232730] bg-[#14171c]">
+                  ${g.cover ? `<img src="${toFastSrc(g.cover)}" alt="" class="w-full h-full object-cover blur-[2px] scale-105 opacity-55" />` : ''}
+                  <div class="absolute inset-0 detail-backdrop"></div>
+                  <button type="button" data-nav="${state.prevView || 'library'}" class="absolute top-3 left-3 px-3 py-1.5 rounded-lg bg-black/60 hover:bg-black/85 border border-white/15 text-xs font-semibold text-white flex items-center gap-1.5 backdrop-blur-md">
+                    <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i><span>Quay lại</span>
                   </button>
+                  ${canEdit ? `<button type="button" data-edit-game="${g.id}" class="absolute top-3 right-3 px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i><span>Sửa Game</span></button>` : ''}
                 </div>
 
-                <div class="bg-surface border border-subtle rounded-2xl p-5 space-y-3">
-                  <h3 class="text-xs font-extrabold uppercase tracking-wider text-muted">${t('supportBoxTitle')}</h3>
-                  <div class="grid grid-cols-2 gap-2 text-xs">
-                    ${state.ui.discord ? `<a href="${state.ui.discord}" target="_blank" class="px-3 py-2 rounded-xl bg-surface-2 border border-subtle hover:border-strong text-white font-semibold flex items-center justify-center gap-1.5"><i data-lucide="message-circle" class="w-3.5 h-3.5 text-accent"></i> Discord</a>` : `<span class="px-3 py-2 rounded-xl bg-surface-2 border border-subtle text-muted flex items-center justify-center gap-1.5"><i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Discord</span>`}
-                    ${state.ui.facebook ? `<a href="${state.ui.facebook}" target="_blank" class="px-3 py-2 rounded-xl bg-surface-2 border border-subtle hover:border-strong text-white font-semibold flex items-center justify-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5 text-accent"></i> Facebook</a>` : `<span class="px-3 py-2 rounded-xl bg-surface-2 border border-subtle text-muted flex items-center justify-center gap-1.5"><i data-lucide="share-2" class="w-3.5 h-3.5"></i> Facebook</span>`}
+                <div class="flex flex-col sm:flex-row gap-5 items-start px-2 sm:px-4">
+                  <div class="w-32 sm:w-44 aspect-[3/4] rounded-xl overflow-hidden border-2 border-[#232730] bg-black shadow-2xl -mt-20 sm:-mt-24 relative z-10 shrink-0">
+                    ${g.cover ? `<img src="${toFastSrc(g.cover)}" alt="${escapeHtml(g.title)}" class="w-full h-full object-cover" />` : ''}
+                  </div>
+
+                  <div class="min-w-0 flex-1 space-y-3 pt-1">
+                    <div>
+                      <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight">${escapeHtml(g.title)}</h1>
+                      <div class="flex flex-wrap items-center gap-2 mt-2 text-xs">
+                        <span class="font-semibold text-slate-200 flex items-center gap-1.5">
+                          <span class="w-4 h-4 rounded-full bg-amber-500/20 text-amber-400 inline-flex items-center justify-center text-[9px] font-black">R</span>
+                          ${escapeHtml(g.developer || 'ROBIN VIỆT HÓA')}
+                        </span>
+                        <span class="px-2 py-0.5 rounded bg-[#1b1f27] border border-[#2a303c] font-bold text-slate-200">${escapeHtml(g.version || 'v1.0')}</span>
+                        <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-bold text-emerald-400">${escapeHtml(g.engine || 'PC')}</span>
+                      </div>
+                    </div>
+
+                    <!-- Library Status Dropdown + Heart Favorite -->
+                    <div class="flex flex-wrap items-center gap-2">
+                      <select data-lib-status-select="${g.id}" class="bg-[#14171c] hover:bg-[#1b1f27] border border-[#2a303c] rounded-xl px-3.5 py-2 text-xs font-bold text-white focus:outline-none min-w-[180px]">
+                        <option value="remove" ${!saved ? 'selected' : ''}>+ Thêm vào Thư viện</option>
+                        ${Object.entries(LIB_STATUS_META).map(([k, info]) => `<option value="${k}" ${saved && saved.status === k ? 'selected' : ''}>${info.label}</option>`).join('')}
+                      </select>
+                      <button type="button" data-toggle-fav="${g.id}" title="Yêu thích" class="w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${saved && saved.fav ? 'bg-pink-500/20 border-pink-500/40 text-pink-400' : 'bg-[#14171c] border-[#2a303c] text-slate-300 hover:text-pink-400'}">
+                        <i data-lucide="heart" class="w-4 h-4 ${saved && saved.fav ? 'fill-current' : ''}"></i>
+                      </button>
+                      ${saved ? `<button type="button" data-remove-lib="${g.id}" title="Gỡ khỏi Thư viện" class="w-9 h-9 rounded-xl bg-[#14171c] border border-[#2a303c] text-slate-400 hover:text-rose-400 flex items-center justify-center"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}
+                    </div>
+
+                    <p class="text-xs sm:text-sm text-slate-300/90 line-clamp-3 leading-relaxed">${escapeHtml(getPlainExcerpt(g.summary || g.updateNote || ''))}</p>
+
+                    <!-- Dev & Patch Links Pill Row -->
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                      <span class="text-xs font-semibold text-muted mr-1">Liên kết:</span>
+                      ${g.downloadUrl ? `<a href="${escapeHtml(g.downloadUrl)}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>Tải Patch</span></a>` : ''}
+                      ${g.steamUrl ? `<a href="${escapeHtml(g.steamUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-xs font-semibold text-white flex items-center gap-1.5"><i data-lucide="shopping-bag" class="w-3.5 h-3.5 text-sky-400"></i><span>Steam / Store</span></a>` : ''}
+                      ${hasVideo ? `<button type="button" data-detail-video-toggle="1" class="px-3 py-1.5 rounded-full bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-xs font-semibold text-white flex items-center gap-1.5"><i data-lucide="play" class="w-3.5 h-3.5 text-rose-400"></i><span>Xem Trailer</span></button>` : ''}
+                      <button type="button" data-nav="donate" class="px-3 py-1.5 rounded-full bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-xs font-semibold text-amber-400 flex items-center gap-1.5"><i data-lucide="coffee" class="w-3.5 h-3.5"></i><span>Ủng hộ ROBIN</span></button>
+                    </div>
                   </div>
                 </div>
-              </aside>
-            </div>
+              </div>
 
-            ${similar.length ? `
-            <section class="mt-12 pt-8 border-t border-subtle">
-              <div class="flex items-center justify-between mb-5">
-                <h2 class="text-lg sm:text-xl font-black text-white flex items-center gap-2"><i data-lucide="gamepad-2" class="w-5 h-5 text-accent"></i> ${t('similarTitle')}</h2>
-                <button type="button" data-nav="library" class="text-xs font-bold text-accent hover:underline">${t('viewMore')} &gt;</button>
+              <!-- Quick Action Row (GameStoryLog 3-col buttons) -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button type="button" data-detail-tab="reviews" class="py-2.5 px-4 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-semibold text-slate-200 flex items-center justify-center gap-2 transition-colors">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5 text-muted"></i><span>Viết đánh giá</span>
+                </button>
+                <button type="button" data-detail-tab="install" class="py-2.5 px-4 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-semibold text-slate-200 flex items-center justify-center gap-2 transition-colors">
+                  <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i><span>Tải &amp; Cài đặt</span>
+                </button>
+                <button type="button" data-detail-tab="reviews" class="py-2.5 px-4 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-semibold text-slate-200 flex items-center justify-center gap-2 transition-colors">
+                  <i data-lucide="message-square" class="w-3.5 h-3.5 text-muted"></i><span>Thảo luận</span><span class="px-1.5 py-0.5 rounded bg-[#1b1f27] text-[10px] font-bold text-slate-300">${commentsList.length}</span>
+                </button>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                ${similar.map((sg) => renderGameCard(sg)).join('')}
+
+              <!-- Underline Tab Bar -->
+              <div class="border-b border-[#232730] flex items-center gap-6 overflow-x-auto no-scrollbar">
+                <button type="button" data-detail-tab="overview" class="gsl-tab-btn flex items-center gap-1.5 ${state.detailTab === 'overview' ? 'gsl-tab-active' : ''}"><i data-lucide="layout-grid" class="w-3.5 h-3.5"></i><span>Tổng quan</span></button>
+                <button type="button" data-detail-tab="gallery" class="gsl-tab-btn flex items-center gap-1.5 ${state.detailTab === 'gallery' ? 'gsl-tab-active' : ''}"><i data-lucide="image" class="w-3.5 h-3.5"></i><span>Thư viện ảnh (${gallery.length})</span></button>
+                <button type="button" data-detail-tab="install" class="gsl-tab-btn flex items-center gap-1.5 ${state.detailTab === 'install' ? 'gsl-tab-active' : ''}"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>Tải &amp; Cài đặt</span></button>
+                <button type="button" data-detail-tab="changelog" class="gsl-tab-btn flex items-center gap-1.5 ${state.detailTab === 'changelog' ? 'gsl-tab-active' : ''}"><i data-lucide="history" class="w-3.5 h-3.5"></i><span>Lịch sử bản dịch</span></button>
+                <button type="button" data-detail-tab="reviews" class="gsl-tab-btn flex items-center gap-1.5 ${state.detailTab === 'reviews' ? 'gsl-tab-active' : ''}"><i data-lucide="star" class="w-3.5 h-3.5"></i><span>Đánh giá (${commentsList.length})</span></button>
               </div>
-            </section>
-            ` : ''}
+
+              <!-- Active Tab Content -->
+              <div>${tabBodyHtml}</div>
+            </div>
           </div>
-        </div>
-      `;
+        </div>`;
     }
 
     function renderNews() {
@@ -2775,6 +3185,7 @@
       const main = document.getElementById('appMain');
       if (state.view === 'home') main.innerHTML = renderHome();
       else if (state.view === 'library') main.innerHTML = renderLibrary();
+      else if (state.view === 'mylib') main.innerHTML = renderMyLibrary();
       else if (state.view === 'detail') main.innerHTML = renderDetail();
       else if (state.view === 'news') main.innerHTML = renderNews();
       else if (state.view === 'vote') main.innerHTML = renderVote();
@@ -2850,6 +3261,76 @@
         const pk = document.getElementById('uiAccentPicker'); if (pk) pk.value = state.ui.accent;
         persistState(); applyUiTheme(); return;
       }
+
+
+      // GameStoryLog Navbar More Dropdown & New Controls
+      const moreBtn = e.target.closest('#moreNavBtn');
+      if (moreBtn) {
+        e.stopPropagation();
+        const mm = document.getElementById('moreNavMenu');
+        if (mm) mm.classList.toggle('hidden');
+        return;
+      }
+      if (!e.target.closest('#moreNavWrap')) {
+        const mm = document.getElementById('moreNavMenu');
+        if (mm && !mm.classList.contains('hidden')) mm.classList.add('hidden');
+      }
+      if (e.target.closest('#moreLangBtn')) {
+        state.lang = state.lang === 'vi' ? 'en' : 'vi';
+        persistState(); render(); return;
+      }
+      if (e.target.closest('#moreThemeBtn')) {
+        const idx = THEME_KEYS.indexOf(state.ui.themePreset);
+        const nextK = THEME_KEYS[(idx + 1) % THEME_KEYS.length];
+        state.ui.themePreset = nextK; state.ui.accent = THEME_PRESETS[nextK].accent;
+        persistState(); applyUiTheme();
+        showToast('Đã đổi bảng màu: ' + THEME_PRESETS[nextK].name);
+        return;
+      }
+
+      // Hero prev/next arrows
+      if (e.target.closest('[data-hero-prev]')) {
+        const len = getHeroPool().length;
+        if (len > 1) { state.heroIndex = (state.heroIndex - 1 + len) % len; updateHeroOnly(); }
+        return;
+      }
+      if (e.target.closest('[data-hero-next]')) {
+        const len = getHeroPool().length;
+        if (len > 1) { state.heroIndex = (state.heroIndex + 1) % len; updateHeroOnly(); }
+        return;
+      }
+
+      // Home feed tabs
+      const hf = e.target.closest('[data-home-feed]');
+      if (hf) { state.homeFeedTab = hf.getAttribute('data-home-feed'); render(); return; }
+
+      // Browse controls
+      const bv = e.target.closest('[data-browse-view]');
+      if (bv) { state.browseViewMode = bv.getAttribute('data-browse-view'); render(); return; }
+      if (e.target.closest('[data-toggle-hide-saved]')) { state.browseHideSaved = !state.browseHideSaved; render(); return; }
+      if (e.target.closest('[data-toggle-has-video]')) { state.browseHasVideoOnly = !state.browseHasVideoOnly; render(); return; }
+      const bEng = e.target.closest('[data-toggle-browse-engine]');
+      if (bEng) {
+        const val = bEng.getAttribute('data-toggle-browse-engine');
+        const idx = state.browseEngines.indexOf(val);
+        if (idx >= 0) state.browseEngines.splice(idx, 1); else state.browseEngines.push(val);
+        render(); return;
+      }
+      if (e.target.closest('#resetBrowseFiltersBtn') || e.target.closest('#resetBrowseFiltersBtn2')) {
+        state.browseHideSaved = false; state.browseHasVideoOnly = false;
+        state.browseEngines = []; state.libGenres = []; state.searchQuery = '';
+        render(); return;
+      }
+
+      // Personal Library actions (stop propagation so card doesn't navigate)
+      const bmBtn = e.target.closest('[data-toggle-bookmark]');
+      if (bmBtn) { e.stopPropagation(); toggleQuickBookmark(bmBtn.getAttribute('data-toggle-bookmark')); render(); return; }
+      const favBtn = e.target.closest('[data-toggle-fav]');
+      if (favBtn) { e.stopPropagation(); toggleLibFav(favBtn.getAttribute('data-toggle-fav')); render(); return; }
+      const rmLib = e.target.closest('[data-remove-lib]');
+      if (rmLib) { e.stopPropagation(); setLibStatus(rmLib.getAttribute('data-remove-lib'), 'remove'); render(); return; }
+      const mlTab = e.target.closest('[data-mylib-tab]');
+      if (mlTab) { state.myLibTab = mlTab.getAttribute('data-mylib-tab'); render(); return; }
 
       const navEl = e.target.closest('[data-nav]');
       if (navEl) { navigate(navEl.getAttribute('data-nav')); return; }
@@ -3833,6 +4314,44 @@
 
     syncHeroTimer();
     render();
+
+    document.addEventListener('change', (e) => {
+      if (e.target && e.target.matches('[data-lib-status-select]')) {
+        e.stopPropagation();
+        setLibStatus(e.target.getAttribute('data-lib-status-select'), e.target.value);
+        render();
+        return;
+      }
+      if (e.target && e.target.id === 'libSortSelect') {
+        state.libSort = e.target.value;
+        render();
+        return;
+      }
+    });
+    document.addEventListener('input', (e) => {
+      if (e.target && e.target.id === 'myLibSearchInput') {
+        state.myLibSearch = e.target.value;
+        const pos = e.target.selectionStart;
+        render();
+        const el = document.getElementById('myLibSearchInput');
+        if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) {} }
+      }
+      if (e.target && e.target.id === 'libSearchInput') {
+        state.searchQuery = e.target.value;
+        const pos = e.target.selectionStart;
+        render();
+        const el = document.getElementById('libSearchInput');
+        if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) {} }
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        const inp = document.getElementById('globalSearchInput');
+        if (inp) { inp.focus(); inp.select(); }
+      }
+    });
+
     syncCloudCommunity();
   </script>
 </body>
