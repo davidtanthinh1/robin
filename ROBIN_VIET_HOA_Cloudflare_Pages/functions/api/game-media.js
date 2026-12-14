@@ -129,7 +129,9 @@ function extractStorageSize(text) {
   const clean = stripHtml(text).replace(/\s+/g, ' ');
   const patterns = [
     /(?:storage|hard\s*drive|disk\s*space|hdd|ssd|dung\s*lượng|file\s*size|size)\s*[:\-]?\s*([0-9]+(?:[.,][0-9]+)?\s*(?:TB|GB|MB))/i,
-    /([0-9]+(?:[.,][0-9]+)?\s*(?:TB|GB|MB))\s*(?:available\s*space|free\s*space|hard\s*drive|disk\s*space|storage)/i
+    /([0-9]+(?:[.,][0-9]+)?\s*(?:TB|GB|MB))\s*(?:available\s*space|free\s*space|hard\s*drive|disk\s*space|storage)/i,
+    /(?:win(?:dows)?|pc|win\/linux|compressed|uncompressed|download)\s*[:\-–]?\s*\(?([0-9]+(?:[.,][0-9]+)?\s*(?:TB|GB|MB))\)?(?!\s*(?:ram|vram|memory))/i,
+    /[\(\[]\s*([0-9]+(?:[.,][0-9]+)?\s*(?:GB|MB))\s*[\)\]](?!\s*(?:ram|vram|memory))/i
   ];
   for (const re of patterns) {
     const m = clean.match(re);
@@ -822,6 +824,30 @@ export async function onRequestGet({ request, env }) {
     };
 
     await parseF95Thread();
+    if (!storageSize) {
+      const itchLink = devLinks.find((l) => l && l.type === 'itch' && l.url && /itch\.io/i.test(l.url));
+      if (itchLink) {
+        try {
+          const ctrl = new AbortController();
+          const tm = setTimeout(() => ctrl.abort(), 1800);
+          const ir = await fetch(itchLink.url, { headers: { 'User-Agent': UA, 'Accept': 'text/html' }, signal: ctrl.signal });
+          clearTimeout(tm);
+          if (ir && ir.ok) {
+            const iHtml = await ir.text();
+            const sizeMatches = [...iHtml.matchAll(/class="file_size"[^>]*>[\s\S]*?([0-9]+(?:[.,][0-9]+)?\s*(?:GB|MB))/gi)];
+            let bestBytes = 0;
+            let bestStr = '';
+            for (const sm of sizeMatches) {
+              const sVal = sm[1].replace(',', '.').replace(/\s+/g, ' ').toUpperCase();
+              const num = parseFloat(sVal);
+              const bytes = /GB/i.test(sVal) ? num * 1024 : num;
+              if (bytes > bestBytes) { bestBytes = bytes; bestStr = sVal; }
+            }
+            if (bestStr) storageSize = bestStr;
+          }
+        } catch (_) {}
+      }
+    }
     {
       const statParts = [];
       if (f95Reviews > 0) statParts.push(`${f95Reviews.toLocaleString('en-US')} đánh giá`);
