@@ -1341,10 +1341,76 @@
       { key: 'Phiêu Lưu', vi: 'Phiêu Lưu', en: 'Adventure' },
       { key: 'Hành Động', vi: 'Hành Động', en: 'Action' },
       { key: 'RPG', vi: 'Nhập Vai (RPG)', en: 'RPG' },
+      { key: 'JRPG', vi: 'JRPG', en: 'JRPG' },
+      { key: 'Nhập Vai Hành Động', vi: 'Nhập Vai Hành Động (ARPG)', en: 'Action RPG' },
+      { key: 'Thế Giới Mở', vi: 'Thế Giới Mở', en: 'Open World' },
       { key: 'Kinh Dị', vi: 'Kinh Dị', en: 'Horror' },
+      { key: 'Kinh Dị Tâm Lý', vi: 'Kinh Dị Tâm Lý', en: 'Psychological Horror' },
+      { key: 'Sinh Tồn', vi: 'Sinh Tồn', en: 'Survival' },
       { key: 'Chiến Thuật', vi: 'Chiến Thuật', en: 'Strategy' },
+      { key: 'Theo Lượt', vi: 'Theo Lượt', en: 'Turn-Based' },
       { key: 'Visual Novel', vi: 'Visual Novel', en: 'Visual Novel' },
-      { key: 'Mô Phỏng', vi: 'Mô Phỏng', en: 'Simulation' }
+      { key: 'Mô Phỏng', vi: 'Mô Phỏng', en: 'Simulation' },
+      { key: 'Bắn Súng', vi: 'Bắn Súng (FPS/TPS)', en: 'Shooter' },
+      { key: 'Chặt Chém', vi: 'Chặt Chém', en: 'Hack & Slash' },
+      { key: 'Souls-like', vi: 'Souls-like', en: 'Souls-like' },
+      { key: 'Metroidvania', vi: 'Metroidvania', en: 'Metroidvania' },
+      { key: 'Roguelike', vi: 'Roguelike', en: 'Roguelike' },
+      { key: 'Trinh Thám', vi: 'Trinh Thám', en: 'Detective / Mystery' },
+      { key: 'Giải Đố', vi: 'Giải Đố', en: 'Puzzle' },
+      { key: 'Cốt Truyện Sâu', vi: 'Cốt Truyện Sâu', en: 'Story Rich' },
+      { key: 'Lãng Mạn', vi: 'Lãng Mạn', en: 'Romance' },
+      { key: 'Hài Hước', vi: 'Hài Hước', en: 'Comedy' },
+      { key: 'Khoa Học Viễn Tưởng', vi: 'Khoa Học Viễn Tưởng (Sci-Fi)', en: 'Sci-Fi' },
+      { key: 'Giả Tưởng', vi: 'Giả Tưởng (Fantasy)', en: 'Fantasy' },
+      { key: 'Cyberpunk', vi: 'Cyberpunk', en: 'Cyberpunk' },
+      { key: 'Kiếm Hiệp', vi: 'Kiếm Hiệp / Tiên Hiệp', en: 'Wuxia / Xianxia' },
+      { key: 'Nông Trại', vi: 'Nông Trại / Đời Thường', en: 'Farming / Cozy' },
+      { key: 'Xây Dựng', vi: 'Xây Dựng / Quản Lý', en: 'Building / Management' },
+      { key: 'Indie', vi: 'Indie', en: 'Indie' }
+    ];
+
+    const F95_GENRES_LIST = [
+      { key: '3DCG', vi: '3DCG', en: '3DCG' },
+      { key: '2DCG', vi: '2DCG', en: '2DCG' },
+      { key: 'Visual Novel', vi: 'Visual Novel', en: 'Visual Novel' },
+      { key: 'Kinetic Novel', vi: 'Kinetic Novel', en: 'Kinetic Novel' },
+      { key: 'Sandbox', vi: 'Sandbox', en: 'Sandbox' },
+      { key: 'Dating Sim', vi: 'Dating Sim', en: 'Dating Sim' },
+      { key: 'RPG', vi: 'RPG (Nhập Vai)', en: 'RPG' },
+      { key: 'Adventure', vi: 'Adventure (Phiêu Lưu)', en: 'Adventure' },
+      { key: 'Simulation', vi: 'Simulation (Mô Phỏng)', en: 'Simulation' },
+      { key: 'Harem', vi: 'Harem', en: 'Harem' },
+      { key: 'Romance', vi: 'Romance (Tình Cảm)', en: 'Romance' },
+      { key: 'Slice of Life', vi: 'Slice of Life (Đời Thường)', en: 'Slice of Life' },
+      { key: 'School', vi: 'School (Học Đường)', en: 'School' },
+      { key: 'Fantasy', vi: 'Fantasy (Giả Tưởng)', en: 'Fantasy' },
+      { key: 'Sci-Fi', vi: 'Sci-Fi (Viễn Tưởng)', en: 'Sci-Fi' },
+      { key: 'Superpowers', vi: 'Superpowers (Siêu Năng Lực)', en: 'Superpowers' },
+      { key: 'Comedy', vi: 'Comedy (Hài Hước)', en: 'Comedy' },
+      { key: 'Drama', vi: 'Drama (Kịch Tính)', en: 'Drama' },
+      { key: 'Mystery', vi: 'Mystery (Bí Ẩn)', en: 'Mystery' },
+      { key: 'Horror', vi: 'Horror (Kinh Dị)', en: 'Horror' },
+      { key: 'Parody', vi: 'Parody (Chế / Fan Game)', en: 'Parody' },
+      { key: 'Action', vi: 'Action (Hành Động)', en: 'Action' },
+      { key: 'Strategy', vi: 'Strategy (Chiến Thuật)', en: 'Strategy' },
+      { key: 'Management', vi: 'Management (Quản Lý)', en: 'Management' },
+      { key: 'Point & Click', vi: 'Point & Click', en: 'Point & Click' },
+      { key: 'Trainer', vi: 'Trainer / Huấn Luyện', en: 'Trainer' },
+      { key: 'Animated', vi: 'Animated (Có Hoạt Ảnh)', en: 'Animated' },
+      { key: 'Voiced', vi: 'Voiced (Có Lồng Tiếng)', en: 'Voiced' },
+      { key: 'Male Protagonist', vi: 'Male Protagonist (Nam Chính)', en: 'Male Protagonist' },
+      { key: 'Female Protagonist', vi: 'Female Protagonist (Nữ Chính)', en: 'Female Protagonist' },
+      { key: 'Multiple Endings', vi: 'Multiple Endings (Nhiều Kết Thúc)', en: 'Multiple Endings' },
+      { key: 'Choice-Driven', vi: 'Choice-Driven (Tự Chọn Nhánh)', en: 'Choice-Driven' },
+      { key: 'MILF', vi: 'MILF', en: 'MILF' },
+      { key: 'Corruption', vi: 'Corruption', en: 'Corruption' },
+      { key: 'NTR / Netorare', vi: 'NTR / Netorare', en: 'NTR / Netorare' },
+      { key: 'Netori', vi: 'Netori', en: 'Netori' },
+      { key: 'Monster Girl', vi: 'Monster Girl', en: 'Monster Girl' },
+      { key: 'Furry', vi: 'Furry', en: 'Furry' },
+      { key: 'BDSM', vi: 'BDSM', en: 'BDSM' },
+      { key: 'Completed', vi: 'Completed (Đã Hoàn Thành)', en: 'Completed' }
     ];
 
     const CAT_LABELS = {
@@ -2702,7 +2768,12 @@
       const q = (state.searchQuery || '').trim();
       const visGames = getVisibleGames();
       const enginesSet = Array.from(new Set(visGames.map((g) => g.engine || 'Khác'))).sort();
-      const genresSet = Array.from(new Set(visGames.flatMap((g) => g.genres || []))).sort();
+      const presentGenres = new Set(visGames.flatMap((g) => g.genres || []));
+      const baseGenreKeys = (state.nsfwMode ? F95_GENRES_LIST : GENRES_LIST.filter((x) => x.key !== 'ALL')).map((x) => x.key);
+      const genresSet = Array.from(new Set([
+        ...Array.from(presentGenres).sort(),
+        ...baseGenreKeys
+      ]));
 
       let list = visGames.filter((g) => {
         if (q && !matchGameSearch(g, q)) return false;
@@ -2796,7 +2867,7 @@
 
               <!-- Genre Checkboxes -->
               <div class="space-y-2">
-                <div class="text-xs font-bold text-slate-300 flex items-center gap-1.5"><i data-lucide="tags" class="w-3.5 h-3.5 text-muted"></i><span>Thể loại</span></div>
+                <div class="text-xs font-bold text-slate-300 flex items-center justify-between gap-1.5"><span class="inline-flex items-center gap-1.5"><i data-lucide="tags" class="w-3.5 h-3.5 text-muted"></i><span>${state.nsfwMode ? 'Thể loại F95Zone 18+' : 'Thể loại'}</span></span>${state.nsfwMode ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-extrabold">F95</span>' : ''}</div>
                 <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                   ${genresSet.map((gn) => {
                     const checked = state.libGenres.includes(gn);
@@ -4546,11 +4617,16 @@
               <div class="flex flex-wrap gap-1.5" id="proposeGenreTagsBox">
                 ${(() => {
                   const activeTags = splitGenreTags(sel ? sel.genre : '');
-                  return VOTE_GENRE_TAGS.map((tg) => {
+                  const is18Prop = state.nsfwMode || state.proposeNsfw || (sel && isVoteItemNsfw(sel));
+                  const pool = is18Prop ? F95_GENRES_LIST.map((x) => x.key) : VOTE_GENRE_TAGS;
+                  return pool.map((tg) => {
                     const on = activeTags.some((x) => x.toLowerCase() === tg.toLowerCase());
+                    const activeCls = is18Prop
+                      ? 'bg-rose-500/20 border-rose-400/60 text-rose-200'
+                      : 'bg-amber-500/20 border-amber-400/60 text-amber-300';
                     return `
                       <button type="button" data-toggle-propose-genre="${escapeHtml(tg)}"
-                        class="px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-all ${on ? 'bg-amber-500/20 border-amber-400/60 text-amber-300' : 'bg-surface-2/80 border-subtle text-slate-400 hover:text-white hover:border-strong'}">
+                        class="px-2 py-0.5 rounded-md text-[11px] font-semibold border transition-all ${on ? activeCls : 'bg-surface-2/80 border-subtle text-slate-400 hover:text-white hover:border-strong'}">
                         ${on ? '✓ ' : '+ '}${escapeHtml(tg)}
                       </button>
                     `;
@@ -4846,12 +4922,30 @@
       if (_discInp) _discInp.value = game.discordUrl || (_discObj && _discObj.url) || '';
       renderEditorDevLinksPreview();
 
-      document.getElementById('editGenresBox').innerHTML = GENRES_LIST.filter((x) => x.key !== 'ALL').map((gn) => `
-        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-2 border border-subtle text-xs text-slate-200 cursor-pointer">
-          <input type="checkbox" value="${gn.key}" class="edit-genre-cb accent-amber-500" ${(game.genres || []).includes(gn.key) ? 'checked' : ''} />
-          <span>${gn.vi}</span>
-        </label>
-      `).join('');
+      window.renderEditorGenresBox = function(selectedArr, isNsfwFlag) {
+        const box = document.getElementById('editGenresBox');
+        if (!box) return;
+        const selSet = new Set(Array.isArray(selectedArr) ? selectedArr : []);
+        const srcList = isNsfwFlag ? F95_GENRES_LIST : GENRES_LIST.filter((x) => x.key !== 'ALL');
+        const extraKeys = Array.from(selSet).filter((k) => !srcList.some((x) => x.key === k));
+        const fullList = [...srcList, ...extraKeys.map((k) => ({ key: k, vi: k }))];
+        box.innerHTML = `<div class="w-full text-[11px] font-bold ${isNsfwFlag ? 'text-rose-300' : 'text-amber-300'} mb-1">${isNsfwFlag ? '🔞 Bộ thể loại chuẩn F95Zone 18+ (chọn nhiều thẻ):' : '🎮 Bộ thể loại Game Thường (chọn nhiều thẻ):'}</div>`
+          + fullList.map((gn) => `
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-2 border ${selSet.has(gn.key) ? (isNsfwFlag ? 'border-rose-400/60 bg-rose-500/10' : 'border-amber-400/60 bg-amber-500/10') : 'border-subtle'} text-xs text-slate-200 cursor-pointer hover:border-strong transition-colors">
+            <input type="checkbox" value="${escapeHtml(gn.key)}" class="edit-genre-cb ${isNsfwFlag ? 'accent-rose-500' : 'accent-amber-500'}" ${selSet.has(gn.key) ? 'checked' : ''} />
+            <span>${escapeHtml(gn.vi)}</span>
+          </label>
+        `).join('');
+      };
+      const initIsNsfw = !!(_nsfwCb && _nsfwCb.checked);
+      window.renderEditorGenresBox(game.genres || [], initIsNsfw);
+      if (_nsfwCb && !_nsfwCb.dataset.genreBound) {
+        _nsfwCb.dataset.genreBound = '1';
+        _nsfwCb.addEventListener('change', () => {
+          const curChecked = Array.from(document.querySelectorAll('#editGenresBox .edit-genre-cb:checked')).map((el) => el.value);
+          window.renderEditorGenresBox(curChecked, _nsfwCb.checked);
+        });
+      }
 
       document.getElementById('deleteGameInEditorBtn').style.display = isNew ? 'none' : 'inline-flex';
       m.classList.remove('hidden'); m.classList.add('flex');
