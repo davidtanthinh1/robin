@@ -234,14 +234,28 @@ export async function onRequestGet({ request, env }) {
   if (env && env.F95_COOKIE) {
     tasks.push((async () => {
       try {
-        const mapF95Engine = (raw) => {
-          const s = String(raw || '').toLowerCase();
-          if (s.includes('ren')) return "Ren'Py";
-          if (s.includes('rpgm') || s.includes('rpg maker')) return 'RPG Maker';
-          if (s.includes('unity')) return 'Unity';
-          if (s.includes('unreal') || s.includes('ue5')) return 'UE5';
-          if (s.includes('ue4')) return 'UE4';
-          return raw || 'Khác';
+        const F95_PREFIX_MAP = {
+          13: "Ren'Py",
+          2: 'RPG Maker',
+          3: 'Unity',
+          14: 'UE4',
+          1: 'Khác',
+          7: 'Khác',
+          30: 'Unity'
+        };
+        const mapF95Engine = (prefixes) => {
+          const arr = Array.isArray(prefixes) ? prefixes : [prefixes];
+          for (const p of arr) {
+            const num = Number(p);
+            if (!Number.isNaN(num) && F95_PREFIX_MAP[num]) return F95_PREFIX_MAP[num];
+            const s = String(p || '').toLowerCase();
+            if (s.includes('ren')) return "Ren'Py";
+            if (s.includes('rpgm') || s.includes('rpg maker')) return 'RPG Maker';
+            if (s.includes('unity')) return 'Unity';
+            if (s.includes('unreal') || s.includes('ue5')) return 'UE5';
+            if (s.includes('ue4')) return 'UE4';
+          }
+          return "Ren'Py";
         };
         const normF95Img = (u) => {
           if (!u || typeof u !== 'string') return '';
@@ -266,7 +280,7 @@ export async function onRequestGet({ request, env }) {
           const rating = Number(g.rating) || 0;
           const likes = Number(g.likes) || 0;
           const prefixArr = Array.isArray(g.prefixes) ? g.prefixes : [];
-          const eng = mapF95Engine(prefixArr[0] || "Ren'Py");
+          const eng = mapF95Engine(prefixArr);
           const cover = normF95Img(g.cover || '');
           const screens = [];
           if (cover) screens.push(cover);
@@ -283,7 +297,7 @@ export async function onRequestGet({ request, env }) {
             screenshots: screens,
             series: g.creator || '',
             engine: eng,
-            genre: (Array.isArray(g.tags) ? g.tags.slice(0, 2).join(' · ') : '') || 'Visual Novel / Indie',
+            genre: (Array.isArray(g.tags) ? g.tags.filter((t) => typeof t === 'string' && isNaN(Number(t))).slice(0, 2).join(' · ') : '') || 'Visual Novel · 18+',
             meta: 0,
             communityRating: rating > 0 ? Math.round(rating * 10) / 10 : 0,
             steamReview: likes > 0 ? `${likes.toLocaleString('en-US')} lượt thích F95` : 'F95Zone Live',

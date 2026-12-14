@@ -27,6 +27,11 @@ export async function onRequestGet({ request, env }) {
   let genre = '';
   let isNsfw = false;
 
+  // F95Zone Live da tra san toi da 10 anh gameplay/visual tu search-games.js -> khong ghi de bang 1 anh VNDB
+  if (source === 'f95zone live') {
+    return Response.json({ appId: '', screenshots: [], meta: 0, genre: '', isNsfw: true }, { headers: { 'Cache-Control': 'no-store' } });
+  }
+
   const preferVndb = engine.includes('ren') || engine.includes('kirikiri') || source.includes('f95') || source.includes('vndb') || source.includes('itch');
 
   const fetchFromVndb = async () => {
