@@ -32,6 +32,20 @@ const truncate = (s, max = 230) => {
   return t.slice(0, max - 1).replace(/\s+\S*$/, '') + '…';
 };
 
+const VER_RE = /(?:\bv(?:ersion)?\.?\s*|patch\s+|update\s+|\[v?)(\d+\.\d+(?:\.\d+){0,2}[a-z]?)(?:\]|\b)/i;
+
+function fmtDateVi(val) {
+  if (!val) return '';
+  if (typeof val === 'number' && val > 0) {
+    const dt = new Date(val * 1000);
+    return `${String(dt.getUTCDate()).padStart(2, '0')}/${String(dt.getUTCMonth() + 1).padStart(2, '0')}/${dt.getUTCFullYear()}`;
+  }
+  const s = String(val).trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  return s;
+}
+
 const LANG_VI = {
   'english': 'Anh', 'en': 'Anh',
   'japanese': 'Nhật', 'ja': 'Nhật',
@@ -450,6 +464,38 @@ export async function onRequestGet({ request, env }) {
         developer = best.developers.map((d) => d.name).filter(Boolean).slice(0, 2).join(', ');
       }
       if (!releaseDate && best.released) releaseDate = String(best.released);
+      if (!gameVersion && best.id) {
+        try {
+          const rRes = await fetch('https://api.vndb.org/kana/release', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'User-Agent': headers['User-Agent'] },
+            body: JSON.stringify({
+              filters: ['vn', '=', ['id', '=', best.id]],
+              fields: 'title,released',
+              sort: 'released',
+              reverse: true,
+              results: 6
+            })
+          });
+          if (rRes.ok) {
+            const rd = await rRes.json();
+            const rels = (rd && Array.isArray(rd.results)) ? rd.results : [];
+            let foundVer = '';
+            let latestDate = '';
+            for (const rl of rels) {
+              if (!latestDate && rl.released && rl.released !== 'TBA') latestDate = fmtDateVi(rl.released);
+              if (!foundVer && rl.title) {
+                const vm = String(rl.title).match(VER_RE);
+                if (vm) foundVer = 'v' + vm[1];
+              }
+              if (foundVer && latestDate) break;
+            }
+            if (foundVer && latestDate) gameVersion = `${foundVer} · Cập nhật ${latestDate}`;
+            else if (foundVer) gameVersion = foundVer;
+            else if (latestDate) gameVersion = `Cập nhật ${latestDate}`;
+          }
+        } catch (_) {}
+      }
       if (!gameVersion && typeof best.devstatus === 'number') {
         gameVersion = best.devstatus === 0 ? 'Bản đầy đủ' : best.devstatus === 1 ? 'Đang phát triển' : 'Tạm dừng';
       }
@@ -514,10 +560,11 @@ export async function onRequestGet({ request, env }) {
     }
 
     if (!screenshots.length && appId) {
-      const [ar, spyRes, cmdRes] = await Promise.all([
+      const [ar, spyRes, cmdRes, newsRes] = await Promise.all([
         fetch(`https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&l=english`, { headers }).catch(() => null),
         fetch(`https://steamspy.com/api.php?request=appdetails&appid=${encodeURIComponent(appId)}`, { headers }).catch(() => null),
-        fetch(`https://api.steamcmd.net/v1/info/${encodeURIComponent(appId)}`, { headers }).catch(() => null)
+        fetch(`https://api.steamcmd.net/v1/info/${encodeURIComponent(appId)}`, { headers }).catch(() => null),
+        fetch(`https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${encodeURIComponent(appId)}&count=10&maxlength=260&feeds=steam_community_announcements`, { headers }).catch(() => null)
       ]);
 
       let data = null;
@@ -606,22 +653,38 @@ export async function onRequestGet({ request, env }) {
         try {
           const cd = await cmdRes.json();
           cmdApp = cd && cd.data && cd.data[appId] ? cd.data[appId] : null;
+          let latestDate = '';
+          let foundVer = '';
           if (cmdApp) {
             addSrc('SteamCMD');
             const pub = cmdApp.depots && cmdApp.depots.branches && cmdApp.depots.branches.public;
-            if (pub && pub.buildid) {
+            if (pub) {
               const ts = Number(pub.timeupdated || pub.timebuildupdated || 0);
-              let dtStr = '';
-              if (ts > 0) {
-                const dt = new Date(ts * 1000);
-                const dd = String(dt.getUTCDate()).padStart(2, '0');
-                const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
-                dtStr = ` (${dd}/${mm}/${dt.getUTCFullYear()})`;
+              if (ts > 0) latestDate = fmtDateVi(ts);
+              if (pub.description) {
+                const dm = String(pub.description).match(VER_RE);
+                if (dm) foundVer = 'v' + dm[1];
               }
-              const descVer = (pub.description && /v?\d+\.\d+/i.test(pub.description)) ? `${pub.description.trim()} · ` : '';
-              gameVersion = `${descVer}Build ${pub.buildid}${dtStr}`;
             }
           }
+          if (newsRes && newsRes.ok) {
+            try {
+              const nd = await newsRes.json();
+              const nItems = (nd && nd.appnews && Array.isArray(nd.appnews.newsitems)) ? nd.appnews.newsitems : [];
+              for (const ni of nItems) {
+                const txt = `${ni.title || ''} ${ni.contents || ''}`;
+                const vm = txt.match(VER_RE);
+                if (vm) {
+                  foundVer = 'v' + vm[1];
+                  if (!latestDate && ni.date) latestDate = fmtDateVi(Number(ni.date));
+                  break;
+                }
+              }
+            } catch (_) {}
+          }
+          if (foundVer && latestDate) gameVersion = `${foundVer} · Cập nhật ${latestDate}`;
+          else if (foundVer) gameVersion = foundVer;
+          else if (latestDate) gameVersion = `Cập nhật ${latestDate}`;
         } catch (_) {}
       }
 
