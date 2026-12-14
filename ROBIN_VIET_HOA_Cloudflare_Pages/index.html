@@ -645,10 +645,17 @@
 
         <div><label class="block text-xs font-semibold text-muted mb-1">Hướng dẫn cài (mỗi bước 1 dòng)</label><textarea id="editInstallSteps" rows="3" class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white"></textarea></div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div><label class="block text-xs font-semibold text-muted mb-1">Link Cloudflare R2</label><input id="editLinkR2" type="text" placeholder="https://..." class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
-          <div><label class="block text-xs font-semibold text-muted mb-1">Link Google Drive</label><input id="editLinkDrive" type="text" placeholder="https://..." class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
-          <div><label class="block text-xs font-semibold text-muted mb-1">Link MEGA</label><input id="editLinkMega" type="text" placeholder="https://..." class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
+        <div class="space-y-2.5">
+          <div class="text-xs font-bold text-emerald-300 flex items-center gap-1.5"><span>⬇️ Link tải bản Việt hóa (điền 1 hoặc nhiều server)</span></div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div><label class="block text-xs font-semibold text-amber-300/90 mb-1">Cloudflare R2</label><input id="editLinkR2" type="text" placeholder="https://..." class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
+            <div><label class="block text-xs font-semibold text-emerald-300/90 mb-1">Google Drive</label><input id="editLinkDrive" type="text" placeholder="https://drive.google.com/..." class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
+            <div><label class="block text-xs font-semibold text-sky-300/90 mb-1">Gofile</label><input id="editLinkGofile" type="text" placeholder="https://gofile.io/..." class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div><label class="block text-xs font-semibold text-rose-300/90 mb-1">MEGA</label><input id="editLinkMega" type="text" placeholder="https://mega.nz/..." class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
+            <div><label class="block text-xs font-semibold text-violet-300/90 mb-1">MegaUp</label><input id="editLinkMegaUp" type="text" placeholder="https://megaup.net/..." class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
+          </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-4">
@@ -2488,26 +2495,69 @@
             </div>`}
           </div>`;
       } else if (state.detailTab === 'install') {
+        const dlMirrors = (() => {
+          const lk = (g.links && typeof g.links === 'object') ? g.links : {};
+          const list = [];
+          const pushIf = (url, label, cls, sub) => {
+            const u = String(url || '').trim();
+            if (u && /^https?:\/\//i.test(u)) list.push({ url: u, label, cls, sub });
+          };
+          pushIf(lk.r2, 'Cloudflare R2', 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-400', 'Tốc độ cao');
+          pushIf(lk.drive, 'Google Drive', 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border-emerald-500/40', 'Link chính');
+          pushIf(lk.gofile, 'Gofile', 'bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border-sky-500/40', 'Tải nhanh');
+          pushIf(lk.mega, 'MEGA', 'bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border-rose-500/40', 'Dự phòng');
+          pushIf(lk.megaup, 'MegaUp', 'bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 border-violet-500/40', 'Dự phòng');
+          if (!list.length && g.downloadUrl && /^https?:\/\//i.test(String(g.downloadUrl).trim())) {
+            pushIf(g.downloadUrl, 'Tải Bản Việt Hóa', 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-400', 'Link tải');
+          }
+          return list;
+        })();
+        const stepsList = Array.isArray(g.installSteps) && g.installSteps.filter((s) => String(s || '').trim()).length
+          ? g.installSteps.filter((s) => String(s || '').trim())
+          : null;
         tabBodyHtml = `
           <div class="space-y-5">
-            <div class="gsl-panel p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div class="space-y-1">
-                <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">Bản Việt Hóa Chính Thức</div>
-                <h3 class="text-lg font-extrabold text-white">${escapeHtml(g.title)} (${escapeHtml(g.version || 'v1.0')})</h3>
-                <p class="text-xs text-muted">${escapeHtml(g.updateNote || 'Đã kiểm duyệt chéo & vá đầy đủ font tiếng Việt.')}</p>
+            <div class="gsl-panel p-5 sm:p-6 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                <div class="space-y-1">
+                  <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">Bản Việt Hóa Chính Thức</div>
+                  <h3 class="text-lg font-extrabold text-white">${escapeHtml(g.title)} (${escapeHtml(g.version || 'v1.0')})</h3>
+                  <p class="text-xs text-muted">${escapeHtml(g.updateNote || 'Đã kiểm duyệt chéo & vá đầy đủ font tiếng Việt.')}</p>
+                </div>
+                ${g.steamUrl ? `<a href="${escapeHtml(g.steamUrl)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-xs font-bold text-white flex items-center gap-1.5 shrink-0 self-start"><i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i><span>Trang gốc</span></a>` : ''}
               </div>
-              <div class="flex flex-wrap items-center gap-2 shrink-0">
-                ${g.downloadUrl
-                  ? `<a href="${escapeHtml(g.downloadUrl)}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="btn-accent px-5 py-2.5 rounded-xl text-xs flex items-center gap-2"><i data-lucide="download" class="w-4 h-4"></i><span>Tải Bản Việt Hóa</span></a>`
-                  : `<span class="px-4 py-2.5 rounded-xl bg-[#1b1f27] border border-[#2a303c] text-xs font-semibold text-muted">Đang cập nhật link tải</span>`}
-                ${g.steamUrl ? `<a href="${escapeHtml(g.steamUrl)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2.5 rounded-xl bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-xs font-bold text-white flex items-center gap-1.5"><i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i><span>Trang gốc</span></a>` : ''}
+              <div class="pt-3 border-t border-[#1e232e] space-y-2.5">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <i data-lucide="download-cloud" class="w-3.5 h-3.5 text-emerald-400"></i>
+                  <span>Chọn server tải bản Việt hóa ${dlMirrors.length ? `(${dlMirrors.length} link sẵn sàng)` : ''}</span>
+                </div>
+                ${dlMirrors.length ? `
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    ${dlMirrors.map((m) => `
+                      <a href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="px-4 py-2.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-2 transition shadow-sm ${m.cls}">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>${escapeHtml(m.label)}</span>
+                        <span class="text-[10px] opacity-80 font-semibold">· ${escapeHtml(m.sub)}</span>
+                      </a>`).join('')}
+                  </div>` : `
+                  <div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1b1f27] border border-[#2a303c] text-xs font-semibold text-muted">
+                    <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                    <span>Đang cập nhật link tải</span>
+                  </div>`}
               </div>
             </div>
 
-            <div class="gsl-panel p-5 sm:p-6 space-y-3">
+            <div class="gsl-panel p-5 sm:p-6 space-y-3.5">
               <div class="text-base font-extrabold text-white flex items-center gap-2"><i data-lucide="wrench" class="w-4 h-4 text-amber-400"></i><span>Hướng dẫn cài đặt</span></div>
+              ${g.installPath ? `
+                <div class="px-3.5 py-2.5 rounded-xl bg-[#0e1117] border border-[#232936] flex flex-wrap items-center gap-2 text-xs">
+                  <span class="text-muted font-semibold">📁 Đường dẫn cài đặt:</span>
+                  <code class="text-amber-300 font-mono font-bold break-all">${escapeHtml(g.installPath)}</code>
+                </div>` : ''}
               <div class="text-sm text-slate-200/90 leading-relaxed space-y-2.5">
-                ${formatRichText(g.installGuide || '1. Tải và giải nén gói Việt hóa.\n2. Chép toàn bộ thư mục giải nén vào thư mục cài đặt gốc của game (chọn ghi đè nếu được hỏi).\n3. Khởi động game và trải nghiệm tiếng Việt đầy đủ.')}
+                ${stepsList
+                  ? `<ol class="space-y-2 list-none">${stepsList.map((st, idx) => `<li class="flex items-start gap-2.5"><span class="w-5 h-5 rounded-md bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span><span>${escapeHtml(st)}</span></li>`).join('')}</ol>`
+                  : formatRichText(g.installGuide || '1. Tải và giải nén gói Việt hóa.\n2. Chép toàn bộ thư mục giải nén vào thư mục cài đặt gốc của game (chọn ghi đè nếu được hỏi).\n3. Khởi động game và trải nghiệm tiếng Việt đầy đủ.')}
               </div>
             </div>
           </div>`;
@@ -2787,7 +2837,13 @@
                     <!-- Dev & Patch Links Pill Row -->
                     <div class="flex flex-wrap items-center gap-2 pt-1">
                       <span class="text-xs font-semibold text-muted mr-1">Liên kết:</span>
-                      ${g.downloadUrl ? `<a href="${escapeHtml(g.downloadUrl)}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>Tải Patch</span></a>` : ''}
+                      ${(() => {
+                        const lk = (g.links && typeof g.links === 'object') ? g.links : {};
+                        const urls = [lk.r2, lk.drive, lk.gofile, lk.mega, lk.megaup, g.downloadUrl].map((u) => String(u || '').trim()).filter((u) => /^https?:\/\//i.test(u));
+                        if (!urls.length) return '';
+                        if (urls.length === 1) return `<a href="${escapeHtml(urls[0])}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>Tải Patch</span></a>`;
+                        return `<button type="button" data-detail-tab="install" class="px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>Tải Patch (${urls.length} link)</span></button>`;
+                      })()}
                       ${g.steamUrl ? `<a href="${escapeHtml(g.steamUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-xs font-semibold text-white flex items-center gap-1.5"><i data-lucide="shopping-bag" class="w-3.5 h-3.5 text-sky-400"></i><span>Steam / Store</span></a>` : ''}
                       ${hasVideo ? `<button type="button" data-detail-video-toggle="1" class="px-3 py-1.5 rounded-full bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-xs font-semibold text-white flex items-center gap-1.5"><i data-lucide="play" class="w-3.5 h-3.5 text-rose-400"></i><span>Xem Trailer</span></button>` : ''}
                       <button type="button" data-nav="donate" class="px-3 py-1.5 rounded-full bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-xs font-semibold text-amber-400 flex items-center gap-1.5"><i data-lucide="coffee" class="w-3.5 h-3.5"></i><span>Ủng hộ ROBIN</span></button>
@@ -3501,7 +3557,7 @@
         featured: true, status: 'free', version: 'v1.0', score: '90', progress: 100, platform: 'Steam', engine: 'UE5',
         releaseDate: new Date().toLocaleDateString('vi-VN').slice(0, 5), downloads: 0, views: 0, fileSize: '-- MB',
         genres: ['RPG'], cover: '', videoUrl: '', summary: '', updateNote: '', installPath: '', steamUrl: '',
-        installSteps: [''], links: { r2: '', drive: '', mega: '' }, screenshots: []
+        installSteps: [''], links: { r2: '', drive: '', gofile: '', mega: '', megaup: '' }, screenshots: []
       } : state.games.find((g) => g.id === gameId);
       if (!game) return;
       document.getElementById('gameEditorHeading').textContent = isNew ? 'Thêm Game Mới' : 'Chỉnh Sửa Thông Tin Game';
@@ -3550,7 +3606,9 @@
       document.getElementById('editInstallSteps').value = (game.installSteps || []).join('\n');
       document.getElementById('editLinkR2').value = (game.links && game.links.r2) || '';
       document.getElementById('editLinkDrive').value = (game.links && game.links.drive) || '';
+      if (document.getElementById('editLinkGofile')) document.getElementById('editLinkGofile').value = (game.links && game.links.gofile) || '';
       document.getElementById('editLinkMega').value = (game.links && game.links.mega) || '';
+      if (document.getElementById('editLinkMegaUp')) document.getElementById('editLinkMegaUp').value = (game.links && game.links.megaup) || '';
       document.getElementById('editFeatured').checked = !!game.featured;
       const _nsfwCb = document.getElementById('editIsNsfw');
       if (_nsfwCb) _nsfwCb.checked = isGameNsfw(game);
@@ -5486,7 +5544,14 @@
           installPath: document.getElementById('editInstallPath').value.trim(),
           steamUrl: document.getElementById('editSteamUrl').value.trim(),
           installSteps: steps.length ? steps : ['Giải nén và chép vào thư mục game'],
-          links: { r2: document.getElementById('editLinkR2').value.trim(), drive: document.getElementById('editLinkDrive').value.trim(), mega: document.getElementById('editLinkMega').value.trim() },
+          links: {
+            r2: document.getElementById('editLinkR2').value.trim(),
+            drive: document.getElementById('editLinkDrive').value.trim(),
+            gofile: document.getElementById('editLinkGofile') ? document.getElementById('editLinkGofile').value.trim() : '',
+            mega: document.getElementById('editLinkMega').value.trim(),
+            megaup: document.getElementById('editLinkMegaUp') ? document.getElementById('editLinkMegaUp').value.trim() : ''
+          },
+          downloadUrl: (document.getElementById('editLinkR2').value.trim() || document.getElementById('editLinkDrive').value.trim() || (document.getElementById('editLinkGofile') ? document.getElementById('editLinkGofile').value.trim() : '') || document.getElementById('editLinkMega').value.trim() || (document.getElementById('editLinkMegaUp') ? document.getElementById('editLinkMegaUp').value.trim() : '')),
           featured: document.getElementById('editFeatured').checked,
           isNsfw: !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked)
         };
