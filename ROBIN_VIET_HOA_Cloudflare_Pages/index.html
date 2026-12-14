@@ -656,6 +656,12 @@
           <div><label class="block text-xs font-semibold text-muted mb-1">Nhóm / Người dịch</label><input id="editTranslator" type="text" class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
         </div>
 
+        <div>
+          <label class="block text-xs font-semibold text-emerald-300 mb-1">Nhãn góc thẻ game (để trống mặc định: ĐÃ VIỆT HÓA)</label>
+          <input id="editBadgeText" type="text" placeholder="VD: ĐÃ VIỆT HÓA + FIX FONT, ĐÃ VIỆT HÓA + FULL MOD, ĐÃ VIỆT HÓA + FIX CRASH..."
+            class="w-full bg-surface-2 border border-emerald-500/35 focus:border-emerald-400 focus:outline-none rounded-lg px-2.5 py-2 text-xs text-white placeholder:text-slate-500" />
+        </div>
+
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
           <div><label class="block text-xs font-semibold text-muted mb-1">Phiên bản</label><input id="editVersion" type="text" class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
           <div>
@@ -2507,9 +2513,12 @@
       const canEdit = state.editMode && !IS_LOCKED_PUBLIC;
       const rStats = getGameRatingStats(g.id);
       const saved = getLibEntry(g.id);
-      const statusPill = (g.status || '').toLowerCase().includes('cập nhật')
-        ? `<span class="gsl-badge-update">CẬP NHẬT</span>`
-        : `<span class="gsl-badge-active">ĐÃ VIỆT HÓA</span>`;
+      const customBadge = (g.badgeText || '').trim();
+      const statusPill = customBadge
+        ? `<span class="gsl-badge-active">${escapeHtml(customBadge)}</span>`
+        : ((g.status || '').toLowerCase().includes('cập nhật')
+            ? `<span class="gsl-badge-update">CẬP NHẬT</span>`
+            : `<span class="gsl-badge-active">ĐÃ VIỆT HÓA</span>`);
       const ratingHtml = rStats.count > 0
         ? `<span class="text-amber-400 font-bold">★ ${Number(rStats.avg).toFixed(1)}</span> <span class="text-muted">(${rStats.count})</span>`
         : `<span class="text-amber-400 font-bold">★ ${escapeHtml(g.rating || '4.9')}</span>`;
@@ -2567,7 +2576,7 @@
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <h3 class="text-sm font-bold text-white truncate">${escapeHtml(g.title)}</h3>
-              <span class="gsl-badge-active">ĐÃ VIỆT HÓA</span>
+              <span class="gsl-badge-active">${escapeHtml((g.badgeText || '').trim() || 'ĐÃ VIỆT HÓA')}</span>
               <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-surface-2 border border-subtle text-slate-300">${escapeHtml(g.version || 'v1.0')}</span>
               <span class="text-[11px] text-muted">${escapeHtml(g.engine || 'PC')}</span>
             </div>
@@ -5052,6 +5061,7 @@
       document.getElementById('editTranslator').value = game.translator || 'ROBIN VIỆT HÓA';
       document.getElementById('editVersion').value = game.version || 'v1.0';
       document.getElementById('editStatus').value = game.status || 'free';
+      const _bgInp = document.getElementById('editBadgeText'); if (_bgInp) _bgInp.value = game.badgeText || '';
       document.getElementById('editEngine').value = game.engine || 'UE5';
       document.getElementById('editScore').value = game.score || '';
       const _stSel = document.getElementById('editScoreType');
@@ -7266,6 +7276,7 @@
           translator: document.getElementById('editTranslator').value.trim() || 'ROBIN VIỆT HÓA',
           version: document.getElementById('editVersion').value.trim() || 'v1.0',
           status: document.getElementById('editStatus').value,
+          badgeText: document.getElementById('editBadgeText') ? document.getElementById('editBadgeText').value.trim() : '',
           engine: document.getElementById('editEngine').value,
           score: document.getElementById('editScore').value.trim(),
           scoreType: document.getElementById('editScoreType') ? document.getElementById('editScoreType').value : 'auto',
