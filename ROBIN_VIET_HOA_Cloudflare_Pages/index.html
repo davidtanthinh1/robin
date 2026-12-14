@@ -253,6 +253,13 @@
       padding-bottom: max(6px, env(safe-area-inset-bottom, 6px));
     }
     .mob-nav-active { color: var(--accent) !important; background-color: rgba(245, 158, 11, 0.12) !important; }
+  
+    .discord-emote-inline { display: inline-flex; align-items: center; vertical-align: -0.35em; width: 28px; height: 28px; margin: 0 2px; transition: transform .15s ease; }
+    .discord-emote-inline:hover { transform: scale(1.22); }
+    .discord-emote-jumbo .discord-emote-inline { width: 44px; height: 44px; vertical-align: middle; margin: 2px 3px; }
+    .discord-emote-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); transition: transform .12s ease, background .12s ease, border-color .12s ease; cursor: pointer; }
+    .discord-emote-btn:hover { transform: scale(1.14); background: rgba(88,101,242,0.22); border-color: rgba(129,140,248,0.55); }
+    .discord-emote-btn svg, .discord-emote-inline svg { width: 100%; height: 100%; display: block; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-amber-500/30 selection:text-white">
@@ -2968,6 +2975,140 @@
       `).join('');
     }
 
+    const DISCORD_MEME_EMOTES = [
+      {
+        code: ':pepe_laugh:',
+        name: 'Pepe Cười Lăn (KEKW)',
+        svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="#5da946" stroke="#223b1a" stroke-width="2.5"/><ellipse cx="22" cy="24" rx="8" ry="6" fill="#fff" stroke="#223b1a" stroke-width="2"/><ellipse cx="42" cy="24" rx="8" ry="6" fill="#fff" stroke="#223b1a" stroke-width="2"/><path d="M16 24q6-6 12 0M36 24q6-6 12 0" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/><path d="M18 37c4 10 24 10 28 0-6 2-22 2-28 0z" fill="#c94a4a" stroke="#223b1a" stroke-width="2"/><path d="M12 29c-4 5-1 10 2 9s2-6-2-9zM52 29c4 5 1 10-2 9s-2-6 2-9z" fill="#38bdf8"/></svg>'
+      },
+      {
+        code: ':pepe_cry:',
+        name: 'Pepe Khóc Ròng (Sadge)',
+        svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="#5da946" stroke="#223b1a" stroke-width="2.5"/><ellipse cx="22" cy="27" rx="8" ry="6" fill="#fff" stroke="#223b1a" stroke-width="2"/><ellipse cx="42" cy="27" rx="8" ry="6" fill="#fff" stroke="#223b1a" stroke-width="2"/><circle cx="23" cy="28" r="3" fill="#111"/><circle cx="41" cy="28" r="3" fill="#111"/><path d="M15 21l13 4M49 21l-13 4" stroke="#223b1a" stroke-width="2.5" stroke-linecap="round"/><path d="M22 45q10-7 20 0" fill="none" stroke="#b93e3e" stroke-width="3.5" stroke-linecap="round"/><path d="M18 33c-3 6-1 14 2 14s3-8-2-14zM46 33c3 6 1 14-2 14s-3-8 2-14z" fill="#38bdf8"/></svg>'
+      },
+      {
+        code: ':pepe_cool:',
+        name: 'Pepe Ngầu Lòi (EZ)',
+        svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="#5da946" stroke="#223b1a" stroke-width="2.5"/><rect x="11" y="21" width="19" height="10" rx="3" fill="#111827" stroke="#f59e0b" stroke-width="2"/><rect x="34" y="21" width="19" height="10" rx="3" fill="#111827" stroke="#f59e0b" stroke-width="2"/><path d="M30 25h4" stroke="#f59e0b" stroke-width="2.5"/><path d="M15 24l4 4M38 24l4 4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M22 42q10 6 20-1" fill="none" stroke="#c94a4a" stroke-width="3.5" stroke-linecap="round"/></svg>'
+      },
+      {
+        code: ':pepe_clown:',
+        name: 'Pepe Chú Hề (Clown)',
+        svg: '<svg viewBox="0 0 64 64"><path d="M10 24c0-10 8-14 14-10 3-6 13-6 16 0 6-4 14 0 14 10" fill="#ef4444"/><circle cx="32" cy="36" r="22" fill="#f8fafc" stroke="#334155" stroke-width="2.2"/><circle cx="23" cy="31" r="4" fill="#111"/><circle cx="41" cy="31" r="4" fill="#111"/><circle cx="32" cy="38" r="5.5" fill="#ef4444"/><path d="M20 46q12 8 24 0" fill="none" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round"/></svg>'
+      },
+      {
+        code: ':pepe_sus:',
+        name: 'Pepe Lườm Nghi Ngờ (Sus)',
+        svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="#5da946" stroke="#223b1a" stroke-width="2.5"/><rect x="14" y="23" width="15" height="7" rx="3" fill="#fff" stroke="#223b1a" stroke-width="2"/><rect x="35" y="23" width="15" height="7" rx="3" fill="#fff" stroke="#223b1a" stroke-width="2"/><circle cx="25" cy="26.5" r="2.6" fill="#111"/><circle cx="46" cy="26.5" r="2.6" fill="#111"/><path d="M22 43h20" stroke="#b93e3e" stroke-width="3.5" stroke-linecap="round"/><path d="M47 13c2 4 4 7 0 9s-4-5 0-9z" fill="#38bdf8"/></svg>'
+      },
+      {
+        code: ':pepe_love:',
+        name: 'Pepe Thả Tim (PeepoLove)',
+        svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="23" fill="#5da946" stroke="#223b1a" stroke-width="2.5"/><path d="M17 25c0-3 4-4 5-1 1-3 5-2 5 1 0 4-5 7-5 7s-5-3-5-7zM37 25c0-3 4-4 5-1 1-3 5-2 5 1 0 4-5 7-5 7s-5-3-5-7z" fill="#f43f5e"/><path d="M23 42q9 6 18 0" fill="none" stroke="#c94a4a" stroke-width="3.2" stroke-linecap="round"/><circle cx="17" cy="37" r="3.5" fill="#fb7185" opacity=".55"/><circle cx="47" cy="37" r="3.5" fill="#fb7185" opacity=".55"/></svg>'
+      },
+      {
+        code: ':pepe_wow:',
+        name: 'Pepe Há Hốc Mồm (POGGERS)',
+        svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="#5da946" stroke="#223b1a" stroke-width="2.5"/><circle cx="22" cy="24" r="7" fill="#fff" stroke="#223b1a" stroke-width="2"/><circle cx="42" cy="24" r="7" fill="#fff" stroke="#223b1a" stroke-width="2"/><circle cx="22" cy="24" r="2.8" fill="#111"/><circle cx="42" cy="24" r="2.8" fill="#111"/><ellipse cx="32" cy="43" rx="8" ry="10" fill="#991b1b" stroke="#223b1a" stroke-width="2.2"/></svg>'
+      },
+      {
+        code: ':pepe_rage:',
+        name: 'Pepe Cay Cú (REEE)',
+        svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="24" fill="#dc2626" stroke="#450a0a" stroke-width="2.5"/><path d="M15 21l12 6M49 21l-12 6" stroke="#111" stroke-width="3.5" stroke-linecap="round"/><circle cx="22" cy="29" r="3.2" fill="#fef08a"/><circle cx="42" cy="29" r="3.2" fill="#fef08a"/><path d="M19 46c3-7 23-7 26 0z" fill="#450a0a" stroke="#fef08a" stroke-width="1.5"/></svg>'
+      },
+      {
+        code: ':pepe_copium:',
+        name: 'Pepe Hít Oxy (Copium)',
+        svg: '<svg viewBox="0 0 64 64"><circle cx="30" cy="34" r="22" fill="#5da946" stroke="#223b1a" stroke-width="2.5"/><ellipse cx="22" cy="25" rx="6" ry="5" fill="#fff" stroke="#223b1a" stroke-width="2"/><ellipse cx="38" cy="25" rx="6" ry="5" fill="#fff" stroke="#223b1a" stroke-width="2"/><circle cx="22" cy="26" r="2.2" fill="#111"/><circle cx="38" cy="26" r="2.2" fill="#111"/><path d="M22 36h16l4 10H18z" fill="#38bdf8" opacity=".8" stroke="#0284c7" stroke-width="2"/><rect x="47" y="22" width="11" height="26" rx="4" fill="#10b981" stroke="#064e3b" stroke-width="2"/><path d="M38 41c6 2 10 0 11-5" fill="none" stroke="#bae6fd" stroke-width="2.5"/></svg>'
+      },
+      {
+        code: ':pepe_rip:',
+        name: 'Đăng Xuất (RIP)',
+        svg: '<svg viewBox="0 0 64 64"><path d="M16 56V26a16 16 0 0 1 32 0v30z" fill="#64748b" stroke="#1e293b" stroke-width="2.5"/><rect x="10" y="52" width="44" height="6" rx="2" fill="#475569"/><text x="32" y="37" text-anchor="middle" fill="#f8fafc" font-size="14" font-weight="900" font-family="sans-serif">R.I.P</text></svg>'
+      },
+      {
+        code: ':cat_huh:',
+        name: 'Mèo Huh? Ngơ Ngác',
+        svg: '<svg viewBox="0 0 64 64"><path d="M14 26L10 10l14 8h16l14-8-4 16a20 20 0 1 1-36 0z" fill="#cbd5e1" stroke="#334155" stroke-width="2.2"/><circle cx="24" cy="34" r="4.5" fill="#111"/><circle cx="40" cy="34" r="4.5" fill="#111"/><circle cx="22.5" cy="32.5" r="1.5" fill="#fff"/><circle cx="38.5" cy="32.5" r="1.5" fill="#fff"/><polygon points="32,39 29,42 35,42" fill="#fb7185"/><text x="50" y="20" fill="#fbbf24" font-size="16" font-weight="900">?</text></svg>'
+      },
+      {
+        code: ':cat_cry:',
+        name: 'Mèo Khóc Giơ Ngón Cái',
+        svg: '<svg viewBox="0 0 64 64"><path d="M14 25L11 11l13 7h16l13-7-3 14a19 19 0 1 1-36 0z" fill="#fcd34d" stroke="#78350f" stroke-width="2.2"/><circle cx="24" cy="33" r="4.2" fill="#111"/><circle cx="40" cy="33" r="4.2" fill="#111"/><circle cx="22.5" cy="31.5" r="1.8" fill="#fff"/><circle cx="38.5" cy="31.5" r="1.8" fill="#fff"/><path d="M20 38c-2 5 0 10 2 10s2-5-2-10zM44 38c2 5 0 10-2 10s-2-5 2-10z" fill="#38bdf8"/><text x="45" y="56" font-size="18">👍</text></svg>'
+      },
+      {
+        code: ':doge_bonk:',
+        name: 'Chó Shiba BONK!',
+        svg: '<svg viewBox="0 0 64 64"><circle cx="28" cy="38" r="19" fill="#f59e0b" stroke="#78350f" stroke-width="2.2"/><path d="M14 24l4-12 8 9M42 24l-4-12-8 9" fill="#f59e0b" stroke="#78350f" stroke-width="2"/><circle cx="22" cy="35" r="2.5" fill="#111"/><circle cx="34" cy="35" r="2.5" fill="#111"/><ellipse cx="28" cy="43" rx="7" ry="5" fill="#fef3c7"/><circle cx="28" cy="41" r="2.4" fill="#111"/><rect x="40" y="10" width="8" height="28" rx="3" transform="rotate(28 44 24)" fill="#b45309" stroke="#451a03" stroke-width="2"/><text x="36" y="17" fill="#ef4444" font-size="11" font-weight="900">BONK</text></svg>'
+      },
+      {
+        code: ':stonks:',
+        name: 'Stonks Quá Đỉnh',
+        svg: '<svg viewBox="0 0 64 64"><rect x="4" y="8" width="56" height="48" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="2.5"/><polyline points="10,44 24,34 33,39 52,18" fill="none" stroke="#10b981" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="42,18 52,18 52,28" fill="none" stroke="#10b981" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><text x="32" y="52" text-anchor="middle" fill="#34d399" font-size="10" font-weight="900" font-family="sans-serif">STONKS</text></svg>'
+      },
+      {
+        code: ':gigachad:',
+        name: 'GigaChad / Tượng Đá',
+        svg: '<svg viewBox="0 0 64 64"><path d="M22 10h20l6 14-3 18-6 14H25l-6-14-3-18z" fill="#94a3b8" stroke="#1e293b" stroke-width="2.5"/><path d="M21 25h9M34 25h9" stroke="#1e293b" stroke-width="3.2" stroke-linecap="round"/><path d="M32 25v14h5" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/><path d="M25 46h14" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/></svg>'
+      },
+      {
+        code: ':skull_dead:',
+        name: 'Cười Chết (Dead)',
+        svg: '<svg viewBox="0 0 64 64"><path d="M14 30a18 18 0 0 1 36 0c0 8-4 13-7 16v7H21v-7c-3-3-7-8-7-16z" fill="#f8fafc" stroke="#334155" stroke-width="2.5"/><circle cx="24" cy="31" r="5" fill="#0f172a"/><circle cx="40" cy="31" r="5" fill="#0f172a"/><polygon points="32,37 29,42 35,42" fill="#0f172a"/><path d="M26 48v5M32 48v5M38 48v5" stroke="#334155" stroke-width="2.2"/></svg>'
+      }
+    ];
+    const DISCORD_FUNNY_EMOJIS = ['🤣', '😭', '💀', '🤡', '🗿', '🔥', '👑', '💯', '🫡', '🤝', '🫠', '🫣', '😤', '🤯', '🥵', '🥶', '😈', '👀', '🙈', '💩', '🐸', '🍿', '🎮', '❤️‍🔥'];
+    const DISCORD_EMOTE_MAP = Object.fromEntries(DISCORD_MEME_EMOTES.map((e) => [e.code, e]));
+
+    function formatCommentWithEmotes(rawText) {
+      const text = String(rawText || '');
+      const stripped = text.replace(/:[a-z0-9_]+:/gi, (m) => (DISCORD_EMOTE_MAP[m.toLowerCase()] ? '' : m)).trim();
+      const hasEmote = /:[a-z0-9_]+:/i.test(text) && Array.from(text.matchAll(/:[a-z0-9_]+:/gi)).some((m) => !!DISCORD_EMOTE_MAP[m[0].toLowerCase()]);
+      const escaped = escapeHtml(text);
+      const html = escaped.replace(/:[a-z0-9_]+:/gi, (m) => {
+        const em = DISCORD_EMOTE_MAP[m.toLowerCase()];
+        if (!em) return m;
+        return `<span class="discord-emote-inline" title="${escapeHtml(em.name)} (${escapeHtml(em.code)})">${em.svg}</span>`;
+      });
+      return (hasEmote && !stripped) ? `<span class="discord-emote-jumbo inline-flex flex-wrap items-center">${html}</span>` : html;
+    }
+
+    function renderDiscordEmotePickerHtml() {
+      const quickCodes = [':pepe_laugh:', ':pepe_cry:', ':pepe_cool:', ':pepe_clown:', ':doge_bonk:', ':cat_huh:'];
+      return `
+        <div class="space-y-2" data-emote-picker-wrap="1">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-toggle-emote-tray="1" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#5865F2]/20 hover:bg-[#5865F2]/35 border border-[#5865F2]/45 text-[11px] font-extrabold text-indigo-200 transition-colors">
+              <span>🐸</span><span>Emote Discord</span>
+            </button>
+            <div class="flex items-center gap-1 flex-wrap">
+              ${quickCodes.map((code) => {
+                const em = DISCORD_EMOTE_MAP[code];
+                return em ? `<button type="button" data-insert-emote="${em.code}" title="${escapeHtml(em.name)}" class="w-7 h-7 p-1 rounded-lg bg-surface hover:bg-[#5865F2]/25 border border-subtle hover:border-indigo-400/50 transition-transform hover:scale-110">${em.svg}</button>` : '';
+              }).join('')}
+            </div>
+          </div>
+          <div data-emote-tray="1" class="hidden bg-[#1e1f22] border border-[#3f4147] rounded-xl p-3 space-y-2.5 shadow-xl">
+            <div>
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-300 mb-1.5">🐸 Bộ Biểu Tượng Discord Hài (Bấm để chèn)</div>
+              <div class="grid grid-cols-8 sm:grid-cols-8 gap-1.5">
+                ${DISCORD_MEME_EMOTES.map((em) => `
+                  <button type="button" data-insert-emote="${em.code}" title="${escapeHtml(em.name)}" class="discord-emote-btn p-1">${em.svg}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="pt-2 border-t border-white/10">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">🤣 Emoji Hài &amp; Reaction</div>
+              <div class="flex flex-wrap gap-1">
+                ${DISCORD_FUNNY_EMOJIS.map((ej) => `
+                  <button type="button" data-insert-emote="${ej}" class="w-8 h-8 rounded-lg hover:bg-white/10 text-base flex items-center justify-center transition-transform hover:scale-115 cursor-pointer">${ej}</button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
     function renderCommentsSection(targetKey) {
       const isGame = targetKey.startsWith('game:');
       const gameId = isGame ? targetKey.slice(5) : '';
@@ -3023,6 +3164,7 @@
             </div>
             <textarea name="content" rows="3" maxlength="800" required placeholder="${isGame ? 'Chia sẻ cảm nhận về game, chất lượng bản Việt hóa hoặc hỏi cách cài đặt...' : 'Chia sẻ cảm nhận hoặc góp ý về bài viết...'}"
               class="w-full bg-surface border border-subtle focus:border-amber-400/60 focus:outline-none rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 resize-y"></textarea>
+            ${renderDiscordEmotePickerHtml()}
             ${isGame ? `
               <div class="pt-1 pb-0.5 space-y-2 border-t border-subtle/60">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Đánh giá chi tiết từng mục (chạm sao để chấm):</div>
@@ -3081,6 +3223,7 @@
 
                     <textarea name="content" rows="2" maxlength="600" required placeholder="Nhập nội dung phản hồi cho @${escapeHtml(replyToName)}..."
                       class="w-full bg-surface-2 border border-subtle focus:border-amber-400/60 focus:outline-none rounded-lg px-3 py-2 text-xs text-white placeholder:text-slate-500 resize-y"></textarea>
+                    ${renderDiscordEmotePickerHtml()}
                     <div class="flex justify-end">
                       <button type="submit" class="btn-accent px-3.5 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5">
                         <i data-lucide="send" class="w-3 h-3"></i> <span>Gửi phản hồi</span>
@@ -3132,7 +3275,7 @@
                         ${c.categories.audio ? `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[10px] font-semibold text-emerald-300">Âm thanh ${c.categories.audio}★</span>` : ''}
                       </div>
                     ` : ''}
-                    <p class="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line pl-10">${escapeHtml(c.content || '')}</p>
+                    <p class="text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line pl-10">${formatCommentWithEmotes(c.content || '')}</p>
                     ${renderReplyForm(c.id, state.replyingTo && state.replyingTo.parentId === c.id ? state.replyingTo.replyTo : (c.author || 'Khách ẩn danh'))}
                     ${childReplies.length ? `
                       <div class="mt-2.5 ml-6 sm:ml-10 pl-3.5 border-l-2 border-[#2a3140] space-y-2.5">
@@ -3144,7 +3287,7 @@
                             <div class="bg-surface/80 border border-subtle/80 rounded-xl p-3 space-y-1.5">
                               <div class="flex items-center justify-between gap-2">
                                 <div class="flex items-center gap-2 min-w-0">
-                                  <span class="w-6 h-6 rounded-full border flex items-center justify-center text-[10px] font-black shrink-0 ${rTone}">${escapeHtml(rInit)}</span>
+                                  <span class="w-6 h-6 rounded-full border flex items-center justify-center text-[10px] font-black shrink-0 overflow-hidden ${rTone}">${rp.avatar ? renderAvatarInnerHtml(rp.avatar, 'text-xs') : escapeHtml(rInit)}</span>
                                   <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5 text-xs">
                                       <span class="font-extrabold text-white truncate">${escapeHtml(rp.author || 'Khách')}</span>
@@ -3161,7 +3304,7 @@
                                   ${rCanDel ? `<button type="button" data-del-comment="${escapeHtml(rp.id)}" data-comment-key="${escapeHtml(targetKey)}" class="p-1 rounded-md text-muted hover:text-rose-400"><i data-lucide="trash-2" class="w-3 h-3"></i></button>` : ''}
                                 </div>
                               </div>
-                              <p class="text-xs text-slate-200 leading-relaxed whitespace-pre-line pl-8">${escapeHtml(rp.content || '')}</p>
+                              <p class="text-xs text-slate-200 leading-relaxed whitespace-pre-line pl-8">${formatCommentWithEmotes(rp.content || '')}</p>
                             </div>`;
                         }).join('')}
                       </div>
@@ -4496,41 +4639,44 @@
                 })()}
               </div>`).join('')}
           </div>`;
-      } else {
-        // Reviews tab — Histogram + Your Review form synced to KV + Review list
-        tabBodyHtml = `
-          <div class="space-y-5">
-            <div class="flex items-center justify-between">
-              <h2 class="text-lg font-extrabold text-white flex items-center gap-2"><i data-lucide="star" class="w-4 h-4 text-amber-400 fill-amber-400"></i><span>Đánh giá cộng đồng</span></h2>
-              <span class="text-xs text-muted">${commentsList.length} đánh giá</span>
-            </div>
+      }
 
-            <!-- 1-5 Star Histogram -->
-            <div class="gsl-panel p-5 grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-5 items-center">
-              <div class="text-center sm:border-r sm:border-[#232730] sm:pr-5">
-                <div class="text-4xl font-black text-white">${displayRating}</div>
-                <div class="text-amber-400 text-sm mt-1">★★★★★</div>
-                <div class="text-[11px] text-muted mt-1">${commentsList.length || 1} lượt đánh giá</div>
-              </div>
-              <div class="space-y-1.5">
-                ${[5, 4, 3, 2, 1].map((star) => {
-                  const cnt = histCounts[star - 1];
-                  const pct = commentsList.length ? Math.round((cnt / histTotal) * 100) : (star === 5 ? 85 : star === 4 ? 15 : 0);
-                  return `
-                    <div class="flex items-center gap-2.5 text-xs">
-                      <span class="w-8 text-right font-bold text-slate-300">${star} ★</span>
-                      <div class="flex-1 h-2 rounded-full bg-[#1b1f27] overflow-hidden">
-                        <div class="h-full rounded-full bg-amber-400" style="width:${pct}%"></div>
-                      </div>
-                      <span class="w-8 text-muted text-[11px]">${cnt}</span>
-                    </div>`;
-                }).join('')}
-              </div>
-            </div>
+      const reviewsBlockHtml = `
+        <div class="space-y-5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-extrabold text-white flex items-center gap-2"><i data-lucide="star" class="w-4 h-4 text-amber-400 fill-amber-400"></i><span>Đánh giá cộng đồng</span></h2>
+            <span class="text-xs text-muted">${commentsList.length} đánh giá</span>
+          </div>
 
-            <!-- Existing KV-synced comments/reviews section -->
-            ${renderCommentsSection('game:' + g.id)}
-          </div>`;
+          <!-- 1-5 Star Histogram -->
+          <div class="gsl-panel p-5 grid grid-cols-1 sm:grid-cols-[150px_1fr] gap-5 items-center">
+            <div class="text-center sm:border-r sm:border-[#232730] sm:pr-5">
+              <div class="text-4xl font-black text-white">${displayRating}</div>
+              <div class="text-amber-400 text-sm mt-1">★★★★★</div>
+              <div class="text-[11px] text-muted mt-1">${commentsList.length || 1} lượt đánh giá</div>
+            </div>
+            <div class="space-y-1.5">
+              ${[5, 4, 3, 2, 1].map((star) => {
+                const cnt = histCounts[star - 1];
+                const pct = commentsList.length ? Math.round((cnt / histTotal) * 100) : (star === 5 ? 85 : star === 4 ? 15 : 0);
+                return `
+                  <div class="flex items-center gap-2.5 text-xs">
+                    <span class="w-8 text-right font-bold text-slate-300">${star} ★</span>
+                    <div class="flex-1 h-2 rounded-full bg-[#1b1f27] overflow-hidden">
+                      <div class="h-full rounded-full bg-amber-400" style="width:${pct}%"></div>
+                    </div>
+                    <span class="w-8 text-muted text-[11px]">${cnt}</span>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Existing KV-synced comments/reviews section -->
+          ${renderCommentsSection('game:' + g.id)}
+        </div>`;
+
+      if (state.detailTab === 'reviews') {
+        tabBodyHtml = reviewsBlockHtml;
       }
 
       return `
@@ -4717,6 +4863,7 @@
 
               <!-- Active Tab Content -->
               <div id="detailTabContent">${tabBodyHtml}</div>
+              ${state.detailTab !== 'reviews' ? `<div id="detailBottomReviewsSection" class="pt-6 border-t border-[#232730]">${reviewsBlockHtml}</div>` : ''}
             </div>
           </div>
         </div>`;
@@ -7083,6 +7230,29 @@
         return;
       }
 
+      const toggleEmoteBtn = e.target.closest('[data-toggle-emote-tray]');
+      if (toggleEmoteBtn) {
+        const wrap = toggleEmoteBtn.closest('[data-emote-picker-wrap]');
+        const tray = wrap && wrap.querySelector('[data-emote-tray]');
+        if (tray) tray.classList.toggle('hidden');
+        return;
+      }
+      const insertEmoteBtn = e.target.closest('[data-insert-emote]');
+      if (insertEmoteBtn) {
+        const code = insertEmoteBtn.getAttribute('data-insert-emote') || '';
+        const form = insertEmoteBtn.closest('form');
+        const ta = form && form.querySelector('textarea[name="content"]');
+        if (ta && code) {
+          const start = ta.selectionStart ?? ta.value.length;
+          const end = ta.selectionEnd ?? ta.value.length;
+          const insertText = (start > 0 && !/\s$/.test(ta.value.slice(0, start)) ? ' ' : '') + code + ' ';
+          ta.value = ta.value.slice(0, start) + insertText + ta.value.slice(end);
+          const nextPos = start + insertText.length;
+          ta.focus();
+          try { ta.setSelectionRange(nextPos, nextPos); } catch (_) {}
+        }
+        return;
+      }
       const starBtn = e.target.closest('[data-pick-star]');
       if (starBtn) {
         const val = Number(starBtn.getAttribute('data-pick-star')) || 5;
