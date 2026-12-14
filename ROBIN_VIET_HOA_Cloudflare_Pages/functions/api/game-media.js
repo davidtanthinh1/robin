@@ -85,6 +85,28 @@ function extractUrlsFromText(text) {
   return out;
 }
 
+function extractStorageSize(text) {
+  if (!text) return '';
+  const clean = stripHtml(text).replace(/\s+/g, ' ');
+  const patterns = [
+    /(?:storage|hard\s*drive|disk\s*space|hdd|ssd|dung\s*lượng|file\s*size|size)\s*[:\-]?\s*([0-9]+(?:[.,][0-9]+)?\s*(?:TB|GB|MB))/i,
+    /([0-9]+(?:[.,][0-9]+)?\s*(?:TB|GB|MB))\s*(?:available\s*space|free\s*space|hard\s*drive|disk\s*space|storage)/i
+  ];
+  for (const re of patterns) {
+    const m = clean.match(re);
+    if (m && m[1]) return m[1].replace(',', '.').replace(/\s+/g, ' ').toUpperCase();
+  }
+  return '';
+}
+
+function formatBytesSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n <= 0) return '';
+  if (n >= 1024 * 1024 * 1024) return `${(n / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+  if (n >= 1024 * 1024) return `${Math.round(n / (1024 * 1024))} MB`;
+  return '';
+}
+
 function fmtDateVi(val) {
   if (!val) return '';
   if (typeof val === 'number' && val > 0) {
@@ -464,6 +486,7 @@ export async function onRequestGet({ request, env }) {
   let platforms = '';
   let storeUrl = '';
   let gameVersion = '';
+  let storageSize = '';
   const dataSources = [];
   const devLinks = [];
   const seenDevKey = new Set();
@@ -694,7 +717,7 @@ export async function onRequestGet({ request, env }) {
       {
         appId: '', screenshots: screenshots.slice(0, 15), meta: 0, genre, engine: '', isNsfw: true,
         steamReview: '', communityRating: 0,
-        summary, developer, releaseDate, languages, price, platforms: platforms || 'PC', storeUrl, gameVersion, devLinks: devLinks.slice(0, 8), dataSources
+        summary, developer, releaseDate, languages, price, platforms: platforms || 'PC', storeUrl, gameVersion, storageSize: extractStorageSize(body), devLinks: [...devLinks].sort((a, b) => (a.type === 'discord' ? -1 : b.type === 'discord' ? 1 : 0)).slice(0, 8), dataSources
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
@@ -772,6 +795,11 @@ export async function onRequestGet({ request, env }) {
             steamGenres = data.genres.map((g) => g.description);
           }
           if (data.short_description) summary = truncate(stripHtml(data.short_description), 230);
+          if (!storageSize && data.pc_requirements) {
+            const reqMin = typeof data.pc_requirements === 'object' ? (data.pc_requirements.minimum || '') : '';
+            const reqRec = typeof data.pc_requirements === 'object' ? (data.pc_requirements.recommended || '') : '';
+            storageSize = extractStorageSize(reqMin) || extractStorageSize(reqRec) || '';
+          }
           if (Array.isArray(data.developers) && data.developers.length) {
             developer = data.developers.slice(0, 2).join(', ');
           } else if (Array.isArray(data.publishers) && data.publishers.length) {
@@ -832,6 +860,16 @@ export async function onRequestGet({ request, env }) {
           let foundVer = '';
           if (cmdApp) {
             addSrc('SteamCMD');
+            if (!storageSize && cmdApp.depots && typeof cmdApp.depots === 'object') {
+              let maxDepotBytes = 0;
+              for (const [dk, dv] of Object.entries(cmdApp.depots)) {
+                if (/^\d+$/.test(dk) && dv && dv.maxsize) {
+                  const b = Number(dv.maxsize) || 0;
+                  if (b > maxDepotBytes) maxDepotBytes = b;
+                }
+              }
+              if (maxDepotBytes > 50 * 1024 * 1024) storageSize = formatBytesSize(maxDepotBytes);
+            }
             const pub = cmdApp.depots && cmdApp.depots.branches && cmdApp.depots.branches.public;
             if (pub) {
               const ts = Number(pub.timeupdated || pub.timebuildupdated || 0);
@@ -972,6 +1010,7 @@ export async function onRequestGet({ request, env }) {
       platforms,
       storeUrl,
       gameVersion,
+      storageSize,
       devLinks: [...devLinks].sort((a, b) => (a.type === 'discord' ? -1 : b.type === 'discord' ? 1 : 0)).slice(0, 8),
       dataSources
     },

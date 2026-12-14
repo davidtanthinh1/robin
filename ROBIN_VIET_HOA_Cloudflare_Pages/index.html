@@ -499,14 +499,21 @@
       </div>
       <form id="gameEditorForm" class="p-6 overflow-y-auto space-y-4 text-sm">
         <input type="hidden" id="editGameId" />
-        <div class="bg-surface-2 border border-subtle rounded-xl p-4 space-y-3">
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300">Ảnh Bìa 16:9 &amp; Video Trailer Ngắn</label>
-          <div class="flex flex-col sm:flex-row gap-2.5 items-start sm:items-center">
-            <input id="editCoverUrl" type="text" placeholder="Link ảnh bìa hoặc chọn từ máy" class="flex-1 w-full bg-surface border border-subtle rounded-lg px-3 py-2 text-xs text-white" />
-            <label class="btn-accent px-3.5 py-2 rounded-lg text-xs cursor-pointer shrink-0">Chọn ảnh từ máy<input id="editCoverFile" type="file" accept="image/*" class="hidden" /></label>
+        <div id="editCoverZone" class="bg-surface-2 border border-subtle rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-300">Ảnh Bìa 16:9 &amp; Video Trailer Ngắn</label>
+            <span class="text-[11px] text-amber-400/90 font-medium">Mẹo: Copy ảnh trên mạng rồi bấm Ctrl+V trực tiếp vào đây!</span>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+            <div class="relative flex-1">
+              <input id="editCoverUrl" type="text" placeholder="Dán link ảnh, bấm Ctrl+V ảnh vừa copy, hoặc chọn từ máy..." class="w-full bg-surface border border-subtle rounded-lg pl-3 pr-8 py-2 text-xs text-white" />
+              <button id="clearCoverBtn" type="button" title="Xóa ảnh bìa hiện tại" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-400 text-xs font-bold px-1">✕</button>
+            </div>
+            <button id="pasteCoverBtn" type="button" class="px-3 py-2 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-indigo-200 text-xs font-bold shrink-0">📋 Dán ảnh</button>
+            <label class="btn-accent px-3.5 py-2 rounded-lg text-xs cursor-pointer shrink-0 text-center">Chọn ảnh từ máy<input id="editCoverFile" type="file" accept="image/*" class="hidden" /></label>
           </div>
           <input id="editVideoUrl" type="text" placeholder="Link Video MP4 / WebM / YouTube (tùy chọn để phát trên trang chi tiết)" class="w-full bg-surface border border-subtle rounded-lg px-3 py-2 text-xs text-white" />
-          <div id="editCoverPreviewWrap" class="hidden"><img id="editCoverPreview" src="" alt="Preview" class="h-24 w-auto rounded-lg border border-subtle object-cover" /></div>
+          <div id="editCoverPreviewWrap" class="hidden"><img id="editCoverPreview" src="" alt="Preview" class="h-28 w-auto rounded-lg border border-subtle object-cover" /></div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -761,6 +768,7 @@
       if (it.developer) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">🏢</span> ${escapeHtml(it.developer)}</span>`);
       if (discordObj && discordObj.url) chips.push(`<a href="${escapeHtml(discordObj.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/45 text-[11px] text-indigo-200 font-bold transition-colors">💬 Discord Dev ↗</a>`);
       if (it.gameVersion) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/30 text-[11px] text-violet-200 font-semibold"><span>🏷️</span> ${escapeHtml(it.gameVersion)}</span>`);
+      if (it.storageSize) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-[11px] text-cyan-200 font-semibold"><span>💾</span> Dung lượng: ${escapeHtml(it.storageSize)}</span>`);
       if (it.releaseDate) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">📅</span> ${escapeHtml(it.releaseDate)}</span>`);
       if (it.languages) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-400/25 text-[11px] text-sky-200"><span>🌐</span> ${escapeHtml(it.languages)}</span>`);
       if (it.platforms) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">💻</span> ${escapeHtml(it.platforms)}</span>`);
@@ -2263,6 +2271,10 @@
                     <span class="font-bold text-white">${escapeHtml(g.version || 'v1.0')}</span>
                   </div>
                   <div class="flex items-center justify-between gap-2">
+                    <span class="text-muted">Dung lượng</span>
+                    <span class="font-bold text-amber-300">${escapeHtml(g.size || '-- MB')}</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-2">
                     <span class="text-muted">Trạng thái</span>
                     <span class="font-bold text-emerald-400 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${escapeHtml(g.status || 'Đã Việt Hóa')}</span>
                   </div>
@@ -3602,6 +3614,7 @@
                   if (d.platforms) state.proposeSelected.platforms = d.platforms;
                   if (d.storeUrl && !state.proposeSelected.storeUrl) state.proposeSelected.storeUrl = d.storeUrl;
                   if (d.gameVersion && (!state.proposeSelected.gameVersion || d.gameVersion.length > state.proposeSelected.gameVersion.length)) state.proposeSelected.gameVersion = d.gameVersion;
+                  if (d.storageSize) state.proposeSelected.storageSize = d.storageSize;
                   if (Array.isArray(d.devLinks) && d.devLinks.length) {
                     state.proposeSelected.devLinks = d.devLinks;
                     const disc = d.devLinks.find((x) => x && x.type === 'discord');
@@ -3985,6 +3998,7 @@
           platforms: (sel && sel.platforms) || '',
           storeUrl: (sel && sel.storeUrl) || '',
           gameVersion: (sel && sel.gameVersion) || '',
+          storageSize: (sel && sel.storageSize) || '',
           devLinks: (() => {
             const arr = (sel && Array.isArray(sel.devLinks)) ? [...sel.devLinks] : [];
             const dInp = document.getElementById('proposeGameDiscord');
@@ -4423,6 +4437,98 @@
         e.preventDefault();
         const inp = document.getElementById('globalSearchInput');
         if (inp) { inp.focus(); inp.select(); }
+      }
+    });
+
+
+    function applyCoverPreviewValue(val) {
+      const inp = document.getElementById('editCoverUrl');
+      const prev = document.getElementById('editCoverPreview');
+      const wrap = document.getElementById('editCoverPreviewWrap');
+      if (!inp || !prev || !wrap) return;
+      const v = (val || '').trim();
+      inp.value = v;
+      if (v) {
+        prev.onerror = () => {
+          if (/^https?:\/\//i.test(v) && !prev.src.includes('/api/img-proxy')) {
+            prev.src = `/api/img-proxy?url=${encodeURIComponent(v)}`;
+          }
+        };
+        prev.src = toFastSrc(v);
+        wrap.classList.remove('hidden');
+      } else {
+        prev.src = '';
+        wrap.classList.add('hidden');
+      }
+    }
+
+    const clearCoverBtnEl = document.getElementById('clearCoverBtn');
+    if (clearCoverBtnEl) clearCoverBtnEl.addEventListener('click', () => applyCoverPreviewValue(''));
+
+    const pasteCoverBtnEl = document.getElementById('pasteCoverBtn');
+    if (pasteCoverBtnEl) {
+      pasteCoverBtnEl.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.read) {
+            const items = await navigator.clipboard.read();
+            for (const item of items) {
+              const imgType = item.types.find((tp) => tp.startsWith('image/'));
+              if (imgType) {
+                const blob = await item.getType(imgType);
+                const dataUrl = await compressImageFile(blob, 1280, 0.85);
+                applyCoverPreviewValue(dataUrl);
+                showToast('Đã dán ảnh từ clipboard thành công!');
+                return;
+              }
+            }
+          }
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const txt = (await navigator.clipboard.readText() || '').trim();
+            if (/^(https?:\/\/|data:image\/)/i.test(txt)) {
+              applyCoverPreviewValue(txt);
+              showToast('Đã dán link ảnh bìa!');
+              return;
+            }
+          }
+          showToast('Hãy bấm Ctrl+V trực tiếp vào ô ảnh bìa sau khi copy ảnh nhé!');
+        } catch (_) {
+          showToast('Trình duyệt chặn đọc clipboard tự động — bạn cứ bấm Ctrl+V trực tiếp vào ô ảnh bìa nhé!');
+        }
+      });
+    }
+
+    document.addEventListener('paste', async (e) => {
+      const modal = document.getElementById('gameEditorModal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      const activeTag = (document.activeElement && document.activeElement.id) || '';
+      const cd = e.clipboardData;
+      if (!cd) return;
+      const items = cd.items ? Array.from(cd.items) : [];
+      const imgItem = items.find((it) => it.type && it.type.startsWith('image/'));
+      if (imgItem) {
+        e.preventDefault();
+        const file = imgItem.getAsFile();
+        if (file) {
+          try {
+            const dataUrl = await compressImageFile(file, 1280, 0.85);
+            applyCoverPreviewValue(dataUrl);
+            showToast('Đã dán ảnh bìa trực tiếp từ clipboard!');
+          } catch (_) {
+            showToast('Không xử lý được ảnh vừa dán.');
+          }
+        }
+        return;
+      }
+      if (activeTag === 'editCoverUrl') {
+        const htmlTxt = cd.getData('text/html') || '';
+        const imgM = htmlTxt.match(/<img[^>]+src=["']([^"']+)["']/i);
+        const plainTxt = (cd.getData('text/plain') || '').trim();
+        const urlCandidate = (imgM && imgM[1]) || (/^(https?:\/\/|data:image\/)/i.test(plainTxt) ? plainTxt : '');
+        if (urlCandidate) {
+          e.preventDefault();
+          applyCoverPreviewValue(urlCandidate);
+          showToast('Đã dán ảnh bìa từ mạng!');
+        }
       }
     });
 
