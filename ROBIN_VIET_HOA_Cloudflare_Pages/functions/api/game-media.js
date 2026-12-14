@@ -1,5 +1,11 @@
 // Cloudflare Pages Function: /api/game-media?appId=<id>&title=<name>
-// Tu dong lay 7-10 anh gameplay + visual HD, diem Metascore va the loai tu Steam AppDetails (va RAWG neu co key)
+// Tu dong lay 7-10 anh gameplay + visual HD qua /api/img-proxy (khong bi nha mang VN chan Steam)
+const toProxy = (u) => {
+  if (!u || typeof u !== 'string') return '';
+  if (u.startsWith('/api/img-proxy?')) return u;
+  return `/api/img-proxy?url=${encodeURIComponent(u)}`;
+};
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   let appId = (url.searchParams.get('appId') || '').trim();
@@ -15,7 +21,7 @@ export async function onRequestGet({ request, env }) {
   let genre = '';
 
   try {
-    // Neu chua co appId, tu dong tra cuu tren Steam Store bang title
+    // Neu chua co appId, tra cuu Steam Store bang ten game
     if (!appId && title) {
       const sr = await fetch(
         `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(title)}&l=english&cc=US`,
@@ -28,7 +34,7 @@ export async function onRequestGet({ request, env }) {
       }
     }
 
-    // Lay chi tiet 7-10 anh gameplay + visual tu Steam AppDetails
+    // Lay 7-10 anh gameplay + visual tu Steam AppDetails
     if (appId) {
       const ar = await fetch(
         `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&l=english`,
@@ -43,7 +49,7 @@ export async function onRequestGet({ request, env }) {
           const pushImg = (u) => {
             if (!u || typeof u !== 'string' || seen.has(u)) return;
             seen.add(u);
-            screenshots.push(u);
+            screenshots.push(toProxy(u));
           };
           if (data.header_image) pushImg(data.header_image);
           if (Array.isArray(data.screenshots)) {
@@ -74,9 +80,10 @@ export async function onRequestGet({ request, env }) {
         if (g) {
           const seen = new Set(screenshots);
           const pushImg = (u) => {
-            if (!u || seen.has(u)) return;
-            seen.add(u);
-            screenshots.push(u);
+            const p = toProxy(u);
+            if (!p || seen.has(p)) return;
+            seen.add(p);
+            screenshots.push(p);
           };
           if (g.background_image) pushImg(g.background_image);
           if (Array.isArray(g.short_screenshots)) {

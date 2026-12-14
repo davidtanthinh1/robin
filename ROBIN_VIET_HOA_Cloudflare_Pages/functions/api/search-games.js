@@ -1,5 +1,12 @@
+const toProxy = (u) => {
+  if (!u || typeof u !== 'string') return '';
+  if (u.startsWith('/api/img-proxy?')) return u;
+  return `/api/img-proxy?url=${encodeURIComponent(u)}`;
+};
+
 // Cloudflare Pages Function: /api/search-games?q=<keyword>
-// Lay kho game day du tu Steam Store (20 ket qua), F95Zone (kem screens + thang 5 sao), Itch.io, CheapShark & RAWG (neu co RAWG_API_KEY)
+// Chi lay GAME GOC (tu dong loc bo Demo, DLC, OST, Mod, ban dich fan/Tradução, Guide, Walkthrough...)
+// Nguon: Steam Store, F95Zone (thang 5 sao + screens), Itch.io, CheapShark & RAWG (neu co RAWG_API_KEY)
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const q = (url.searchParams.get('q') || '').trim();
@@ -10,13 +17,48 @@ export async function onRequestGet({ request, env }) {
     'Accept': 'application/json, text/html'
   };
 
+  // Bo loc rac: chi giu lai game goc, loai bo Demo, DLC, OST, Artbook, Mod, Ban dich fan (PT-BR, ES, RU, FR...), Walkthrough
+  const JUNK_RE = new RegExp(
+    [
+      '\\b(demo|prologue|playtest|open\\s*beta|closed\\s*beta|trial\\s*version|benchmark|dedicated\\s*server|sdk|mod\\s*tools)\\b',
+      '\\b(tradu[çc][ãa]o|traducci[óo]n|traduction|translation|translated|traduzido|portugu[êe]s|espa[ñn]ol|spanish|french|german|russian|turkish|italian|polish|korean|chinese|viet\\s*hoa|việt\\s*hóa)\\b',
+      '\\b(pt[\\s-]?br|es[\\s-]?la|zh[\\s-]?cn|zh[\\s-]?tw|ko[\\s-]?kr|ru[\\s-]?ru)\\b',
+      '[\\(\\[\\-–—]\\s*(pt[\\s-]?br|br|es|esp|ru|fr|de|it|pl|tr|kr|cn|vn|mod|cheat|patch|walkthrough|guide)\\s*[\\)\\]]?$',
+      '\\b(walkthrough|strategy\\s*guide|cheat\\s*mod|save\\s*file|save\\s*editor|mod\\s*pack|fan\\s*patch|unofficial\\s*patch|android\\s*port|apk\\s*port|compressed\\s*version)\\b',
+      '\\b(soundtrack|original\\s*ost|\\bost\\b|art\\s*book|artbook|digital\\s*art|season\\s*pass|character\\s*pass|expansion\\s*pass|\\bdlc\\b|upgrade\\s*pack|starter\\s*pack|cosmetic|costume\\s*pack|skin\\s*pack|weapon\\s*pack|supporter\\s*pack|pre-?order\\s*bonus|wallpaper|comic\\s*book|deluxe\\s*upgrade|collector\'?s?\\s*upgrade)\\b'
+    ].join('|'),
+    'i'
+  );
+
+  // Lam sach ten game khoi tag phien ban o cuoi nhu [v0.8], (PC/Android), [Final]
+  const cleanTitle = (raw) => {
+    return String(raw || '')
+      .replace(/\s*[\[\(]\s*(v?\d[\d.\w\s-]*|pc\s*\/\s*android|android|mac|linux|final|completed|ch\.?\s*\d+|ep\.?\s*\d+|season\s*\d+)\s*[\]\)]/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  };
+
+  const isBaseGame = (title) => {
+    const t = String(title || '').trim();
+    if (!t || t.length < 2) return false;
+    if (JUNK_RE.test(t)) return false;
+    // Loai bo tieu de chu yeu la ky tu Nga/Trung/Han/Nhat khi nguoi dung go tieng Anh/Latin
+    if (/^[a-z0-9\s:'\-&]+$/i.test(q) && /[\u0400-\u04FF\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/.test(t)) {
+      return false;
+    }
+    return true;
+  };
+
   const results = [];
   const seen = new Set();
   const addItem = (it) => {
-    const k = (it.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!it || !isBaseGame(it.title)) return;
+    const cleaned = cleanTitle(it.title);
+    if (!isBaseGame(cleaned)) return;
+    const k = cleaned.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (!k || seen.has(k)) return;
     seen.add(k);
-    results.push(it);
+    results.push({ ...it, title: cleaned, thumb: toProxy(it.thumb || ''), screenshots: Array.isArray(it.screenshots) ? it.screenshots.map(toProxy).filter(Boolean) : [] });
   };
 
   const mapEngine = (raw) => {
@@ -44,7 +86,7 @@ export async function onRequestGet({ request, env }) {
 
   const tasks = [];
 
-  // 1. Steam Store Search (lay toi da 20 game PC day du cac phan trong series)
+  // 1. Steam Store Search (chi lay game goc, loc DLC/Demo/OST)
   tasks.push((async () => {
     try {
       const r = await fetch(
@@ -55,6 +97,7 @@ export async function onRequestGet({ request, env }) {
       const d = await r.json();
       const items = (d && Array.isArray(d.items)) ? d.items.slice(0, 20) : [];
       for (const g of items) {
+        if (g.type && g.type !== 'app') continue;
         const meta = Number(g.metascore) || 0;
         steamItems.push({
           title: g.name || '',
@@ -73,7 +116,7 @@ export async function onRequestGet({ request, env }) {
     } catch (_) {}
   })());
 
-  // 2. F95Zone Latest Data API (Ren'Py, RPGM, Unity, Others — kem anh screens & thang 5 sao F95)
+  // 2. F95Zone Latest Data API (Ren'Py, RPGM, Unity — thang 5 sao F95 + screens)
   tasks.push((async () => {
     try {
       const r = await fetch(
@@ -115,7 +158,7 @@ export async function onRequestGet({ request, env }) {
     } catch (_) {}
   })());
 
-  // 3. Itch.io Live Search (Indie / Ren'Py)
+  // 3. Itch.io Live Search (Indie / Ren'Py — tu dong loc bo ban dich PT-BR / ES / Mod)
   tasks.push((async () => {
     try {
       const r = await fetch(
@@ -124,7 +167,7 @@ export async function onRequestGet({ request, env }) {
       );
       if (!r.ok) return;
       const html = await r.text();
-      const blocks = html.split('class="game_cell ').slice(1, 9);
+      const blocks = html.split('class="game_cell ').slice(1, 10);
       for (const b of blocks) {
         const titleM = b.match(/class="title game_link"[^>]*>([^<]+)</);
         if (!titleM) continue;
@@ -150,7 +193,7 @@ export async function onRequestGet({ request, env }) {
     } catch (_) {}
   })());
 
-  // 4. RAWG.io (850.000+ game — tu dong kich hoat neu ban them bien moi truong RAWG_API_KEY)
+  // 4. RAWG.io (neu co RAWG_API_KEY)
   if (env && env.RAWG_API_KEY) {
     tasks.push((async () => {
       try {
@@ -188,7 +231,7 @@ export async function onRequestGet({ request, env }) {
     })());
   }
 
-  // 5. CheapShark bo sung them kho PC game cu/moi (co san steamAppID de lay 7-10 anh)
+  // 5. CheapShark bo sung kho PC game cu/moi
   tasks.push((async () => {
     try {
       const r = await fetch(
@@ -218,13 +261,25 @@ export async function onRequestGet({ request, env }) {
 
   await Promise.allSettled(tasks);
 
-  // Sap xep uu tien: Steam -> RAWG -> F95Zone -> Itch.io -> CheapShark
-  for (const list of [steamItems, rawgItems, f95Items, itchItems, csItems]) {
+  for (const list of [f95Items, steamItems, rawgItems, itchItems, csItems]) {
     for (const it of list) addItem(it);
   }
 
+  // Sap xep thong minh: khop chinh xac ten game goc -> bat dau bang tu khoa -> co diem cao
+  const qNorm = q.toLowerCase().trim();
+  results.sort((a, b) => {
+    const an = a.title.toLowerCase();
+    const bn = b.title.toLowerCase();
+    const aExact = an === qNorm ? 3 : (an.startsWith(qNorm) ? 2 : (an.includes(qNorm) ? 1 : 0));
+    const bExact = bn === qNorm ? 3 : (bn.startsWith(qNorm) ? 2 : (bn.includes(qNorm) ? 1 : 0));
+    if (bExact !== aExact) return bExact - aExact;
+    const aScore = (a.meta || 0) + (a.communityRating || 0) * 18;
+    const bScore = (b.meta || 0) + (b.communityRating || 0) * 18;
+    return bScore - aScore;
+  });
+
   return Response.json(
-    { items: results.slice(0, 30) },
+    { items: results.slice(0, 15) },
     {
       headers: {
         'Cache-Control': 'public, max-age=300'
