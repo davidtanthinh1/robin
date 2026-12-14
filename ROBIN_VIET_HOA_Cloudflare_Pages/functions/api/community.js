@@ -1,17 +1,19 @@
 // Cloudflare Pages Function: /api/community
-// Dong bo Vote Game, Binh Luan & Danh Gia 1-5 Sao cho tat ca khach truy cap bang Cloudflare KV (ROBIN_KV)
+// Dong bo Vote Game, Lich Chot Vote, Binh Luan & Danh Gia 1-5 Sao cho tat ca khach truy cap bang Cloudflare KV (ROBIN_KV)
 export async function onRequestGet({ env }) {
   if (!env || !env.ROBIN_KV) {
     return Response.json({ mode: 'local' });
   }
-  const [votesRaw, commentsRaw] = await Promise.all([
+  const [votesRaw, commentsRaw, scheduleRaw] = await Promise.all([
     env.ROBIN_KV.get('votes', 'json'),
-    env.ROBIN_KV.get('comments', 'json')
+    env.ROBIN_KV.get('comments', 'json'),
+    env.ROBIN_KV.get('vote_schedule', 'json')
   ]);
   return Response.json({
     mode: 'cloud',
     votes: Array.isArray(votesRaw) ? votesRaw : [],
-    comments: (commentsRaw && typeof commentsRaw === 'object') ? commentsRaw : {}
+    comments: (commentsRaw && typeof commentsRaw === 'object') ? commentsRaw : {},
+    voteSchedule: (scheduleRaw && typeof scheduleRaw === 'object') ? scheduleRaw : null
   });
 }
 
@@ -22,14 +24,28 @@ export async function onRequestPost({ request, env }) {
   let body = {};
   try { body = await request.json(); } catch (_) { return Response.json({ error: 'bad_json' }, { status: 400 }); }
 
-  let votes = (await env.ROBIN_KV.get('votes', 'json')) || [];
-  let comments = (await env.ROBIN_KV.get('comments', 'json')) || {};
-  if (!Array.isArray(votes)) votes = [];
-  if (!comments || typeof comments !== 'object') comments = {};
+  const [votesRaw, commentsRaw, scheduleRaw] = await Promise.all([
+    env.ROBIN_KV.get('votes', 'json'),
+    env.ROBIN_KV.get('comments', 'json'),
+    env.ROBIN_KV.get('vote_schedule', 'json')
+  ]);
+  let votes = Array.isArray(votesRaw) ? votesRaw : [];
+  let comments = (commentsRaw && typeof commentsRaw === 'object') ? commentsRaw : {};
+  let voteSchedule = (scheduleRaw && typeof scheduleRaw === 'object') ? scheduleRaw : null;
 
   if (body.action === 'sync_votes' && Array.isArray(body.votes)) {
     votes = body.votes.slice(0, 200);
     await env.ROBIN_KV.put('votes', JSON.stringify(votes));
+  } else if (body.action === 'sync_schedule' && body.schedule && typeof body.schedule === 'object') {
+    voteSchedule = {
+      enabled: !!body.schedule.enabled,
+      title: String(body.schedule.title || 'Đợt Vote Game Tiếp Theo').slice(0, 120),
+      deadline: String(body.schedule.deadline || '').slice(0, 40),
+      lockMode: body.schedule.lockMode === 'propose_only' ? 'propose_only' : 'both',
+      manualClosed: !!body.schedule.manualClosed,
+      updatedAt: new Date().toISOString()
+    };
+    await env.ROBIN_KV.put('vote_schedule', JSON.stringify(voteSchedule));
   } else if (body.action === 'add_comment' && body.key && body.comment) {
     if (!Array.isArray(comments[body.key])) comments[body.key] = [];
     comments[body.key].unshift(body.comment);
@@ -48,5 +64,5 @@ export async function onRequestPost({ request, env }) {
     }
   }
 
-  return Response.json({ mode: 'cloud', votes, comments });
+  return Response.json({ mode: 'cloud', votes, comments, voteSchedule });
 }
