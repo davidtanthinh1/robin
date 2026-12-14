@@ -3384,11 +3384,9 @@
         const hits = state.games.filter((g) => matchGameSearch(g, q));
         document.getElementById('globalSearchDropdown').classList.add('hidden');
         if (hits.length === 1) {
-          openGameDetail(hits[0].id);
+          navigate('detail', { gameId: hits[0].id });
         } else {
-          state.view = 'library';
-          render();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          navigate('library');
         }
       } else if (e.key === 'Escape') {
         document.getElementById('globalSearchDropdown').classList.add('hidden');
@@ -3408,24 +3406,21 @@
       const gBtn = e.target.closest('[data-gs-game]');
       if (gBtn) {
         document.getElementById('globalSearchDropdown').classList.add('hidden');
-        openGameDetail(gBtn.getAttribute('data-gs-game'));
+        navigate('detail', { gameId: gBtn.getAttribute('data-gs-game') });
         return;
       }
       const nBtn = e.target.closest('[data-gs-news]');
       if (nBtn) {
         document.getElementById('globalSearchDropdown').classList.add('hidden');
         state.selectedArticleId = nBtn.getAttribute('data-gs-news');
-        state.view = 'news';
-        render();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        navigate('article');
         return;
       }
       const vBtn = e.target.closest('[data-gs-vote]');
       if (vBtn) {
         const kw = vBtn.getAttribute('data-gs-vote') || '';
         document.getElementById('globalSearchDropdown').classList.add('hidden');
-        state.view = 'vote';
-        render();
+        navigate('vote');
         setTimeout(() => {
           const vInp = document.getElementById('proposeGameName');
           if (vInp) { vInp.value = kw; vInp.focus(); vInp.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -3434,9 +3429,7 @@
       }
       if (e.target.closest('[data-gs-all]')) {
         document.getElementById('globalSearchDropdown').classList.add('hidden');
-        state.view = 'library';
-        render();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        navigate('library');
       }
     });
     document.addEventListener('click', (e) => {
