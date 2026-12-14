@@ -753,7 +753,13 @@
     function renderVoteMetaInfo(it) {
       if (!it) return '';
       const chips = [];
+      const rawDevLinks = Array.isArray(it.devLinks) ? [...it.devLinks] : [];
+      if (it.discordUrl && !rawDevLinks.some((d) => d && d.type === 'discord')) {
+        rawDevLinks.unshift({ label: 'Discord', url: it.discordUrl, type: 'discord' });
+      }
+      const discordObj = rawDevLinks.find((d) => d && d.type === 'discord');
       if (it.developer) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">🏢</span> ${escapeHtml(it.developer)}</span>`);
+      if (discordObj && discordObj.url) chips.push(`<a href="${escapeHtml(discordObj.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/45 text-[11px] text-indigo-200 font-bold transition-colors">💬 Discord Dev ↗</a>`);
       if (it.gameVersion) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/30 text-[11px] text-violet-200 font-semibold"><span>🏷️</span> ${escapeHtml(it.gameVersion)}</span>`);
       if (it.releaseDate) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-subtle/60 text-[11px] text-slate-300"><span class="text-slate-400">📅</span> ${escapeHtml(it.releaseDate)}</span>`);
       if (it.languages) chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 border border-sky-400/25 text-[11px] text-sky-200"><span>🌐</span> ${escapeHtml(it.languages)}</span>`);
@@ -765,7 +771,7 @@
       if (it.storeUrl) {
         chips.push(`<a href="${escapeHtml(it.storeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-amber-500/20 border border-subtle hover:border-amber-400/50 text-[11px] text-amber-300 font-bold transition-colors">🔗 Trang gốc ↗</a>`);
       }
-      const devBtns = Array.isArray(it.devLinks) && it.devLinks.length ? it.devLinks.map((dl) => {
+      const devBtns = rawDevLinks.length ? rawDevLinks.map((dl) => {
         const icon = dl.type === 'discord' ? '💬' : dl.type === 'patreon' ? '🧡' : dl.type === 'store' ? '🛒' : dl.type === 'social' ? '𝕏' : '🌐';
         const cls = dl.type === 'discord'
           ? 'bg-indigo-500/15 hover:bg-indigo-500/30 border-indigo-400/35 text-indigo-200'
@@ -2856,9 +2862,13 @@
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <input id="proposeGameGenre" type="text" value="${sel ? escapeHtml(sel.genre) : ''}" placeholder="Thể loại (VD: Hành Động · Nhập Vai · Thế Giới Mở · Cốt Truyện Sâu)"
                 class="sm:col-span-5 bg-surface-2 border border-subtle rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white" />
-              <input id="proposeGameMeta" type="number" min="0" max="100" value="${sel && sel.meta ? sel.meta : ''}" placeholder="Điểm Meta (tùy chọn)"
+              <input id="proposeGameDiscord" type="url" value="${escapeHtml((sel && Array.isArray(sel.devLinks) && (sel.devLinks.find(d => d && d.type === 'discord') || {}).url) || '')}" placeholder="💬 Link Discord Dev (tự lấy nếu có, hoặc dán thêm)"
+                class="sm:col-span-4 bg-surface-2 border border-subtle rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-indigo-200 placeholder:text-slate-500 focus:outline-none focus:border-indigo-400/60" />
+              <input id="proposeGameMeta" type="number" min="0" max="100" value="${sel && sel.meta ? sel.meta : ''}" placeholder="Meta"
                 class="sm:col-span-3 bg-surface-2 border border-subtle rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white" />
-              <button type="submit" class="sm:col-span-4 btn-accent px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1.5">
+            </div>
+            <div class="flex justify-end">
+              <button type="submit" class="w-full sm:w-auto btn-accent px-6 py-2.5 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center gap-1.5">
                 <i data-lucide="plus-circle" class="w-4 h-4"></i> <span>Đề Xuất &amp; Vote Ngay</span>
               </button>
             </div>
@@ -3592,7 +3602,12 @@
                   if (d.platforms) state.proposeSelected.platforms = d.platforms;
                   if (d.storeUrl && !state.proposeSelected.storeUrl) state.proposeSelected.storeUrl = d.storeUrl;
                   if (d.gameVersion && (!state.proposeSelected.gameVersion || d.gameVersion.length > state.proposeSelected.gameVersion.length)) state.proposeSelected.gameVersion = d.gameVersion;
-                  if (Array.isArray(d.devLinks) && d.devLinks.length) state.proposeSelected.devLinks = d.devLinks;
+                  if (Array.isArray(d.devLinks) && d.devLinks.length) {
+                    state.proposeSelected.devLinks = d.devLinks;
+                    const disc = d.devLinks.find((x) => x && x.type === 'discord');
+                    const dInp = document.getElementById('proposeGameDiscord');
+                    if (disc && disc.url && dInp && !dInp.value.trim()) dInp.value = disc.url;
+                  }
                   if (Array.isArray(d.dataSources) && d.dataSources.length) state.proposeSelected.dataSources = d.dataSources;
                   if (d.genre) {
                     const curG = String(state.proposeSelected.genre || '').trim();
@@ -3970,7 +3985,15 @@
           platforms: (sel && sel.platforms) || '',
           storeUrl: (sel && sel.storeUrl) || '',
           gameVersion: (sel && sel.gameVersion) || '',
-          devLinks: (sel && Array.isArray(sel.devLinks)) ? sel.devLinks : [],
+          devLinks: (() => {
+            const arr = (sel && Array.isArray(sel.devLinks)) ? [...sel.devLinks] : [];
+            const dInp = document.getElementById('proposeGameDiscord');
+            const customDisc = dInp ? dInp.value.trim() : '';
+            if (customDisc && /^https?:\/\//i.test(customDisc) && !arr.some((x) => x && x.type === 'discord')) {
+              arr.unshift({ label: 'Discord', url: customDisc, type: 'discord' });
+            }
+            return arr;
+          })(),
           dataSources: (sel && Array.isArray(sel.dataSources)) ? sel.dataSources : [],
           votes: 1,
           status: 'voting'

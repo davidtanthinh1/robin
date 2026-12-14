@@ -50,7 +50,7 @@ function classifyDevLink(url, fallbackLabel) {
   const u = url.trim();
   if (!/^https?:\/\//i.test(u)) return null;
   const low = u.toLowerCase();
-  if (low.includes('discord.gg/') || low.includes('discord.com/invite/')) return { label: 'Discord', url: u, type: 'discord' };
+  if (low.includes('discord.gg/') || low.includes('discord.com/invite/') || low.includes('discordapp.com/invite/') || low.includes('discord.me/')) return { label: 'Discord', url: u, type: 'discord' };
   if (low.includes('patreon.com/')) return { label: 'Patreon', url: u, type: 'patreon' };
   if (low.includes('subscribestar.')) return { label: 'SubscribeStar', url: u, type: 'patreon' };
   if (low.includes('boosty.to/')) return { label: 'Boosty', url: u, type: 'patreon' };
@@ -69,8 +69,20 @@ function classifyDevLink(url, fallbackLabel) {
 
 function extractUrlsFromText(text) {
   if (!text) return [];
-  const matches = String(text).match(/https?:\/\/(?:discord\.gg|discord\.com\/invite|(?:www\.)?patreon\.com|subscribestar\.(?:adult|com)|[a-z0-9-]+\.itch\.io|(?:www\.)?(?:x|twitter)\.com)\/[^\s"'<>\)\]]+/gi);
-  return matches || [];
+  const out = [];
+  const raw = String(text);
+  // Decode Steam linkfilter redirects (?u= or ?url=) so Discord/Patreon links hidden behind Steam linkfilter are captured
+  const lfRe = /linkfilter\/\?(?:u|url)=([^"'&\s<>]+)/gi;
+  let m;
+  while ((m = lfRe.exec(raw)) !== null) {
+    try {
+      const dec = decodeURIComponent(m[1]);
+      if (/^https?:\/\//i.test(dec)) out.push(dec);
+    } catch (_) {}
+  }
+  const matches = raw.match(/https?:\/\/(?:discord\.gg|discord\.com\/invite|discordapp\.com\/invite|discord\.me|(?:www\.)?patreon\.com|subscribestar\.(?:adult|com)|[a-z0-9-]+\.itch\.io|ko-fi\.com|buymeacoffee\.com|(?:www\.)?(?:x|twitter)\.com)\/[^\s"'<>\)\]]+/gi);
+  if (matches) out.push(...matches);
+  return out;
 }
 
 function fmtDateVi(val) {
@@ -836,6 +848,9 @@ export async function onRequestGet({ request, env }) {
               const nItems = (nd && nd.appnews && Array.isArray(nd.appnews.newsitems)) ? nd.appnews.newsitems : [];
               for (const ni of nItems) {
                 const txt = `${ni.title || ''} ${ni.contents || ''}`;
+                for (const u of extractUrlsFromText(txt)) {
+                  if (/discord\.(?:gg|com\/invite|me)|discordapp\.com\/invite/i.test(u)) addDevLink(u, 'Discord');
+                }
                 const vm = txt.match(VER_RE);
                 if (vm) {
                   foundVer = 'v' + vm[1];
@@ -957,7 +972,7 @@ export async function onRequestGet({ request, env }) {
       platforms,
       storeUrl,
       gameVersion,
-      devLinks: devLinks.slice(0, 8),
+      devLinks: [...devLinks].sort((a, b) => (a.type === 'discord' ? -1 : b.type === 'discord' ? 1 : 0)).slice(0, 8),
       dataSources
     },
     {
