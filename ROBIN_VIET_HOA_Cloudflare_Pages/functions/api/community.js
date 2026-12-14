@@ -14,15 +14,17 @@ export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const deviceId = url.searchParams.get('deviceId') || '';
 
-  const [votesRaw, commentsRaw, scheduleRaw, ballotsRaw, modBallotsRaw, ident, stores] = await Promise.all([
+  const [votesRaw, commentsRaw, scheduleRaw, ballotsRaw, modBallotsRaw, metricsRaw, ident, stores] = await Promise.all([
     env.ROBIN_KV.get('votes', 'json'),
     env.ROBIN_KV.get('comments', 'json'),
     env.ROBIN_KV.get('vote_schedule', 'json'),
     env.ROBIN_KV.get('vote_ballots', 'json'),
     env.ROBIN_KV.get('mod_ballots', 'json'),
+    env.ROBIN_KV.get('game_metrics', 'json'),
     getClientIdentity(request, deviceId),
     loadUserStores(env)
   ]);
+  const gameMetrics = (metricsRaw && typeof metricsRaw === 'object') ? metricsRaw : {};
 
   const votes = Array.isArray(votesRaw) ? votesRaw : [];
   const comments = (commentsRaw && typeof commentsRaw === 'object') ? commentsRaw : {};
@@ -55,6 +57,7 @@ export async function onRequestGet({ request, env }) {
     voteSchedule,
     userVotedIds,
     userModVotes,
+    gameMetrics,
     user
   });
 }
@@ -97,6 +100,20 @@ export async function onRequestPost({ request, env }) {
     stores.users[user.id] = user;
     await env.ROBIN_KV.put('users_registry', JSON.stringify(stores.users));
   };
+
+  if (body.action === 'track_game_metric' && body.gameId) {
+    const gid = String(body.gameId).slice(0, 120);
+    const metric = body.metric === 'download' ? 'downloads' : 'views';
+    const rawM = await env.ROBIN_KV.get('game_metrics', 'json');
+    const gameMetrics = (rawM && typeof rawM === 'object') ? rawM : {};
+    if (!gameMetrics[gid] || typeof gameMetrics[gid] !== 'object') {
+      gameMetrics[gid] = { views: 0, downloads: 0 };
+    }
+    const baseVal = Math.max(0, Number(body.baseVal) || 0);
+    gameMetrics[gid][metric] = Math.max(Number(gameMetrics[gid][metric]) || 0, baseVal) + 1;
+    await env.ROBIN_KV.put('game_metrics', JSON.stringify(gameMetrics));
+    return Response.json({ mode: 'cloud', gameMetrics });
+  }
 
   if (body.action === 'toggle_vote' && body.voteId) {
     const vid = String(body.voteId);

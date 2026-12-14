@@ -547,6 +547,30 @@
         </div>
 
         <div class="space-y-2.5 pt-4 border-t border-subtle">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-orange-400 flex items-center gap-1.5">
+            <span>🔥</span> Tự Động Gắn Biểu Tượng HOT (Lượt Tải &amp; Mắt Xem)
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] text-muted mb-1">Lượt tải tối thiểu (⬇)</label>
+              <input id="uiHotMinDownloads" type="number" min="0" max="1000000" value="50" class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-white font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-muted mb-1">Mắt xem tối thiểu (👁)</label>
+              <input id="uiHotMinViews" type="number" min="0" max="1000000" value="100" class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-white font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-muted mb-1">Điều kiện bật 🔥 HOT</label>
+              <select id="uiHotRuleMode" class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-white">
+                <option value="and">Đạt cả 2 (Tải &amp; Xem)</option>
+                <option value="or">Đạt 1 trong 2 (Hoặc)</option>
+              </select>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400">Mặc định: game đạt từ <strong>50 lượt tải</strong> và <strong>100 mắt xem</strong> sẽ tự gắn nhãn <span class="text-orange-400 font-bold">🔥 HOT</span> nổi bật.</p>
+        </div>
+
+        <div class="space-y-2.5 pt-4 border-t border-subtle">
           <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
             <i data-lucide="coffee" class="w-3.5 h-3.5"></i> Thông Tin Ủng Hộ (Donate)
           </div>
@@ -986,7 +1010,7 @@
       return {
         brandMain: 'ROBIN', brandAccent: 'VIỆT HÓA', brandSub: 'Việt hóa đam mê, trọn vẹn trải nghiệm',
         logoImg: DEFAULT_ROBIN_LOGO, themePreset: 'tiemvh', accent: '#f59e0b', gridCols: 4, cardRadius: '14px',
-        showHero: true, showNewsTicker: true, showVoteBox: true, heroMode: 'both', heroIntervalSec: 5,
+        showHero: true, showNewsTicker: true, showVoteBox: true, heroMode: 'both', heroIntervalSec: 5, hotMinDownloads: 50, hotMinViews: 100, hotRuleMode: 'and',
         showUpdated: true, showPopular: true, showNews: true,
         discord: '', facebook: '', youtube: '',
         donateBank: 'Agribank (Chi nhánh Huyện Long Điền - BRVT)', donateAccount: '6001205471157', donateOwner: 'NGUYEN TAN THINH', donateNote: 'Ung ho ROBIN VIET HOA',
@@ -1671,7 +1695,8 @@
       votes: Array.isArray(embedded.votes) ? embedded.votes : createDefaultVotes(),
       userVotedIds: [],
       userModVotes: {},
-      proposeSelectedMods: []
+      proposeSelectedMods: [],
+      gameMetrics: {}
     };
 
     if (!IS_LOCKED_PUBLIC) {
@@ -2457,6 +2482,9 @@
             state.userModVotes = data.userModVotes;
             try { localStorage.setItem('robin_user_mod_votes', JSON.stringify(state.userModVotes)); } catch (_) {}
           }
+          if (data.gameMetrics && typeof data.gameMetrics === 'object') {
+            state.gameMetrics = data.gameMetrics;
+          }
           if (data.user) saveLocalUserProfile(data.user);
           updateInboxUI();
           if (window.lucide) { try { lucide.createIcons(); } catch (_) {} }
@@ -3087,6 +3115,71 @@
       });
     }
 
+    function getGameMetricCounts(g) {
+      if (!g) return { views: 0, downloads: 0 };
+      const cm = (state.gameMetrics && state.gameMetrics[g.id]) || {};
+      const views = Math.max(Number(g.views) || 0, Number(cm.views) || 0);
+      const downloads = Math.max(Number(g.downloads) || 0, Number(cm.downloads) || 0);
+      return { views, downloads };
+    }
+
+    function isGameHot(g) {
+      if (!g) return false;
+      const { views, downloads } = getGameMetricCounts(g);
+      const minDl = Math.max(0, Number(state.ui && state.ui.hotMinDownloads != null ? state.ui.hotMinDownloads : 50));
+      const minVw = Math.max(0, Number(state.ui && state.ui.hotMinViews != null ? state.ui.hotMinViews : 100));
+      const mode = (state.ui && state.ui.hotRuleMode) || 'and';
+      if (minDl === 0 && minVw === 0) return false;
+      if (mode === 'or') {
+        return (minDl > 0 && downloads >= minDl) || (minVw > 0 && views >= minVw);
+      }
+      return downloads >= minDl && views >= minVw;
+    }
+
+    async function trackGameMetric(g, metric) {
+      if (!g || !g.id) return;
+      const key = metric === 'download' ? 'downloads' : 'views';
+      if (metric === 'view') {
+        try {
+          const sk = 'robin_viewed_' + g.id;
+          if (sessionStorage.getItem(sk)) return;
+          sessionStorage.setItem(sk, '1');
+        } catch (_) {}
+      }
+      const cur = getGameMetricCounts(g);
+      const baseVal = cur[key] || 0;
+      if (!state.gameMetrics[g.id]) state.gameMetrics[g.id] = { views: cur.views, downloads: cur.downloads };
+      state.gameMetrics[g.id][key] = baseVal + 1;
+      g[key] = state.gameMetrics[g.id][key];
+      if (!IS_CLOUD_HOSTED) { persistStatsOnly(); return; }
+      try {
+        const res = await fetch('/api/community', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'track_game_metric',
+            gameId: g.id,
+            metric,
+            baseVal,
+            deviceId: getOrCreateDeviceId()
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.gameMetrics) {
+            state.gameMetrics = data.gameMetrics;
+            if (state.view === 'detail' && state.selectedGameId === g.id) {
+              const vEl = document.getElementById('detailLiveViewsVal');
+              const dEl = document.getElementById('detailLiveDownloadsVal');
+              const m = getGameMetricCounts(g);
+              if (vEl) vEl.textContent = fmtNum(m.views);
+              if (dEl) dEl.textContent = fmtNum(m.downloads);
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
     function renderGameCard(g, opts = {}) {
       const canEdit = state.editMode && !IS_LOCKED_PUBLIC;
       const rStats = getGameRatingStats(g.id);
@@ -3117,7 +3210,7 @@
               return imgTag + overlay;
             })()}
             <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/75 to-transparent pointer-events-none"></div>
-            <div class="absolute top-2.5 left-2.5">${statusPill}</div>
+            <div class="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5 z-10">${statusPill}${isGameHot(g) ? '<span class="px-2 py-0.5 rounded-md bg-gradient-to-r from-orange-500 to-rose-600 text-white text-[10px] font-black tracking-wide shadow-lg border border-amber-300/50">🔥 HOT</span>' : ''}</div>
             <button type="button" data-toggle-bookmark="${g.id}" title="${saved ? 'Đã lưu trong Thư viện' : 'Lưu vào Thư viện'}"
               class="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg flex items-center justify-center border transition-all ${saved ? 'bg-indigo-500 border-indigo-400 text-white shadow-lg' : 'bg-black/65 border-white/15 text-slate-200 hover:bg-black/90 hover:text-white'}">
               <i data-lucide="${saved ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i>
@@ -3138,6 +3231,14 @@
                 <span class="truncate">${escapeHtml(g.releaseFull || g.releaseDate || '2026')}</span>
                 <span class="shrink-0 text-slate-300 font-semibold">${escapeHtml(g.engine || 'PC')}</span>
               </div>
+              ${(() => {
+                const mc = getGameMetricCounts(g);
+                return `
+                  <div class="flex items-center justify-between gap-2 pt-1 text-[11px] text-slate-400">
+                    <span class="inline-flex items-center gap-1" title="Lượt xem"><span class="text-sky-400">👁</span> <strong class="text-slate-200">${fmtNum(mc.views)}</strong></span>
+                    <span class="inline-flex items-center gap-1" title="Lượt bấm tải"><span class="text-emerald-400">⬇</span> <strong class="text-emerald-300">${fmtNum(mc.downloads)}</strong> lượt tải</span>
+                  </div>`;
+              })()}
             </div>
           </div>
         </div>`;
@@ -3154,7 +3255,7 @@
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <h3 class="text-sm font-bold text-white truncate">${escapeHtml(g.title)}</h3>
-              <span class="gsl-badge-active">${escapeHtml((g.badgeText || '').trim() || 'ĐÃ VIỆT HÓA')}</span>
+              <span class="gsl-badge-active">${escapeHtml((g.badgeText || '').trim() || 'ĐÃ VIỆT HÓA')}</span>${isGameHot(g) ? '<span class="px-1.5 py-0.5 rounded bg-gradient-to-r from-orange-500 to-rose-600 text-white text-[10px] font-black">🔥 HOT</span>' : ''}
               <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-surface-2 border border-subtle text-slate-300">${escapeHtml(g.version || 'v1.0')}</span>
               <span class="text-[11px] text-muted">${escapeHtml(g.engine || 'PC')}</span>
             </div>
@@ -3163,6 +3264,10 @@
               <span>${escapeHtml(g.developer || 'ROBIN VIỆT HÓA')}</span>
               <span>•</span>
               <span class="text-amber-400 font-bold">★ ${rStats.count > 0 ? Number(rStats.avg).toFixed(1) : (g.rating || '4.9')}</span>
+              <span>•</span>
+              <span class="text-sky-300 font-semibold">👁 ${fmtNum(getGameMetricCounts(g).views)}</span>
+              <span>•</span>
+              <span class="text-emerald-300 font-semibold">⬇ ${fmtNum(getGameMetricCounts(g).downloads)} tải</span>
               <span>•</span>
               <span>${escapeHtml((g.genres || []).slice(0, 3).join(', '))}</span>
             </div>
@@ -3867,6 +3972,14 @@
               <div class="text-sm text-slate-200/90 leading-relaxed space-y-3">
                 ${formatRichText(g.summary || 'Chưa có mô tả chi tiết cho tựa game này.')}
               </div>
+              ${(() => {
+                const mc = getGameMetricCounts(g);
+                return `<div class="flex flex-wrap items-center gap-2 pb-1">
+                  ${isGameHot(g) ? '<span class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-orange-500 to-rose-600 text-white text-xs font-black shadow border border-amber-300/40">🔥 GAME HOT</span>' : ''}
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-400/30 text-xs font-bold text-sky-200">👁 <span id="detailLiveViewsVal">${fmtNum(mc.views)}</span> mắt xem</span>
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/30 text-xs font-bold text-emerald-300">⬇ <span id="detailLiveDownloadsVal">${fmtNum(mc.downloads)}</span> lượt tải</span>
+                </div>`;
+              })()}
               <div id="detailDevMetaBox">${renderDetailDevMetaHtml(g)}</div>
               ${(g.genres || []).length ? `
                 <div class="flex flex-wrap gap-1.5 pt-3 border-t border-[#232730]">
@@ -5621,6 +5734,9 @@
       document.getElementById('uiShowVoteBox').checked = state.ui.showVoteBox !== false;
       document.getElementById('uiHeroMode').value = state.ui.heroMode || 'both';
       document.getElementById('uiHeroInterval').value = String(state.ui.heroIntervalSec || 5);
+      if (document.getElementById('uiHotMinDownloads')) document.getElementById('uiHotMinDownloads').value = String(state.ui.hotMinDownloads != null ? state.ui.hotMinDownloads : 50);
+      if (document.getElementById('uiHotMinViews')) document.getElementById('uiHotMinViews').value = String(state.ui.hotMinViews != null ? state.ui.hotMinViews : 100);
+      if (document.getElementById('uiHotRuleMode')) document.getElementById('uiHotRuleMode').value = state.ui.hotRuleMode || 'and';
       document.getElementById('uiShowUpdated').checked = !!state.ui.showUpdated;
       document.getElementById('uiShowPopular').checked = !!state.ui.showPopular;
       document.getElementById('uiShowNews').checked = !!state.ui.showNews;
@@ -5861,8 +5977,7 @@
         state.detailTab = opts.tab || 'overview';
         const opened = state.games.find((g) => g.id === opts.gameId);
         if (opened) {
-          opened.views = (opened.views || 0) + 1;
-          persistStatsOnly();
+          trackGameMetric(opened, 'view');
         }
       }
       const mmNav = document.getElementById('moreNavMenu'); if (mmNav) mmNav.classList.add('hidden');
@@ -7922,7 +8037,10 @@
         const dlLink = ev.target.closest('a[href]');
         if (dlLink && state.view === 'detail' && /drive\.google|gofile\.io|mega\.nz|megaup|r2\.dev|mediafire|fshare|pixeldrain|1fichier|\.zip|\.rar|\.7z|\.exe/i.test(dlLink.getAttribute('href') || '')) {
           const g = state.games.find((x) => x.id === state.selectedGameId);
-          if (g) logUserActivity('download_click', g.title, 'Bấm link tải: ' + (dlLink.textContent || '').trim().slice(0, 80));
+          if (g) {
+            trackGameMetric(g, 'download');
+            logUserActivity('download_click', g.title, 'Bấm link tải: ' + (dlLink.textContent || '').trim().slice(0, 80));
+          }
         }
         const bmBtn = ev.target.closest('[data-toggle-lib-btn],[data-save-game]');
         if (bmBtn) {
@@ -7990,6 +8108,9 @@
       bind('uiShowVoteBox', 'change', (e) => { state.ui.showVoteBox = e.target.checked; persistState(); render(); });
       bind('uiHeroMode', 'change', (e) => { state.ui.heroMode = e.target.value; state.heroIndex = 0; persistState(); syncHeroTimer(); render(); });
       bind('uiHeroInterval', 'change', (e) => { state.ui.heroIntervalSec = parseInt(e.target.value, 10) || 5; persistState(); syncHeroTimer(); });
+      bind('uiHotMinDownloads', 'input', (e) => { state.ui.hotMinDownloads = Math.max(0, parseInt(e.target.value || '0', 10) || 0); persistState(); render(); });
+      bind('uiHotMinViews', 'input', (e) => { state.ui.hotMinViews = Math.max(0, parseInt(e.target.value || '0', 10) || 0); persistState(); render(); });
+      bind('uiHotRuleMode', 'change', (e) => { state.ui.hotRuleMode = e.target.value === 'or' ? 'or' : 'and'; persistState(); render(); });
       bind('uiShowUpdated', 'change', (e) => { state.ui.showUpdated = e.target.checked; persistState(); render(); });
       bind('uiShowPopular', 'change', (e) => { state.ui.showPopular = e.target.checked; persistState(); render(); });
       bind('uiShowNews', 'change', (e) => { state.ui.showNews = e.target.checked; persistState(); render(); });
