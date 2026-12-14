@@ -833,7 +833,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const skipCache = url.searchParams.get('refresh') === '1';
   const cache = (typeof caches !== 'undefined' && caches.default) ? caches.default : null;
   const cacheUrl = new URL(url.toString());
-  cacheUrl.searchParams.set('_cv', '4');
+  cacheUrl.searchParams.set('_cv', '5');
   const cacheKey = new Request(cacheUrl.toString(), { method: 'GET' });
   if (cache && !skipCache) {
     const cached = await cache.match(cacheKey).catch(() => null);
@@ -842,7 +842,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const sendCachedJson = (payload) => {
     const shotCount = (payload && Array.isArray(payload.screenshots)) ? payload.screenshots.length : 0;
     const resp = Response.json(payload, {
-      headers: { 'Cache-Control': shotCount >= 3 ? 'public, max-age=1800, s-maxage=43200' : 'no-store' }
+      headers: { 'Cache-Control': shotCount >= 3 ? 'public, max-age=120, s-maxage=21600' : 'no-store' }
     });
     if (cache && shotCount >= 3) {
       const pPut = cache.put(cacheKey, resp.clone()).catch(() => {});
@@ -1599,21 +1599,43 @@ export async function onRequestGet({ request, env, waitUntil }) {
           }
           // Fallback cuc manh khi Steam appdetails API bi rate-limit tren IP Cloudflare: rut truc tiep 15 anh HD + Trailer + Header tu HTML trang Steam!
           if (screenshots.length < 4) {
-            const seenHash = new Set();
-            const hdrUrl = `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`;
+            const seenImg = new Set(screenshots);
+            const pushSpImg = (u) => {
+              if (!u) return false;
+              const clean = String(u).replace(/&amp;/g, '&').split('?')[0];
+              const px = toProxy(clean);
+              if (seenImg.has(px)) return false;
+              seenImg.add(px);
+              screenshots.push(px);
+              return true;
+            };
+            const ogImg = spHtml.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i);
+            const hdrUrl = (ogImg && ogImg[1]) ? ogImg[1].replace(/&amp;/g, '&') : `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`;
             if (!coverUrl) coverUrl = toProxy(hdrUrl);
-            if (!screenshots.includes(toProxy(hdrUrl))) screenshots.push(toProxy(hdrUrl));
-            const ssRe = /https?:\/\/[^"'\s<>]*steamstatic\.com\/[^"'\s<>]*?\/apps\/\d+\/(ss_[a-f0-9]{20,})(?:\.[0-9]+x[0-9]+)?\.(jpg|png)/gi;
+            pushSpImg(hdrUrl);
+
+            let addedShots = 0;
+            // 1. Bat toan bo link anh full-res tu highlight_screenshot_link (ho tro ca URL moi 2025-2026 khong co tien to ss_)
+            const hlRe1 = /<a[^>]+class="[^"]*highlight_screenshot_link[^"]*"[^>]+href="([^"]+)"/gi;
+            const hlRe2 = /<a[^>]+href="([^"]+)"[^>]+class="[^"]*highlight_screenshot_link[^"]*"/gi;
+            for (const re of [hlRe1, hlRe2]) {
+              let hm;
+              while ((hm = re.exec(spHtml)) !== null && screenshots.length < 15) {
+                if (/steamstatic\.com/i.test(hm[1]) && pushSpImg(hm[1])) addedShots++;
+              }
+            }
+            // 2. Bat them bat ky URL ss_... (ke ca co thu muc hash con /apps/<id>/<hash>/ss_...)
+            const seenHash = new Set();
+            const ssRe = /https?:\/\/[^"'\s<>]*steamstatic\.com\/[^"'\s<>]*?\/apps\/\d+\/(?:[a-f0-9]+\/)?(ss_[a-f0-9]{20,})(?:\.[0-9]+x[0-9]+)?\.(jpg|png)/gi;
             let ssm;
             while ((ssm = ssRe.exec(spHtml)) !== null && screenshots.length < 15) {
               const ssHash = ssm[1];
-              const ext = ssm[2] || 'jpg';
               if (seenHash.has(ssHash)) continue;
               seenHash.add(ssHash);
-              const fullUrl = `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appId}/${ssHash}.1920x1080.${ext}`;
-              screenshots.push(toProxy(fullUrl));
+              const fullUrl = ssm[0].replace(/\.[0-9]+x[0-9]+\.(jpg|png)$/i, '.1920x1080.$1');
+              if (pushSpImg(fullUrl)) addedShots++;
             }
-            if (seenHash.size > 0) {
+            if (addedShots > 0) {
               addSrc('Steam');
               if (!storeUrl) storeUrl = `https://store.steampowered.com/app/${appId}`;
               addDevLink(storeUrl, 'Steam Store');
