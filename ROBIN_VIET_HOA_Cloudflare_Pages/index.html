@@ -1749,7 +1749,12 @@
                   <div class="text-[10.5px] text-slate-400 truncate">${escapeHtml(it.developer ? `Dev / Studio: ${it.developer}` : (it.excerpt || ''))}</div>
                 </div>
               </button>
-              <button type="button" data-quick-vote-title="${escapeHtml(it.gameTitle || it.title)}" data-quick-vote-nsfw="1" data-quick-vote-url="${escapeHtml(it.url || '')}" data-quick-vote-src="${escapeHtml(it.source || 'DLsite R18')}" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-[10px] font-extrabold shrink-0">+ Vote</button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-toggle-news-bookmark="${escapeHtml(it.id)}" title="${isNewsBookmarked(it.id) ? 'Đã lưu trong Thư viện' : 'Lưu vào Thư viện'}" class="w-7 h-7 rounded-lg flex items-center justify-center border transition-all ${isNewsBookmarked(it.id) ? 'bg-indigo-500 border-indigo-400 text-white shadow' : 'bg-white/[0.04] border-white/15 text-slate-300 hover:bg-indigo-500/20 hover:text-white'}">
+                  <i data-lucide="${isNewsBookmarked(it.id) ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-quick-vote-title="${escapeHtml(it.gameTitle || it.title)}" data-quick-vote-nsfw="1" data-quick-vote-url="${escapeHtml(it.url || '')}" data-quick-vote-src="${escapeHtml(it.source || 'DLsite R18')}" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-[10px] font-extrabold shrink-0">+ Đề xuất dịch</button>
+              </div>
             </div>
           `;
         }).join('')}
@@ -2399,6 +2404,7 @@
       onhold:    { label: 'Tạm dừng',    icon: 'pause-circle', color: 'text-slate-300' },
       dropped:   { label: 'Đã bỏ',       icon: 'x-circle',     color: 'text-rose-400' }
     };
+    const MY_LIB_NEWS_KEY = 'robin_my_lib_news_v1';
     function loadMyLib() {
       try {
         const raw = localStorage.getItem(MY_LIB_KEY);
@@ -2406,16 +2412,100 @@
         return (parsed && typeof parsed === 'object') ? parsed : {};
       } catch (_) { return {}; }
     }
-    function saveMyLib() {
-      try { localStorage.setItem(MY_LIB_KEY, JSON.stringify(state.myLib || {})); } catch (_) {}
+    function loadMyLibNews() {
+      try {
+        const raw = localStorage.getItem(MY_LIB_NEWS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return (parsed && typeof parsed === 'object') ? parsed : {};
+      } catch (_) { return {}; }
+    }
+    function updateNavMyLibCount() {
       const badge = document.getElementById('navMyLibCount');
-      const cnt = Object.keys(state.myLib || {}).length;
+      const cnt = Object.keys(state.myLib || {}).length + Object.keys(state.myLibNews || {}).length;
       if (badge) {
         badge.textContent = String(cnt);
         badge.classList.toggle('hidden', cnt === 0);
       }
     }
+    function saveMyLib() {
+      try { localStorage.setItem(MY_LIB_KEY, JSON.stringify(state.myLib || {})); } catch (_) {}
+      updateNavMyLibCount();
+    }
+    function saveMyLibNews() {
+      try { localStorage.setItem(MY_LIB_NEWS_KEY, JSON.stringify(state.myLibNews || {})); } catch (_) {}
+      updateNavMyLibCount();
+    }
     state.myLib = loadMyLib();
+    state.myLibNews = loadMyLibNews();
+    function isNewsBookmarked(nid) { return !!(nid && state.myLibNews && state.myLibNews[nid]); }
+    function toggleNewsBookmark(nid) {
+      if (!nid) return;
+      if (state.myLibNews && state.myLibNews[nid]) {
+        delete state.myLibNews[nid];
+        saveMyLibNews();
+        showToast('Đã gỡ khỏi Thư viện.');
+        return;
+      }
+      const liveItem = findLiveNewsById(nid);
+      const robinItem = !liveItem ? (state.news || []).find((n) => n.id === nid) : null;
+      const src = liveItem || robinItem;
+      if (!src) return;
+      const isRobin = !!robinItem || !!src.isRobin || !src.url;
+      state.myLibNews[nid] = {
+        id: src.id,
+        title: src.title || '',
+        gameTitle: src.gameTitle || src.title || '',
+        cover: src.cover || '',
+        url: src.url || '',
+        source: isRobin ? 'ROBIN VIỆT HÓA' : (src.source || 'Tin Game'),
+        catKey: src.catKey || '',
+        code: src.code || '',
+        version: src.version || '',
+        developer: src.developer || '',
+        date: src.date || '',
+        excerpt: src.excerpt || '',
+        badge: src.badge || '',
+        appId: src.appId || '',
+        isNsfw: !!src.isNsfw,
+        isRobin,
+        status: 'plan',
+        fav: false,
+        updatedAt: Date.now()
+      };
+      saveMyLibNews();
+      showToast('Đã lưu vào Thư viện (Tin Game)!');
+    }
+    function setLibNewsStatus(nid, status) {
+      if (!nid || !state.myLibNews || !state.myLibNews[nid]) return;
+      if (!status || status === 'remove') {
+        delete state.myLibNews[nid];
+        saveMyLibNews();
+        showToast('Đã gỡ khỏi Thư viện.');
+        return;
+      }
+      state.myLibNews[nid].status = status;
+      state.myLibNews[nid].updatedAt = Date.now();
+      saveMyLibNews();
+      showToast(`Đã cập nhật trạng thái: ${LIB_STATUS_META[status]?.label || status}`);
+    }
+    function toggleLibNewsFav(nid) {
+      if (!nid || !state.myLibNews || !state.myLibNews[nid]) return;
+      state.myLibNews[nid].fav = !state.myLibNews[nid].fav;
+      state.myLibNews[nid].updatedAt = Date.now();
+      saveMyLibNews();
+      showToast(state.myLibNews[nid].fav ? 'Đã thêm vào Yêu thích ♥' : 'Đã bỏ Yêu thích');
+    }
+    function openSavedNewsFromLib(nid) {
+      const saved = state.myLibNews && state.myLibNews[nid];
+      if (!saved) return;
+      if (saved.isRobin && (state.news || []).some((n) => n.id === nid)) {
+        state.selectedArticleId = nid;
+        navigate('article');
+        return;
+      }
+      rememberCustomLiveNewsItem(saved);
+      openLiveNewsItem(nid);
+    }
     function getLibEntry(gid) { return (state.myLib && state.myLib[gid]) || null; }
     function setLibStatus(gid, status) {
       if (!status || status === 'remove') {
@@ -4166,9 +4256,7 @@
       document.getElementById('globalSearchInput').placeholder = t('searchPlaceholder');
       document.getElementById('mobileSearchInput').placeholder = t('searchPlaceholder');
       const lb = document.getElementById('langBadge'); if (lb) lb.textContent = state.lang.toUpperCase();
-      const mb = document.getElementById('navMyLibCount');
-      const mcnt = Object.keys(state.myLib || {}).length;
-      if (mb) { mb.textContent = String(mcnt); mb.classList.toggle('hidden', mcnt === 0); }
+      updateNavMyLibCount();
 
       const editBtn = document.getElementById('editModeBtn');
       const toolbar = document.getElementById('editToolbar');
@@ -4947,28 +5035,44 @@
     function renderMyLibrary() {
       const entries = Object.entries(state.myLib || {});
       const savedGames = entries
-        .map(([gid, meta]) => ({ game: state.games.find((x) => x.id === gid), meta }))
+        .map(([gid, meta]) => ({ kind: 'game', game: state.games.find((x) => x.id === gid), meta }))
         .filter((x) => x.game);
 
+      const savedNews = Object.values(state.myLibNews || {})
+        .filter((n) => n && n.id)
+        .map((news) => ({ kind: 'news', news, meta: { status: news.status || 'plan', fav: !!news.fav, updatedAt: news.updatedAt || 0 } }));
+
+      const allSaved = [...savedGames, ...savedNews];
       const counts = {
-        all: savedGames.length,
-        playing: savedGames.filter((x) => x.meta.status === 'playing').length,
-        completed: savedGames.filter((x) => x.meta.status === 'completed').length,
-        plan: savedGames.filter((x) => x.meta.status === 'plan').length,
-        onhold: savedGames.filter((x) => x.meta.status === 'onhold').length,
-        fav: savedGames.filter((x) => x.meta.fav).length
+        all: allSaved.length,
+        news: savedNews.length,
+        playing: allSaved.filter((x) => x.meta.status === 'playing').length,
+        completed: allSaved.filter((x) => x.meta.status === 'completed').length,
+        plan: allSaved.filter((x) => x.meta.status === 'plan').length,
+        onhold: allSaved.filter((x) => x.meta.status === 'onhold').length,
+        fav: allSaved.filter((x) => x.meta.fav).length
       };
 
       const q = (state.myLibSearch || '').trim();
-      const filtered = savedGames.filter(({ game, meta }) => {
-        if (q && !matchGameSearch(game, q)) return false;
-        if (state.myLibTab === 'fav') return !!meta.fav;
-        if (state.myLibTab !== 'all') return meta.status === state.myLibTab;
+      const qLow = q.toLowerCase();
+      const filtered = allSaved.filter((entry) => {
+        if (q) {
+          if (entry.kind === 'game') {
+            if (!matchGameSearch(entry.game, q)) return false;
+          } else {
+            const hay = `${entry.news.title || ''} ${entry.news.gameTitle || ''} ${entry.news.code || ''} ${entry.news.source || ''} ${entry.news.developer || ''}`.toLowerCase();
+            if (!hay.includes(qLow)) return false;
+          }
+        }
+        if (state.myLibTab === 'news') return entry.kind === 'news';
+        if (state.myLibTab === 'fav') return !!entry.meta.fav;
+        if (state.myLibTab !== 'all') return entry.meta.status === state.myLibTab;
         return true;
       }).sort((a, b) => (b.meta.updatedAt || 0) - (a.meta.updatedAt || 0));
 
       const tabs = [
         { k: 'all', label: 'Tất cả', count: counts.all },
+        { k: 'news', label: 'Tin Game đã lưu', count: counts.news },
         { k: 'playing', label: 'Đang chơi', count: counts.playing },
         { k: 'completed', label: 'Đã hoàn tất', count: counts.completed },
         { k: 'plan', label: 'Muốn chơi', count: counts.plan },
@@ -4981,7 +5085,7 @@
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">Thư Viện Của Tôi</h1>
-              <p class="text-xs text-muted mt-1">${counts.all} tựa game trong bộ sưu tập cá nhân (lưu tự động trên trình duyệt)</p>
+              <p class="text-xs text-muted mt-1">${counts.all} mục đã lưu (${savedGames.length} Kho Game · ${savedNews.length} Tin Game · lưu tự động trên trình duyệt)</p>
             </div>
             <div class="flex items-center gap-2.5 w-full sm:w-auto">
               <div class="relative flex-1 sm:w-64">
@@ -4989,7 +5093,8 @@
                 <input id="myLibSearchInput" type="text" value="${escapeHtml(state.myLibSearch)}" placeholder="Tìm trong thư viện..."
                   class="w-full bg-[#14171c] border border-[#232730] rounded-xl pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-slate-500" />
               </div>
-              <button type="button" data-nav="library" class="px-3.5 py-2 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-bold text-white shrink-0">+ Thêm game</button>
+              <button type="button" data-nav="library" class="px-3.5 py-2 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-bold text-white shrink-0">+ Kho Game</button>
+              <button type="button" data-nav="news" class="px-3.5 py-2 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-bold text-amber-300 shrink-0">+ Tin Game</button>
             </div>
           </div>
 
@@ -5005,17 +5110,25 @@
           ${filtered.length === 0 ? `
             <div class="gsl-panel p-14 text-center space-y-3">
               <i data-lucide="bookmark" class="w-10 h-10 text-muted mx-auto opacity-50"></i>
-              <div class="text-base font-bold text-white">${counts.all === 0 ? 'Thư viện của bạn đang trống' : 'Chưa có game nào ở mục này'}</div>
-              <p class="text-xs text-muted max-w-md mx-auto">Bấm biểu tượng đánh dấu trên bất kỳ tựa game nào trong Kho Game để lưu lại tiến độ chơi và theo dõi bản cập nhật Việt hóa.</p>
-              <button type="button" data-nav="library" class="btn-accent px-5 py-2.5 rounded-xl text-xs inline-flex items-center gap-1.5 mt-2">
-                <span>Khám phá Kho Game</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-              </button>
+              <div class="text-base font-bold text-white">${counts.all === 0 ? 'Thư viện của bạn đang trống' : 'Chưa có mục nào ở tab này'}</div>
+              <p class="text-xs text-muted max-w-md mx-auto">Bấm biểu tượng đánh dấu trên bất kỳ tựa game nào trong Kho Game hoặc Tin Game để lưu lại theo dõi, xếp tiến độ chơi hoặc đề xuất Việt hóa.</p>
+              <div class="flex flex-wrap items-center justify-center gap-2.5 mt-2">
+                <button type="button" data-nav="library" class="btn-accent px-5 py-2.5 rounded-xl text-xs inline-flex items-center gap-1.5">
+                  <span>Khám phá Kho Game</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+                <button type="button" data-nav="news" class="px-5 py-2.5 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-bold text-amber-300 inline-flex items-center gap-1.5">
+                  <span>Xem Tin Game</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
             </div>
           ` : `
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-              ${filtered.map(({ game: g, meta }) => {
-                const rStats = getGameRatingStats(g.id);
-                return `
+              ${filtered.map((entry) => {
+                if (entry.kind === 'game') {
+                  const g = entry.game;
+                  const meta = entry.meta;
+                  const rStats = getGameRatingStats(g.id);
+                  return `
                   <div class="gsl-game-card overflow-hidden flex flex-col">
                     <div class="relative aspect-video bg-black overflow-hidden cursor-pointer" data-open-game="${g.id}">
                       ${g.cover ? `<img src="${toFastSrc(g.cover)}" alt="${escapeHtml(g.title)}" loading="lazy" class="card-img w-full h-full object-cover" />` : ''}
@@ -5045,6 +5158,50 @@
                           <button type="button" data-remove-lib="${g.id}" title="Gỡ khỏi thư viện" class="p-1 rounded hover:bg-surface-2 hover:text-rose-400">
                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                           </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>`;
+                }
+                const n = entry.news;
+                const meta = entry.meta;
+                const srcBadgeCls = n.isRobin
+                  ? 'bg-amber-500 text-slate-950'
+                  : (n.isNsfw ? 'bg-rose-600/90 text-white' : 'bg-indigo-500 text-white');
+                return `
+                  <div class="gsl-game-card overflow-hidden flex flex-col">
+                    <div class="relative aspect-video bg-black overflow-hidden cursor-pointer" data-open-saved-news="${escapeHtml(n.id)}">
+                      ${n.cover ? `<img src="${toFastSrc(n.cover)}" alt="${escapeHtml(n.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="card-img w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty flex items-center justify-center text-muted text-xs">Tin Game</div>`}
+                      <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/85 to-transparent"></div>
+                      <div class="absolute top-2.5 left-2.5 flex items-center gap-1">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${srcBadgeCls}">${escapeHtml(n.source || 'Tin Game')}</span>
+                        ${n.code ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/90 text-[9.5px] font-mono font-black text-slate-950">${escapeHtml(n.code)}</span>` : ''}
+                      </div>
+                      ${n.badge && n.badge !== n.code ? `<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/75 border border-white/15 text-[9.5px] font-bold text-amber-300">${escapeHtml(n.badge)}</span>` : ''}
+                    </div>
+                    <div class="p-3 space-y-2.5 bg-surface flex-1 flex flex-col justify-between">
+                      <div>
+                        <h3 data-open-saved-news="${escapeHtml(n.id)}" class="text-[13px] font-bold text-white line-clamp-1 cursor-pointer hover:text-amber-300">${escapeHtml(n.title)}</h3>
+                        <div class="flex items-center gap-2 mt-1.5">
+                          <span class="px-2 py-0.5 rounded bg-[#1b1f27] border border-[#2a303c] text-[10px] font-bold text-sky-300">${escapeHtml(n.version || n.date || 'Tin Game')}</span>
+                          ${n.developer ? `<span class="text-[10.5px] text-muted truncate">${escapeHtml(n.developer)}</span>` : ''}
+                        </div>
+                      </div>
+                      <div class="space-y-2">
+                        <select data-lib-news-status-select="${escapeHtml(n.id)}" class="w-full bg-[#1b1f27] border border-[#2a303c] rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none">
+                          ${Object.entries(LIB_STATUS_META).map(([k, info]) => `<option value="${k}" ${meta.status === k ? 'selected' : ''}>${info.label}</option>`).join('')}
+                        </select>
+                        <div class="flex items-center justify-between pt-1 border-t border-[#1f242e] text-muted">
+                          <button type="button" data-toggle-news-fav="${escapeHtml(n.id)}" title="Yêu thích" class="p-1 rounded hover:bg-surface-2 ${meta.fav ? 'text-pink-500' : 'hover:text-pink-400'}">
+                            <i data-lucide="heart" class="w-3.5 h-3.5 ${meta.fav ? 'fill-current' : ''}"></i>
+                          </button>
+                          <button type="button" data-quick-vote-title="${escapeHtml(n.gameTitle || n.title)}" data-quick-vote-nsfw="${n.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(n.url || '')}" data-quick-vote-src="${escapeHtml(n.source || '')}" data-quick-vote-appid="${escapeHtml(n.appId || '')}" title="Đề xuất Việt hóa" class="px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[10px] font-extrabold">+ Đề xuất dịch</button>
+                          <div class="flex items-center gap-1">
+                            ${n.url ? `<a href="${escapeHtml(n.url)}" target="_blank" rel="noopener noreferrer" title="Mở trang gốc" class="p-1 rounded hover:bg-surface-2 hover:text-sky-300"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>` : ''}
+                            <button type="button" data-remove-lib-news="${escapeHtml(n.id)}" title="Gỡ khỏi thư viện" class="p-1 rounded hover:bg-surface-2 hover:text-rose-400">
+                              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -5937,6 +6094,9 @@
                               ${art.engine ? `<span class="px-2 py-0.5 rounded bg-sky-600/90 text-[10px] font-extrabold text-white">${escapeHtml(art.engine)}</span>` : ''}
                               ${f95StatusBadgeHtml(art.f95Status)}
                             </div>
+                            <button type="button" data-toggle-news-bookmark="${escapeHtml(art.id)}" title="${isNewsBookmarked(art.id) ? 'Đã lưu trong Thư viện' : 'Lưu vào Thư viện'}" class="absolute top-2 right-2 z-20 w-7 h-7 rounded-lg flex items-center justify-center border transition-all ${isNewsBookmarked(art.id) ? 'bg-indigo-500 border-indigo-400 text-white shadow-lg' : 'bg-black/65 border-white/15 text-slate-200 hover:bg-black/90 hover:text-white'}">
+                              <i data-lucide="${isNewsBookmarked(art.id) ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i>
+                            </button>
                             ${art.badge && art.badge !== art.code ? `<span class="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 border border-white/15 text-[10px] font-bold text-amber-300">${escapeHtml(art.badge)}</span>` : ''}
                           </div>
                           <div class="p-3.5 flex flex-col flex-1 justify-between gap-2.5">
@@ -5950,7 +6110,7 @@
                                 <button type="button" data-open-live-news="${escapeHtml(art.id)}" class="text-xs font-extrabold text-amber-300 hover:text-amber-200 inline-flex items-center gap-1"><span>Đọc &amp; Tải</span><i data-lucide="arrow-right" class="w-3 h-3"></i></button>
                                 ${art.url ? `<a href="${escapeHtml(art.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-sky-500/20 border border-subtle text-[10.5px] font-bold text-sky-300 transition"><span>Nguồn${art.version ? ` (${escapeHtml(art.version)})` : (art.code ? ` (${escapeHtml(art.code)})` : '')}</span><i data-lucide="external-link" class="w-3 h-3"></i></a>` : ''}
                               </div>
-                              <button type="button" data-quick-vote-title="${escapeHtml(art.gameTitle || art.title)}" data-quick-vote-nsfw="1" data-quick-vote-url="${escapeHtml(art.url || '')}" data-quick-vote-src="${escapeHtml(art.source || 'F95Zone Live')}" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[10.5px] font-extrabold transition">+ Vote</button>
+                              <button type="button" data-quick-vote-title="${escapeHtml(art.gameTitle || art.title)}" data-quick-vote-nsfw="1" data-quick-vote-url="${escapeHtml(art.url || '')}" data-quick-vote-src="${escapeHtml(art.source || 'F95Zone Live')}" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[10.5px] font-extrabold transition">+ Đề xuất dịch</button>
                             </div>
                           </div>
                         </article>
@@ -5989,7 +6149,8 @@
                       <div class="flex flex-wrap items-center gap-2">
                         <button type="button" data-open-live-news="${escapeHtml(tr.id)}" class="text-[10px] font-bold text-amber-300 hover:underline">Đọc ngay →</button>
                         ${tr.url ? `<a href="${escapeHtml(tr.url)}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-sky-300 hover:underline">🔗 Nguồn${tr.version ? ` (${escapeHtml(tr.version)})` : ''} ↗</a>` : ''}
-                        ${(tr.gameTitle || tr.title) ? `<button type="button" data-quick-vote-title="${escapeHtml(tr.gameTitle || tr.title)}" data-quick-vote-nsfw="${tr.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(tr.url || '')}" data-quick-vote-src="${escapeHtml(tr.source || tr.catKey || '')}" data-quick-vote-appid="${escapeHtml(tr.appId || '')}" class="text-[10px] font-bold text-emerald-300 hover:underline">+ Đề xuất</button>` : ''}
+                        ${(tr.gameTitle || tr.title) ? `<button type="button" data-quick-vote-title="${escapeHtml(tr.gameTitle || tr.title)}" data-quick-vote-nsfw="${tr.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(tr.url || '')}" data-quick-vote-src="${escapeHtml(tr.source || tr.catKey || '')}" data-quick-vote-appid="${escapeHtml(tr.appId || '')}" class="text-[10px] font-bold text-emerald-300 hover:underline">+ Đề xuất dịch</button>` : ''}
+                        <button type="button" data-toggle-news-bookmark="${escapeHtml(tr.id)}" title="${isNewsBookmarked(tr.id) ? 'Đã lưu trong Thư viện' : 'Lưu vào Thư viện'}" class="text-[10px] font-bold ${isNewsBookmarked(tr.id) ? 'text-indigo-300' : 'text-slate-300 hover:text-indigo-300'} hover:underline">${isNewsBookmarked(tr.id) ? '✓ Đã lưu' : '🔖 Lưu'}</button>
                       </div>
                     </div>
                   </div>
@@ -6031,12 +6192,18 @@
               <span>Trang <strong class="text-white">${curPage}</strong> / <strong class="text-white">${totalPages}${canLoadMoreServer ? '+' : ''}</strong> · Hiển thị ${startIdx + 1}–${Math.min(startIdx + pageSlice.length, totalItems)} / ${totalItems}${canLoadMoreServer ? '+' : ''} tin (${perPage} game/trang)</span>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              ${pageSlice.map((art) => art.isRobin ? `
+              ${pageSlice.map((art) => {
+                const newsSaved = isNewsBookmarked(art.id);
+                return art.isRobin ? `
                 <article class="tiem-card overflow-hidden flex flex-col cursor-pointer group relative" data-open-article="${art.id}">
-                  ${canEdit ? `<button type="button" data-edit-news="${art.id}" class="absolute top-3 right-3 z-20 px-2.5 py-1 rounded-lg bg-accent text-xs font-bold flex items-center gap-1 shadow"><i data-lucide="pencil" class="w-3 h-3"></i> Sửa</button>` : ''}
                   <div class="aspect-video bg-surface-2 relative overflow-hidden">
                     ${art.cover ? `<img src="${toFastSrc(art.cover)}" alt="${escapeHtml(art.title)}" loading="lazy" class="card-img w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty"></div>`}
-                    <span class="absolute top-3 left-3 px-2.5 py-1 rounded-md text-[10.5px] font-extrabold uppercase bg-amber-500 text-slate-950">ROBIN VIỆT HÓA</span>
+                    <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md text-[10.5px] font-extrabold uppercase bg-amber-500 text-slate-950">ROBIN VIỆT HÓA</span>
+                    <button type="button" data-toggle-news-bookmark="${escapeHtml(art.id)}" title="${newsSaved ? 'Đã lưu trong Thư viện' : 'Lưu vào Thư viện'}"
+                      class="absolute top-2.5 right-2.5 z-20 w-7 h-7 rounded-lg flex items-center justify-center border transition-all ${newsSaved ? 'bg-indigo-500 border-indigo-400 text-white shadow-lg' : 'bg-black/65 border-white/15 text-slate-200 hover:bg-black/90 hover:text-white'}">
+                      <i data-lucide="${newsSaved ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i>
+                    </button>
+                    ${canEdit ? `<button type="button" data-edit-news="${art.id}" class="absolute bottom-2.5 right-2.5 z-20 px-2.5 py-1 rounded-lg bg-accent text-xs font-bold flex items-center gap-1 shadow"><i data-lucide="pencil" class="w-3 h-3"></i> Sửa</button>` : ''}
                   </div>
                   <div class="p-4 flex flex-col flex-1 justify-between gap-2.5">
                     <div class="space-y-1.5">
@@ -6044,12 +6211,20 @@
                       <h2 class="text-[15px] font-extrabold text-white line-clamp-2 group-hover:text-accent transition-colors">${escapeHtml(art.title)}</h2>
                       <p class="text-xs text-muted line-clamp-3 leading-relaxed">${escapeHtml(art.excerpt || '')}</p>
                     </div>
+                    <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-[#1e232e]">
+                      <span class="text-xs font-extrabold text-amber-300 inline-flex items-center gap-1"><span>Đọc bài</span><i data-lucide="arrow-right" class="w-3 h-3"></i></span>
+                      <button type="button" data-quick-vote-title="${escapeHtml(art.title)}" data-quick-vote-nsfw="${art.isNsfw ? '1' : '0'}" data-quick-vote-url="" data-quick-vote-src="ROBIN VIỆT HÓA" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold transition">+ Đề xuất dịch</button>
+                    </div>
                   </div>
                 </article>` : `
                 <article class="tiem-card overflow-hidden flex flex-col group relative">
                   <div data-open-live-news="${escapeHtml(art.id)}" class="aspect-video bg-surface-2 relative overflow-hidden block cursor-pointer">
                     ${art.cover ? `<img src="${toFastSrc(art.cover)}" alt="${escapeHtml(art.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="card-img w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty flex items-center justify-center text-muted text-xs">Tin Game</div>`}
                     <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md text-[10px] font-extrabold uppercase ${art.isNsfw ? 'bg-rose-600/90 text-white' : (art.catKey === 'vietgame' ? 'bg-emerald-500 text-slate-950' : (art.catKey === 'steam_new' ? 'bg-sky-500 text-slate-950' : 'bg-indigo-500 text-white'))}">${escapeHtml(art.source || 'Tin Game')}</span>
+                    <button type="button" data-toggle-news-bookmark="${escapeHtml(art.id)}" title="${newsSaved ? 'Đã lưu trong Thư viện' : 'Lưu vào Thư viện'}"
+                      class="absolute top-2.5 right-2.5 z-20 w-7 h-7 rounded-lg flex items-center justify-center border transition-all ${newsSaved ? 'bg-indigo-500 border-indigo-400 text-white shadow-lg' : 'bg-black/65 border-white/15 text-slate-200 hover:bg-black/90 hover:text-white'}">
+                      <i data-lucide="${newsSaved ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i>
+                    </button>
                     ${art.badge ? `<span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-black/75 border border-white/15 text-[10px] font-bold text-amber-300">${escapeHtml(art.badge)}</span>` : ''}
                   </div>
                   <div class="p-4 flex flex-col flex-1 justify-between gap-3">
@@ -6063,10 +6238,10 @@
                         <button type="button" data-open-live-news="${escapeHtml(art.id)}" class="text-xs font-extrabold text-amber-300 hover:text-amber-200 inline-flex items-center gap-1"><span>Đọc tại web</span><i data-lucide="arrow-right" class="w-3 h-3"></i></button>
                         ${art.url ? `<a href="${escapeHtml(art.url)}" target="_blank" rel="noopener noreferrer" title="Trích dẫn link gốc" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-sky-500/20 border border-subtle text-[10.5px] font-bold text-sky-300 transition"><span>Nguồn gốc${art.version ? ` (${escapeHtml(art.version)})` : ''}</span><i data-lucide="external-link" class="w-3 h-3"></i></a>` : ''}
                       </div>
-                      ${(art.gameTitle || art.title) ? `<button type="button" data-quick-vote-title="${escapeHtml(art.gameTitle || art.title)}" data-quick-vote-nsfw="${art.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(art.url || '')}" data-quick-vote-src="${escapeHtml(art.source || art.catKey || '')}" data-quick-vote-appid="${escapeHtml(art.appId || '')}" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold transition">+ Đề xuất Vote</button>` : ''}
+                      ${(art.gameTitle || art.title) ? `<button type="button" data-quick-vote-title="${escapeHtml(art.gameTitle || art.title)}" data-quick-vote-nsfw="${art.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(art.url || '')}" data-quick-vote-src="${escapeHtml(art.source || art.catKey || '')}" data-quick-vote-appid="${escapeHtml(art.appId || '')}" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold transition">+ Đề xuất dịch</button>` : ''}
                     </div>
                   </div>
-                </article>`).join('')}
+                </article>`; }).join('')}
             </div>
             <div class="pt-5 flex flex-col items-center gap-2.5">
               <div class="flex flex-wrap items-center justify-center gap-1.5">
@@ -6121,9 +6296,12 @@
                   <i data-lucide="arrow-left" class="w-4 h-4"></i> <span>Quay lại Tin Game</span>
                 </button>
                 <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" data-toggle-news-bookmark="${escapeHtml(item.id)}" class="px-3.5 py-2 rounded-xl border text-xs font-extrabold flex items-center gap-1.5 transition ${isNewsBookmarked(item.id) ? 'bg-indigo-500 border-indigo-400 text-white shadow-lg' : 'bg-surface-2 hover:bg-indigo-500/20 border-strong text-slate-200 hover:text-white'}">
+                    <i data-lucide="${isNewsBookmarked(item.id) ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i> <span>${isNewsBookmarked(item.id) ? 'Đã lưu Thư viện' : 'Lưu Thư viện'}</span>
+                  </button>
                   ${(item.gameTitle || item.title) ? `
                     <button type="button" data-quick-vote-title="${escapeHtml(item.gameTitle || item.title)}" data-quick-vote-nsfw="${item.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(item.url || '')}" data-quick-vote-src="${escapeHtml(item.source || item.catKey || '')}" data-quick-vote-appid="${escapeHtml(item.appId || '')}" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
-                      <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> <span>+ Đề xuất Việt hóa</span>
+                      <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> <span>+ Đề xuất dịch</span>
                     </button>` : ''}
                   <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-surface-2 hover:bg-slate-800 border border-strong text-xs font-bold text-sky-300 flex items-center gap-1.5">
                     <span>Mở trang gốc</span> <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
@@ -6429,7 +6607,13 @@
                 <button type="button" data-nav="news" class="px-3.5 py-2 rounded-xl bg-surface/85 hover:bg-surface border border-subtle text-xs sm:text-sm font-semibold text-white flex items-center gap-1.5">
                   <i data-lucide="arrow-left" class="w-4 h-4"></i> <span>Quay lại Tin Game</span>
                 </button>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" data-toggle-news-bookmark="${escapeHtml(art.id)}" class="px-3.5 py-2 rounded-xl border text-xs font-extrabold flex items-center gap-1.5 transition ${isNewsBookmarked(art.id) ? 'bg-indigo-500 border-indigo-400 text-white shadow-lg' : 'bg-surface-2 hover:bg-indigo-500/20 border-strong text-slate-200 hover:text-white'}">
+                    <i data-lucide="${isNewsBookmarked(art.id) ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i> <span>${isNewsBookmarked(art.id) ? 'Đã lưu Thư viện' : 'Lưu Thư viện'}</span>
+                  </button>
+                  <button type="button" data-quick-vote-title="${escapeHtml(art.title)}" data-quick-vote-nsfw="${art.isNsfw ? '1' : '0'}" data-quick-vote-url="" data-quick-vote-src="ROBIN VIỆT HÓA" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> <span>+ Đề xuất dịch</span>
+                  </button>
                   <button id="shareArticleBtn" type="button" class="px-3.5 py-2 rounded-xl bg-surface-2 hover:bg-slate-800 border border-strong text-xs font-bold text-white flex items-center gap-1.5">
                     <i data-lucide="share-2" class="w-3.5 h-3.5 text-accent"></i> <span>Chia sẻ bài</span>
                   </button>
@@ -7795,10 +7979,18 @@
       // Personal Library actions (stop propagation so card doesn't navigate)
       const bmBtn = e.target.closest('[data-toggle-bookmark]');
       if (bmBtn) { e.stopPropagation(); toggleQuickBookmark(bmBtn.getAttribute('data-toggle-bookmark')); render(); return; }
+      const nBmBtn = e.target.closest('[data-toggle-news-bookmark]');
+      if (nBmBtn) { e.stopPropagation(); toggleNewsBookmark(nBmBtn.getAttribute('data-toggle-news-bookmark')); render(); return; }
       const favBtn = e.target.closest('[data-toggle-fav]');
       if (favBtn) { e.stopPropagation(); toggleLibFav(favBtn.getAttribute('data-toggle-fav')); render(); return; }
+      const nFavBtn = e.target.closest('[data-toggle-news-fav]');
+      if (nFavBtn) { e.stopPropagation(); toggleLibNewsFav(nFavBtn.getAttribute('data-toggle-news-fav')); render(); return; }
       const rmLib = e.target.closest('[data-remove-lib]');
       if (rmLib) { e.stopPropagation(); setLibStatus(rmLib.getAttribute('data-remove-lib'), 'remove'); render(); return; }
+      const rmLibNews = e.target.closest('[data-remove-lib-news]');
+      if (rmLibNews) { e.stopPropagation(); setLibNewsStatus(rmLibNews.getAttribute('data-remove-lib-news'), 'remove'); render(); return; }
+      const openSavedNews = e.target.closest('[data-open-saved-news]');
+      if (openSavedNews) { e.stopPropagation(); openSavedNewsFromLib(openSavedNews.getAttribute('data-open-saved-news')); return; }
       const mlTab = e.target.closest('[data-mylib-tab]');
       if (mlTab) { state.myLibTab = mlTab.getAttribute('data-mylib-tab'); render(); return; }
 
@@ -10736,6 +10928,12 @@
       if (e.target && e.target.matches('[data-lib-status-select]')) {
         e.stopPropagation();
         setLibStatus(e.target.getAttribute('data-lib-status-select'), e.target.value);
+        render();
+        return;
+      }
+      if (e.target && e.target.matches('[data-lib-news-status-select]')) {
+        e.stopPropagation();
+        setLibNewsStatus(e.target.getAttribute('data-lib-news-status-select'), e.target.value);
         render();
         return;
       }

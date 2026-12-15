@@ -8,7 +8,7 @@
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
 
-const NEED_PROXY_RE = /(f95zone\.to|dlsite\.jp|dlsite\.com|ryuugames\.com|vndb\.org|steamstatic\.com|steampowered\.com|steamusercontent\.com|akamaihd\.net)/i;
+const NEED_PROXY_RE = /(f95zone\.to|dlsite\.jp|dlsite\.com|vndb\.org|steamstatic\.com|steampowered\.com|steamusercontent\.com|akamaihd\.net)/i;
 
 const toProxy = (u, forceProxy = false) => {
   if (!u || typeof u !== 'string') return '';
@@ -221,9 +221,14 @@ function sanitizeReaderHtml(rawHtml, baseUrl) {
 
   const collectedImages = [];
 
+  // Chuyen nut onclick="window.open('https://...')" thanh link <a> bam duoc truoc khi xoa event handler
+  h = h.replace(/<button\b[^>]*onclick=["'][^"']*window\.open\(\s*['"](https?:\/\/[^'"]+)['"][^)]*\)[^"']*["'][^>]*>([\s\S]*?)<\/button>/gi,
+    (_, u, label) => `<a href="${u.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold text-xs">${label}</a>`
+  );
+
   // Chuan hoa anh qua /api/img-proxy
   h = h.replace(/<img\b[^>]*>/gi, (tag) => {
-    const srcM = tag.match(/\b(?:data-src|src)="([^"]+)"/i) || tag.match(/\b(?:data-src|src)='([^']+)'/i);
+    const srcM = tag.match(/\b(?:data-lazy-src|data-orig-src|data-img-url|data-src|src)="([^"]+)"/i) || tag.match(/\b(?:data-lazy-src|data-orig-src|data-img-url|data-src|src)='([^']+)'/i);
     if (!srcM) return '';
     let src = decodeEntities(srcM[1]).trim();
     if (!src || src.startsWith('data:image/svg')) return '';
@@ -277,11 +282,12 @@ function sanitizeReaderHtml(rawHtml, baseUrl) {
     return '';
   });
 
-  // Lam sach link (mo tab moi, xoa javascript:)
-  h = h.replace(/<a\b[^>]*href="([^"]*)"[^>]*>/gi, (_, hrefRaw) => {
-    let href = decodeEntities(hrefRaw).trim();
-    if (/^javascript:/i.test(href)) return '<span>';
-    if (href.startsWith('/')) {
+  // Lam sach link (ho tro ca nhay don & nhay kep, mo tab moi, xoa javascript:)
+  h = h.replace(/<a\b[^>]*href=(?:"([^"]*)"|'([^']*)')[^>]*>/gi, (_, h1, h2) => {
+    let href = decodeEntities(h1 !== undefined ? h1 : (h2 || '')).trim();
+    if (!href || /^javascript:/i.test(href) || href === '#') return '<span>';
+    if (href.startsWith('//')) href = 'https:' + href;
+    else if (href.startsWith('/')) {
       try { href = new URL(href, baseUrl).href; } catch (_) {}
     }
     return `<a href="${href.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer">`;
@@ -292,7 +298,17 @@ function sanitizeReaderHtml(rawHtml, baseUrl) {
     .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(/\sdata-astro-[a-z0-9-]+(?:="[^"]*")?/gi, '')
     .replace(/\sstyle="[^"]*"/gi, '')
-    .replace(/<img\s+src="/gi, '<img onerror="this.style.display=\x27none\x27" src="');
+    .replace(/<img\s+src="/gi, '<img referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" src="');
+
+  // Tu dong bien cac URL dang chu thuong (https://...) thanh link bam duoc (bo qua ben trong the HTML & the <a>)
+  h = h.split(/(<a\b[^>]*>[\s\S]*?<\/a>|<[^>]+>)/gi).map((part) => {
+    if (!part || part.startsWith('<')) return part;
+    return part.replace(/(https?:\/\/[^\s<>"'()\[\]]+)/gi, (u) => {
+      const cleanU = u.replace(/[.,;:!?]+$/, '');
+      const tail = u.slice(cleanU.length);
+      return `<a href="${cleanU.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:underline break-all">${cleanU}</a>${tail}`;
+    });
+  }).join('');
 
   return { html: h.trim(), images: collectedImages };
 }
@@ -904,7 +920,8 @@ async function handleDetailRequest(url, env) {
           .replace(/<ins[^>]*>[\s\S]*?<\/ins>/gi, '');
         const bodyM = html.match(/<div[^>]+class="[^"]*(?:td-post-content|entry-content)[^"]*"[^>]*>([\s\S]*?)(?:<footer|<div[^>]+class="[^"]*(?:td-post-source-tags|td-post-sharing-bottom|td_block_related_posts|comments-area))/i)
           || html.match(/<div[^>]+class="[^"]*(?:td-post-content|entry-content)[^"]*"[^>]*>([\s\S]*?)<\/article>/i)
-          || html.match(/<article[^>]*>([\s\S]*?)<\/article>/i);
+          || html.match(/<article[^>]*>([\s\S]*?)<\/article>/i)
+          || html.match(/<div[^>]+class="[^"]*(?:td-post-content|entry-content)[^"]*"[^>]*>([\s\S]*?)<\/div>\s*(?:<\/main>|<\/section>|<\/body>|$)/i);
         if (bodyM) bodyRaw = cleanRyuuBody(bodyM[1]);
         if (!bodyRaw || bodyRaw.length < 120) {
           try {
@@ -927,8 +944,8 @@ async function handleDetailRequest(url, env) {
           const fm = plainBody.match(re);
           return fm ? fm[1].trim().replace(/\s+/g, ' ').slice(0, 220) : '';
         };
-        const rDev = pickField(/Developer\s*[:：]\s*([^\n\r]+)/i);
-        if (rDev) devName = rDev.replace(/\.$/, '').trim();
+        const rDev = pickField(/Developer\s*[:：]\s*([^\n\r]+?)(?=\s*(?:Released\s*date|Release\s*date|Language|Original\s*Title|Title\s*[:：]|Steam\s*[:：]|DLsite|VNDB|Genre|Description|18\+|Download|https?:\/\/)|\n|\r|$)/i);
+        if (rDev) devName = rDev.replace(/\.$/, '').trim().slice(0, 65);
         const shotSet = new Set();
         const imgScope = bodyRaw || html;
         for (const im of imgScope.matchAll(/(?:data-lazy-src|data-src|data-img-url|src)=["'](https?:\/\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^"'\s<>]*)?)["']/gi)) {
@@ -1080,6 +1097,7 @@ function parseDlsiteHtmlCards(html, fallbackStudio = '') {
 function parseRyuuGamesWpPosts(posts) {
   const out = [];
   if (!Array.isArray(posts)) return out;
+  const STOP_LBL = '(?=\\s*(?:Released\\s*date|Release\\s*date|Language|Original\\s*Title|Title\\s*[:：]|Developer|Steam\\s*[:：]|DLsite|VNDB|Genre|Description|18\\+|Download|https?:\\/\\/)|\\n|\\r|$)';
   for (const p of posts) {
     if (!p || !p.link || !p.title || !p.title.rendered) continue;
     const rawTitle = decodeEntities(stripHtml(p.title.rendered)).trim();
@@ -1088,33 +1106,43 @@ function parseRyuuGamesWpPosts(posts) {
     const contentHtml = String((p.content && p.content.rendered) || '');
     const excerptHtml = String((p.excerpt && p.excerpt.rendered) || '');
     const plain = stripHtml(String(contentHtml || excerptHtml).replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, '\n'));
+    const verM = rawTitle.match(/\(\s*(v[\d.]+[^)]*)\s*\)/i);
+    const codeM = (rawTitle + ' ' + plain.slice(0, 500)).match(/\b((?:RJ|BJ|VJ)\d{6,8})\b/i);
+    const ver = verM ? verM[1].trim() : '';
+    const code = codeM ? codeM[1].toUpperCase() : '';
     let cover = '';
     try {
       const embMedia = p._embedded && Array.isArray(p._embedded['wp:featuredmedia']) && p._embedded['wp:featuredmedia'][0];
-      if (embMedia && embMedia.source_url) cover = toProxy(embMedia.source_url);
+      const szUrl = embMedia && embMedia.media_details && embMedia.media_details.sizes && (embMedia.media_details.sizes.medium_large?.source_url || embMedia.media_details.sizes.large?.source_url);
+      if (szUrl) cover = toProxy(szUrl);
+      else if (embMedia && embMedia.source_url) cover = toProxy(embMedia.source_url);
     } catch (_) {}
+    if (!cover && p.jetpack_featured_media_url) cover = toProxy(p.jetpack_featured_media_url);
+    if (!cover && p.yoast_head_json && Array.isArray(p.yoast_head_json.og_image) && p.yoast_head_json.og_image[0]?.url) {
+      cover = toProxy(p.yoast_head_json.og_image[0].url);
+    }
     if (!cover) {
-      const im = contentHtml.match(/(?:data-lazy-src|data-src|src)=["'](https?:\/\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^"'\s<>]*)?)["']/i);
+      const im = contentHtml.match(/(?:data-lazy-src|data-src|data-img-url|src)=["'](https?:\/\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^"'\s<>]*)?)["']/i);
       if (im && !/logo|avatar|favicon/i.test(im[1])) cover = toProxy(decodeEntities(im[1]));
     }
-    const verM = rawTitle.match(/\(\s*(v[\d.]+[^)]*)\s*\)/i);
-    const codeM = (rawTitle + ' ' + plain.slice(0, 500)).match(/\b((?:RJ|BJ|VJ)\d{6,8})\b/i);
-    const devM = plain.match(/Developer\s*[:：]\s*([^\n\r]{2,80})/i);
-    const langM = plain.match(/Language\s*[:：]\s*([^\n\r]{2,80})/i);
-    const origM = plain.match(/Original Title\s*[:：]\s*([^\n\r]{2,100})/i);
-    const dev = devM ? devM[1].replace(/\.$/, '').trim() : '';
-    const ver = verM ? verM[1].trim() : '';
-    const code = codeM ? codeM[1].toUpperCase() : '';
+    if (!cover && code) cover = buildDlsiteCoverFromCode(code);
+    const devM = plain.match(new RegExp('Developer\\s*[:：]\\s*([^\\n\\r]{1,80}?)' + STOP_LBL, 'i'));
+    const langM = plain.match(new RegExp('Language\\s*[:：]\\s*([^\\n\\r]{1,80}?)' + STOP_LBL, 'i'));
+    const origM = plain.match(new RegExp('Original\\s*Title\\s*[:：]\\s*([^\\n\\r]{1,90}?)' + STOP_LBL, 'i'));
+    const dev = devM ? devM[1].replace(/\.$/, '').trim().slice(0, 65) : '';
     const cleanGameTitle = rawTitle
       .replace(/^\s*(?:\[(?:ENG|JP|CN|KR|Official|Itch|DLsite|Steam)\]\s*)+/gi, '')
       .replace(/\s*\([^)]*(?:v\d|RJ\d|BJ\d|VJ\d|PC|Android|Official|Uncensored)[^)]*\)/gi, '')
       .replace(/\s+Uncensored\s*$/i, '')
       .trim() || rawTitle;
     const excerptParts = [];
-    if (origM) excerptParts.push(origM[1].trim());
     if (dev) excerptParts.push(`Dev: ${dev}`);
     if (langM) excerptParts.push(langM[1].trim());
-    const excerpt = excerptParts.join(' · ').slice(0, 190) || stripHtml(excerptHtml).slice(0, 175) || 'Game 18+ cập nhật đầy đủ thông tin, ảnh & link tải trên RyuuGames.';
+    if (origM && origM[1].trim() !== '–' && origM[1].trim() !== '-') excerptParts.push(origM[1].trim());
+    const cleanFallbackExc = stripHtml(excerptHtml)
+      .replace(/^Ryuugames\s*[-–—]\s*Free Download Visual Novel Eroge Japanese and English\s*(?:Riz|Shuvi Dola|Ryuu)?\s*(?:INFO)?\s*/i, '')
+      .trim();
+    const excerpt = excerptParts.join(' · ').slice(0, 175) || cleanFallbackExc.slice(0, 175) || 'Game 18+ cập nhật đầy đủ thông tin, ảnh & link tải trên RyuuGames.';
     out.push({
       id: 'ryuu-' + (p.id || hashId('ryuu', link)),
       code,
@@ -1170,7 +1198,7 @@ function parseRyuuGamesHtmlCards(html) {
       gameTitle: cleanGameTitle,
       developer: '',
       url: link,
-      cover: imgM ? toProxy(decodeEntities(imgM[1])) : '',
+      cover: imgM ? toProxy(decodeEntities(imgM[1])) : (code ? buildDlsiteCoverFromCode(code) : ''),
       date: dateM ? (fmtDateVi(stripHtml(dateM[1])) || stripHtml(dateM[1])) : 'RyuuGames',
       ts: dateM ? (new Date(stripHtml(dateM[1])).getTime() || 0) : 0,
       excerpt: [code, ver, 'RyuuGames · Xem đầy đủ thông tin, ảnh & link tải'].filter(Boolean).join(' · '),
@@ -2072,7 +2100,7 @@ export async function onRequestGet({ request, env }) {
     // 5. RyuuGames (WP REST API + RSS trang 1 + HTML fallback, ho tro phan trang page >= 1)
     tasks.push((async () => {
       try {
-        const wr = await fetchWithTimeout(`https://www.ryuugames.com/wp-json/wp/v2/posts?per_page=24&page=${page}&_embed`, {
+        const wr = await fetchWithTimeout(`https://www.ryuugames.com/wp-json/wp/v2/posts?per_page=24&page=${page}&_fields=id,date,link,title,excerpt,content,jetpack_featured_media_url,yoast_head_json,_links&_embed=wp:featuredmedia`, {
           headers: { 'User-Agent': UA, 'Accept': 'application/json' }
         }, 5500).catch(() => null);
         if (wr && wr.ok) {
@@ -2103,7 +2131,7 @@ export async function onRequestGet({ request, env }) {
               if (!rawTitle || !link || /get vip access|unreleased games \(vip\)|how to download/i.test(rawTitle)) continue;
               const pubDate = getTag('pubDate');
               const contentRaw = getTag('content:encoded') || getTag('description');
-              const imgM = contentRaw.match(/<img[^>]+src="([^"]+)"/i);
+              const imgM = block.match(/<media:(?:content|thumbnail)[^>]+url="([^"]+)"/i) || block.match(/<enclosure[^>]+url="([^"]+\.(?:jpg|jpeg|png|webp)[^"]*)"/i) || contentRaw.match(/(?:data-lazy-src|data-src|src)="([^"]+)"/i);
               const verM = rawTitle.match(/\(\s*(v[\d.]+[^)]*)\s*\)/i);
               const codeM = rawTitle.match(/\b((?:RJ|BJ|VJ)\d{6,8})\b/i);
               const ver = verM ? verM[1].trim() : '';
@@ -2115,10 +2143,10 @@ export async function onRequestGet({ request, env }) {
                 title: rawTitle,
                 gameTitle: rawTitle.replace(/^\s*(?:\[(?:ENG|JP|CN|KR|Official)\]\s*)+/gi, '').trim() || rawTitle,
                 url: link,
-                cover: imgM ? toProxy(decodeEntities(imgM[1])) : '',
+                cover: imgM ? toProxy(decodeEntities(imgM[1])) : (code ? buildDlsiteCoverFromCode(code) : ''),
                 date: fmtDateVi(pubDate) || 'RyuuGames',
                 ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
-                excerpt: stripHtml(contentRaw).slice(0, 175) || 'Game 18+ mới cập nhật trên RyuuGames.',
+                excerpt: stripHtml(contentRaw).replace(/^Ryuugames\s*[-–—]\s*Free Download Visual Novel Eroge Japanese and English\s*(?:Riz|Shuvi Dola|Ryuu)?\s*(?:INFO)?\s*/i, '').trim().slice(0, 175) || 'Game 18+ mới cập nhật trên RyuuGames.',
                 source: 'RyuuGames',
                 catKey: 'ryuugames_18',
                 badge: ver || code || 'RyuuGames',
