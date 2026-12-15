@@ -715,6 +715,42 @@ async function handleDetailRequest(url, env) {
       let priceStr = '';
       let modsList = [];
 
+      let f95Info = null;
+      const stripF95ChangelogHtml = (rawHtml) => {
+        if (!rawHtml) return '';
+        let s = rawHtml;
+        // 1) Remove XenForo spoiler blocks that are changelogs or old version logs
+        s = s.replace(/<div[^>]+class="[^"]*bbCodeSpoiler[^"]*"[^>]*>[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/gi, (blk) => {
+          const plain = stripHtml(blk).toLowerCase();
+          if (/\b(changelog|change\s*log|old\s*version|previous\s*version|version\s*history|patch\s*notes?|what'?s\s*new)\b/i.test(plain)
+            || /^\s*(?:spoiler\s*:?\s*)?(?:v?\d+\.\d+|ep\.?\s*\d+|ch\.?\s*\d+|update\s+\d)/i.test(plain)) {
+            return '';
+          }
+          return blk;
+        });
+        // 2) Remove explicit Changelog heading/section up to DOWNLOAD / INSTALLATION / EXTRAS / SUPPORT / end
+        s = s.replace(/(?:<(?:b|strong|h[1-6]|span|p|div)[^>]*>\s*)*(?:change\s*log|version\s*history|update\s*log)\s*:?\s*(?:<\/(?:b|strong|h[1-6]|span|p|div)>\s*)*[\s\S]*?(?=(?:<(?:b|strong|h[1-6]|span|p|div)[^>]*>\s*)*(?:download|installation|install\s*instructions|extras|mirrors?)\b|$)/gi, '');
+        // 3) Remove standalone leftover version changelog paragraphs like "v0.06 & v0.07 N/A" or "v0.05 Spoiler -quest 5..."
+        s = s.replace(/(?:<(?:b|strong|p|div)[^>]*>\s*)*v\d+\.\d+(?:\s*&amp;\s*v\d+\.\d+|\s*&\s*v\d+\.\d+)?\s*(?:<\/(?:b|strong|p|div)>\s*)*(?:<br\s*\/?>\s*)*(?:N\/A|Spoiler[\s\S]*?)(?=(?:<(?:b|strong|p|div)[^>]*>\s*)*(?:v\d+\.\d+|download|extras|installation)\b|$)/gi, '');
+        return s;
+      };
+      const annotateF95DownloadsHtml = (cleanHtml, verStr) => {
+        if (!cleanHtml || !verStr) return cleanHtml;
+        const safeVer = verStr.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        let out = cleanHtml.replace(
+          /(<(?:b|strong|h[2-4]|p)[^>]*>\s*DOWNLOAD\s*)(<\/(?:b|strong|h[2-4]|p)>)/gi,
+          `$1<span class="f95-dl-ver"> · Phiên bản hiện tại: ${safeVer}</span>$2`
+        );
+        out = out.replace(
+          /(<(?:b|strong)[^>]*>\s*(?:Win(?:dows)?|Mac(?:OS)?|Linux|Android|PC|Win\/Linux|Win\/Mac)\s*)(:?\s*<\/(?:b|strong)>)/gi,
+          `$1 (${safeVer})$2`
+        );
+        out = out.replace(
+          /(>\s*)(Win(?:dows)?|Mac(?:OS)?|Linux|Android)(\s*:\s*<a\b)/gi,
+          `$1$2 (${safeVer})$3`
+        );
+        return out;
+      };
       if (parsedHost.includes('f95zone.to')) {
         // Lay toan bo bai gioi thieu dau tien trong thread F95Zone (khong bi cat som boi </div> con)
         const firstArtM = html.match(/<article[^>]*class="[^"]*message-body[^"]*"[^>]*>([\s\S]*?)<\/article>/i);
@@ -727,13 +763,50 @@ async function handleDetailRequest(url, env) {
           const full = normF95Url(am[0]);
           if (full && !/avatar|icon|logo|smilie|emoji/i.test(full)) shotSet.add(toProxy(full));
         }
-        extraShots = [...shotSet].slice(0, 25);
+        extraShots = [...shotSet].slice(0, 30);
         tags = [...html.matchAll(/<a[^>]+class="[^"]*tagItem[^"]*"[^>]*>([\s\S]*?)<\/a>/gi)]
-          .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 20);
-        const devM = (bodyRaw || '').match(/Developer\s*:?\s*<\/b>\s*([^<\n]{2,60})/i)
-          || (bodyRaw || '').match(/Developer\s*:\s*([^<\n]{2,60})/i);
-        if (devM) devName = stripHtml(devM[1]);
+          .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 30);
+        // Boc tach day du thong tin phien ban hien tai + metadata F95Zone Live
+        const plainBody = decodeEntities((bodyRaw || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(?:p|div|li|tr|h[1-6])>/gi, '\n').replace(/<[^>]+>/g, ' '));
+        const pickField = (re) => {
+          const m = plainBody.match(re);
+          return m ? m[1].replace(/\s+/g, ' ').trim() : '';
+        };
+        const titleStr = stripHtml(ogTitleM ? ogTitleM[1] : '');
+        const verFromTitleM = titleStr.match(/\[((?:v\d|final|completed|ep\.?\s*\d|ch\.?\s*\d|20\d{2}-\d{2}-\d{2})[^\]]{0,35})\]/i);
+        const verVal = pickField(/(?:^|\n)\s*Version\s*:\s*([^\n]{1,60})/i) || (verFromTitleM ? verFromTitleM[1].trim() : '');
+        const devVal = pickField(/(?:^|\n)\s*Developer\s*:\s*([^\n]{2,120})/i);
+        if (devVal) devName = devVal.replace(/\s+(?:Patreon|SubscribeStar|Itch\.io|Steam|DLSite|Ci-En|Twitter|Discord|Website).*$/i, '').trim() || devVal;
+        // Doc nhan Engine & Trang thai (Completed / Abandoned / On Hold) tu tieu de thread
+        let f95Engine = '';
+        let f95Status = '';
+        const h1M = html.match(/<h1[^>]*class="[^"]*p-title-value[^"]*"[^>]*>([\s\S]*?)<\/h1>/i);
+        if (h1M) {
+          for (const lm of h1M[1].matchAll(/<span[^>]+class="[^"]*label[^"]*"[^>]*>([\s\S]*?)<\/span>/gi)) {
+            const lv = stripHtml(lm[1]).trim();
+            const low = lv.toLowerCase();
+            if (low === 'completed' || low === 'complete') f95Status = 'Completed';
+            else if (low === 'abandoned' || low === 'abandon') f95Status = 'Abandoned';
+            else if (low === 'onhold' || low === 'on hold' || low === 'on-hold') f95Status = 'On Hold';
+            else if (/^(adrift|flash|godot|html|java|others|qsp|rags|rpgm|ren'py|tads|unity|unreal engine|webgl|wolf rpg)$/i.test(low)) f95Engine = lv;
+          }
+        }
+        f95Info = {
+          version: verVal,
+          threadUpdated: pickField(/(?:^|\n)\s*Thread\s*Updated\s*:\s*([^\n]{2,40})/i),
+          releaseDate: pickField(/(?:^|\n)\s*Release\s*Date\s*:\s*([^\n]{2,40})/i),
+          originalTitle: pickField(/(?:^|\n)\s*Original\s*Title\s*:\s*([^\n]{1,120})/i),
+          developer: devVal || devName,
+          censored: pickField(/(?:^|\n)\s*Censored\s*:\s*([^\n]{2,60})/i),
+          os: pickField(/(?:^|\n)\s*OS\s*:\s*([^\n]{2,80})/i),
+          language: pickField(/(?:^|\n)\s*Language\s*:\s*([^\n]{2,120})/i),
+          store: pickField(/(?:^|\n)\s*Store\s*:\s*([^\n]{2,80})/i),
+          engine: f95Engine,
+          f95Status
+        };
         modsList = extractF95Mods(bodyRaw || artHtml);
+        // Bo toan bo Changelog cua F95Zone, chi giu Overview + Thong tin phien ban hien tai + Anh + Download
+        bodyRaw = stripF95ChangelogHtml(bodyRaw);
       } else if (parsedHost.includes('dlsite.com')) {
         const dlM = html.match(/<div[^>]+class="[^"]*work_parts_container[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<!--/i)
           || html.match(/<div[^>]+itemprop="description"[^>]*>([\s\S]*?)<\/div>/i);
@@ -766,7 +839,10 @@ async function handleDetailRequest(url, env) {
       }
 
       const cleaned = bodyRaw ? sanitizeReaderHtml(bodyRaw, targetUrl) : { html: '', images: [] };
-      const allShots = [...new Set([...extraShots, ...cleaned.images])].slice(0, 25);
+      if (f95Info && f95Info.version && cleaned.html) {
+        cleaned.html = annotateF95DownloadsHtml(cleaned.html, f95Info.version);
+      }
+      const allShots = [...new Set([...extraShots, ...cleaned.images])].slice(0, 30);
       const rawOgImg = ogImgM ? decodeEntities(ogImgM[1]) : '';
       // Khong lay logo mac dinh cua dien dan (vd logo F95Zone) de de len anh game that
       const isGenericLogo = !rawOgImg || /\/assets\/logo|f95.*logo|site-logo|default[-_]?og|favicon/i.test(rawOgImg);
@@ -784,6 +860,7 @@ async function handleDetailRequest(url, env) {
         sourceUrl: targetUrl,
         bodyHtml: cleaned.html || (ogDescM ? `<p>${decodeEntities(ogDescM[1])}</p>` : ''),
         images: allShots,
+        f95Info,
         meta: {
           developers: devName,
           genres: tags,
@@ -1072,6 +1149,7 @@ export async function onRequestGet({ request, env }) {
             const isHotF95 = likes >= 400 || rating >= 4.2;
             items.push({
               id: 'f95-' + (g.thread_id || hashId('f', g.title)),
+              version: ver,
               title: ver ? `${g.title} (${ver})` : g.title,
               gameTitle: g.title,
               url: g.thread_id ? `https://f95zone.to/threads/${g.thread_id}/` : 'https://f95zone.to/sam/latest_alpha/',
@@ -1625,6 +1703,7 @@ export async function onRequestGet({ request, env }) {
               addedTids.add(tr.tid);
               items.push({
                 id: 'trend-f95-' + tr.tid,
+                version: ver,
                 title: ver ? `${cleanGameTitle} (${ver})` : cleanGameTitle,
                 gameTitle: cleanGameTitle,
                 url: `https://f95zone.to${tr.href.startsWith('/') ? tr.href : '/' + tr.href}`,
@@ -1658,6 +1737,7 @@ export async function onRequestGet({ request, env }) {
               const dev = g.creator ? String(g.creator).trim() : 'F95Zone Dev';
               items.push({
                 id: 'trend-f95-' + (tid || hashId('tf', g.title)),
+                version: ver,
                 title: ver ? `${g.title} (${ver})` : g.title,
                 gameTitle: g.title,
                 url: tid ? `https://f95zone.to/threads/${tid}/` : 'https://f95zone.to/trending/',
