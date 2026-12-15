@@ -1719,7 +1719,7 @@
         + `title=${encodeURIComponent(g.title || '')}`
         + `&engine=${encodeURIComponent(g.engine || '')}`
         + (g.steamUrl ? `&storeUrl=${encodeURIComponent(g.steamUrl)}` : '');
-      fetch(`/api/game-media?${qs}&_v=5`)
+      fetch(`/api/game-media?${qs}&_v=6`)
         .then((r) => r.ok ? r.json() : null)
         .then((d) => {
           if (!d) return;
@@ -7248,7 +7248,7 @@
             + `&engine=${encodeURIComponent(item.engine || '')}`
             + `&source=${encodeURIComponent(item.source || (item.series === 'Caribdis' ? 'F95Zone' : ''))}`
             + (item.storeUrl ? `&storeUrl=${encodeURIComponent(item.storeUrl)}` : '');
-          fetch(`/api/game-media?${qs}&_v=5`)
+          fetch(`/api/game-media?${qs}&_v=6`)
             .then((r) => r.ok ? r.json() : null)
             .then((d) => {
               if (!d) { showToast('Không tải được thêm dữ liệu mới.'); return; }
@@ -8206,7 +8206,7 @@
         + `&source=${encodeURIComponent(picked.source || '')}`
         + (picked.storeUrl ? `&storeUrl=${encodeURIComponent(picked.storeUrl)}` : '');
 
-      fetch(`/api/game-media?${qs}&_v=5`)
+      fetch(`/api/game-media?${qs}&_v=6`)
         .then((r) => r.ok ? r.json() : null)
         .then((d) => {
           if (reqId !== _editorAutoReqId) return;
@@ -9949,7 +9949,7 @@
               + `&engine=${encodeURIComponent(picked.engine || '')}`
               + `&source=${encodeURIComponent(picked.source || '')}`
               + (picked.storeUrl ? `&storeUrl=${encodeURIComponent(picked.storeUrl)}` : '');
-            fetch(`/api/game-media?${qs}&_v=5`)
+            fetch(`/api/game-media?${qs}&_v=6`)
               .then((r) => r.ok ? r.json() : null)
               .then((d) => {
                 if (!state.proposeSelected || state.proposeSelected.title !== picked.title) return;

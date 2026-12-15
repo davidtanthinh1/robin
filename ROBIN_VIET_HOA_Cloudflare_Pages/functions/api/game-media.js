@@ -567,12 +567,18 @@ const F95_TAG_MAP = {
   'shemale': 'Futa / Trans'
 };
 
-function buildF95Genres(f95Tags, vnTags, maxCount = 12) {
+function buildF95Genres(f95Tags, vnTags, maxCount = 15) {
   const out = [];
+  const extras = [];
+  const SKIP_F95_NOISE = new Set([
+    'unity', "ren'py", 'renpy', 'rpgm', 'rpg maker', 'unreal engine', 'ue4', 'ue5',
+    'html', 'html5', 'flash', 'qsp', 'godot', 'wolf rpg', 'others', 'other',
+    'abandoned', 'onhold', 'on hold', 'siterip', 'collection', 'mod', 'mods'
+  ]);
   const push = (val) => {
     if (!val) return;
     const clean = String(val).trim();
-    if (!clean || out.includes(clean)) return;
+    if (!clean || out.some((x) => x.toLowerCase() === clean.toLowerCase())) return;
     out.push(clean);
   };
   const all = [
@@ -580,13 +586,27 @@ function buildF95Genres(f95Tags, vnTags, maxCount = 12) {
     ...(Array.isArray(vnTags) ? vnTags : [])
   ];
   for (const raw of all) {
-    const k = String(raw || '').trim().toLowerCase();
-    if (!k) continue;
-    const mapped = F95_TAG_MAP[k];
+    const cleanRaw = String(raw || '').trim();
+    const k = cleanRaw.toLowerCase();
+    if (!k || /^\d+$/.test(k) || SKIP_F95_NOISE.has(k)) continue;
+    const mapped = F95_TAG_MAP[k]
+      || (k === 'final' ? 'Completed' : null)
+      || (k === '2d' || k === '2d game' ? '2DCG' : null)
+      || (k === '3d' || k === '3d game' ? '3DCG' : null)
+      || (k === 'male mc' ? 'Male Protagonist' : null)
+      || (k === 'female mc' ? 'Female Protagonist' : null)
+      || (k === 'turn-based' || k === 'turn based' ? 'Turn-Based Combat' : null);
     if (mapped) {
       push(mapped);
       if (out.length >= maxCount) break;
+    } else if (cleanRaw.length >= 2 && cleanRaw.length <= 28 && !extras.some((x) => x.toLowerCase() === k)) {
+      const titled = cleanRaw.replace(/\b\w/g, (c) => c.toUpperCase());
+      extras.push(titled);
     }
+  }
+  for (const ex of extras) {
+    if (out.length >= maxCount) break;
+    push(ex);
   }
   if (!out.length) push('Visual Novel');
   if (!out.includes('18+')) out.push('18+');
@@ -1028,7 +1048,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
         : [];
       if (vnTagNames.length) collectedVnTags.push(...vnTagNames);
       const builtVnGenre = isNsfw
-        ? buildF95Genres(f95RawTags, collectedVnTags, 12)
+        ? buildF95Genres(f95RawTags, collectedVnTags, 15)
         : buildMultiGenres(['Visual Novel'], null, vnTagNames, isNsfw, 10);
       if (builtVnGenre) genre = builtVnGenre;
       if (!genresOnly && Number(best.rating) > 0 && !communityRating && !source.includes('f95')) {
@@ -1197,7 +1217,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
           if (screenshots.length >= 15) break;
         }
         // Trich xuat toan bo F95Zone official tags (<a class="tagItem">), prefixes (Completed, VN...) va dong Genre: trong bai dau
-        const tagItemRe = /<a[^>]+class="[^"]*tagItem[^"]*"[^>]*>([\s\S]*?)<\/a>/gi;
+        const tagItemRe = /<a[^>]+(?:class="[^"]*tagItem[^"]*"|href="\/tags\/[^"]+")[^>]*>([\s\S]*?)<\/a>/gi;
         let tm;
         while ((tm = tagItemRe.exec(html)) !== null) {
           const tVal = stripHtml(tm[1]).trim();
@@ -1220,7 +1240,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
           }
         }
         if (f95RawTags.length) {
-          genre = buildF95Genres(f95RawTags, collectedVnTags, 12);
+          genre = buildF95Genres(f95RawTags, collectedVnTags, 15);
         }
 
         const f95Mods = extractF95VoteMods(postHtml);
@@ -1233,7 +1253,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
       fetchFromVndb(false)
     ]);
     if (f95RawTags.length || collectedVnTags.length) {
-      genre = buildF95Genres(f95RawTags, collectedVnTags, 12);
+      genre = buildF95Genres(f95RawTags, collectedVnTags, 15);
     }
     if (!storageSize) {
       const itchLink = devLinks.find((l) => l && l.type === 'itch' && l.url && /itch\.io/i.test(l.url));

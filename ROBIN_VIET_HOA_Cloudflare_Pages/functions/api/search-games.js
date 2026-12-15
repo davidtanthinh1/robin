@@ -356,12 +356,24 @@ export async function onRequestGet({ request, env }) {
                 if (u && !u.includes('/avatars/') && !screens.includes(u)) screens.push(u);
                 if (screens.length >= 15) break;
               }
-              const tagRe = /class="tagItem"[^>]*>([^<]+)<\/a>/gi;
+              const tagRe = /<a[^>]+(?:class="[^"]*tagItem[^"]*"|href="\/tags\/[^"]+")[^>]*>([\s\S]*?)<\/a>/gi;
               const tags = [];
+              const addTag = (rawT) => {
+                const tg = decodeEntities(String(rawT || '').replace(/<[^>]+>/g, '')).trim();
+                if (!tg || tg.length > 36) return;
+                const low = tg.toLowerCase();
+                if (!tags.some((x) => x.toLowerCase() === low)) tags.push(tg);
+              };
               for (const tm of htmlTxt.matchAll(tagRe)) {
-                const tg = decodeEntities(tm[1]);
-                if (tg && !tags.includes(tg)) tags.push(tg);
-                if (tags.length >= 8) break;
+                addTag(tm[1]);
+                if (tags.length >= 14) break;
+              }
+              const h1M = htmlTxt.match(/<h1[^>]*class="[^"]*p-title-value[^"]*"[^>]*>([\s\S]*?)<\/h1>/i);
+              if (h1M) {
+                for (const pm of h1M[1].matchAll(/<span[^>]+class="[^"]*label[^"]*"[^>]*>([\s\S]*?)<\/span>/gi)) {
+                  const pv = decodeEntities(pm[1].replace(/<[^>]+>/g, '')).trim();
+                  if (/^(completed|vn|visual novel|3dcg|2dcg)$/i.test(pv)) addTag(pv === 'VN' ? 'Visual Novel' : pv);
+                }
               }
               f95Items.push({
                 title: cleanT,
@@ -370,7 +382,7 @@ export async function onRequestGet({ request, env }) {
                 series: (devM && devM[1] && devM[1] !== (verM && verM[1])) ? devM[1] : f95SlugCreator,
                 developer: (devM && devM[1] && devM[1] !== (verM && verM[1])) ? devM[1] : f95SlugCreator,
                 engine: detectedEng,
-                genre: tags.slice(0, 3).join(' · ') || 'Visual Novel · 18+',
+                genre: (tags.length ? [...tags.slice(0, 12), '18+'].join(' · ') : 'Visual Novel · 18+'),
                 meta: 0,
                 communityRating: 0,
                 steamReview: `F95Zone #${f95ThreadId}`,
