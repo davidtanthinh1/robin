@@ -716,6 +716,38 @@ async function handleDetailRequest(url, env) {
       let modsList = [];
 
       let f95Info = null;
+      let f95Downloads = [];
+      const extractF95DownloadGroups = (rawHtml) => {
+        if (!rawHtml) return [];
+        const dlStartM = rawHtml.match(/\bDOWNLOAD\b[\s\S]*/i);
+        const scope = dlStartM ? dlStartM[0] : rawHtml;
+        // Split into lines by <br>, </p>, </div>, </li>
+        const lines = scope.split(/<br\s*\/?>|<\/(?:p|div|li|tr)>/i);
+        const groups = [];
+        const HOST_RE = /(mega\.nz|megaup|mediafire|gofile|pixeldrain|buzzheavier|datanodes|mixdrop|workupload|uploadhaven|krakenfiles|files\.fm|catbox|anonfiles|bunkr|cyberfile|send\.cm|ranoz|vikingfile|rootz|f95zone\.to\/masked|drive\.google|dropbox|1fichier|rapidgator|nitroflare|katfile)/i;
+        for (const line of lines) {
+          const links = [];
+          for (const am of line.matchAll(/<a[^>]+href=["'](https?:\/\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+            const href = decodeEntities(am[1]).trim();
+            const label = stripHtml(am[2]).trim();
+            if (!href || !label || label.length > 45) continue;
+            if (/^https?:\/\/f95zone\.to\/(?:members|tags|forums|threads\/[^/]+\/page)/i.test(href)) continue;
+            if (!HOST_RE.test(href) && !/\b(mega|mediafire|gofile|pixeldrain|buzzheavier|datanodes|mixdrop|workupload|mirror|download|drive|win|mac|linux|android|apk|patch|mod|walkthrough|tutorial|extra|compressed)\b/i.test(label)) continue;
+            if (!links.some((x) => x.url === href)) links.push({ label, url: href });
+          }
+          if (!links.length) continue;
+          const plainLine = stripHtml(line);
+          const platM = plainLine.match(/^\s*([A-Za-z0-9\/+\- ]{2,28})\s*:/);
+          const platform = platM ? platM[1].trim() : (groups.length ? 'Khác' : 'Download');
+          const ex = groups.find((g) => g.platform.toLowerCase() === platform.toLowerCase());
+          if (ex) {
+            for (const lk of links) { if (!ex.links.some((x) => x.url === lk.url)) ex.links.push(lk); }
+          } else {
+            groups.push({ platform, links });
+          }
+        }
+        return groups.slice(0, 12);
+      };
       const stripF95ChangelogHtml = (rawHtml) => {
         if (!rawHtml) return '';
         let s = rawHtml;
@@ -807,6 +839,7 @@ async function handleDetailRequest(url, env) {
         modsList = extractF95Mods(bodyRaw || artHtml);
         // Bo toan bo Changelog cua F95Zone, chi giu Overview + Thong tin phien ban hien tai + Anh + Download
         bodyRaw = stripF95ChangelogHtml(bodyRaw);
+        f95Downloads = extractF95DownloadGroups(bodyRaw);
       } else if (parsedHost.includes('dlsite.com')) {
         const dlM = html.match(/<div[^>]+class="[^"]*work_parts_container[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<!--/i)
           || html.match(/<div[^>]+itemprop="description"[^>]*>([\s\S]*?)<\/div>/i);
@@ -879,6 +912,7 @@ async function handleDetailRequest(url, env) {
         bodyHtml: cleaned.html || (ogDescM ? `<p>${decodeEntities(ogDescM[1])}</p>` : ''),
         images: allShots,
         f95Info,
+        f95Downloads,
         meta: {
           developers: devName,
           genres: tags,
