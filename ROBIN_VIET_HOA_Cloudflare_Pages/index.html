@@ -1911,7 +1911,7 @@
 
     const state = {
       view: 'home', prevView: 'home', selectedGameId: '', selectedArticleId: '', heroIndex: 0, heroAutoPlay: true, heroBatch: [], heroBatchSig: '',
-      lang: 'vi', editMode: false, nsfwMode: (() => { try { return localStorage.getItem('robin_nsfw_mode') === '1'; } catch (_) { return false; } })(), searchQuery: '',
+      lang: 'vi', editMode: false, nsfwMode: (() => { try { return localStorage.getItem('robin_nsfw_mode') === '1'; } catch (_) { return false; } })(), nsfwBlurEnabled: (() => { try { return localStorage.getItem('robin_nsfw_blur') !== '0'; } catch (_) { return true; } })(), nsfwTagFilterEnabled: (() => { try { return localStorage.getItem('robin_nsfw_tag_filter') !== '0'; } catch (_) { return true; } })(), searchQuery: '',
       homeGenre: 'ALL', homeSort: 'newest', homePage: 1, pageSize: 12,
       libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', voteNsfwFilter: 'all', voteSchedule: null, voteSchedPanelOpen: false, proposeEngine: 'UE5', proposeSelected: null, proposeInput: '', proposeNsfw: false, nsfwRevealed: {}, voteOpenDetail: {}, voteOpenMods: {},
       detailTab: 'overview', detailMediaIdx: 0, detailShowVideo: false,
@@ -2036,6 +2036,7 @@
     }
     if (!IS_LOCKED_PUBLIC) {
       idbLoadState((p) => {
+        if (_lastRuntimeUpdatedAt) return;
         if (Array.isArray(p.games) && p.games.length) state.games = p.games;
         if (Array.isArray(p.news)) state.news = p.news;
         if (Array.isArray(p.votes)) state.votes = p.votes;
@@ -3751,7 +3752,7 @@
           <div class="relative aspect-video bg-[#0b0d10] overflow-hidden">
             ${(() => {
               const _nsfw = isGameNsfw(g);
-              const _hide = _nsfw && !state.nsfwRevealed['game:' + g.id];
+              const _hide = _nsfw && state.nsfwBlurEnabled && !state.nsfwRevealed['game:' + g.id];
               const imgTag = g.cover
                 ? `<img src="${toFastSrc(g.cover)}" alt="${escapeHtml(g.title)}" loading="lazy" decoding="async" class="card-img w-full h-full object-cover ${_hide ? 'blur-xl scale-110 brightness-50' : ''}" />`
                 : `<div class="w-full h-full media-slot-empty flex flex-col items-center justify-center text-muted text-xs gap-1.5"><i data-lucide="image" class="w-6 h-6 opacity-40"></i><span>Chưa có ảnh bìa</span></div>`;
@@ -4186,7 +4187,27 @@
     function renderLibrary() {
       const q = (state.searchQuery || '').trim();
       const visGames = getVisibleGames();
-      const enginesSet = Array.from(new Set(visGames.map((g) => g.engine || 'Khác'))).sort();
+      const BASE_NSFW_ENGINES = [
+        "Ren'Py", 'RPG Maker', 'Unity', 'UE5', 'UE4', 'HTML / Web', 'Godot',
+        'Wolf RPG', 'Kirikiri / KAG', 'Flash / Ruffle', 'QSP', 'TADS / Twine',
+        'GameMaker', 'Java / Others', 'Khác'
+      ];
+      const BASE_SFW_ENGINES = [
+        'UE5', 'UE4', 'Unity', 'RE Engine', 'GFD Engine', 'MAGES. Engine',
+        'Godot', 'RPG Maker', "Ren'Py", 'Anvil', 'Frostbite', 'REDengine',
+        'Creation Engine', 'Source 2', 'Decima', 'CryEngine', 'Nitroplus Engine',
+        'GameMaker', 'Khác'
+      ];
+      const engineCounts = {};
+      visGames.forEach((g) => {
+        const eName = (g.engine || 'Khác').trim() || 'Khác';
+        engineCounts[eName] = (engineCounts[eName] || 0) + 1;
+      });
+      const presentEngines = Object.keys(engineCounts).sort();
+      const enginesSet = Array.from(new Set([
+        ...presentEngines,
+        ...(state.nsfwMode ? BASE_NSFW_ENGINES : BASE_SFW_ENGINES)
+      ]));
       const presentGenres = new Set(visGames.flatMap((g) => g.genres || []));
       const baseGenreKeys = (state.nsfwMode ? F95_GENRES_LIST : GENRES_LIST.filter((x) => x.key !== 'ALL')).map((x) => x.key);
       const genresSet = Array.from(new Set([
@@ -4265,6 +4286,15 @@
                   <span>Chỉ game có Trailer</span>
                   <span class="gsl-switch ${state.browseHasVideoOnly ? 'on' : ''}"></span>
                 </button>
+                ${state.nsfwMode ? `
+                <button type="button" data-toggle-nsfw-blur class="w-full flex items-center justify-between text-xs text-rose-200 hover:text-white pt-1 border-t border-[#232730]/70">
+                  <span class="inline-flex items-center gap-1.5"><span>🔞</span><span>Che mờ ảnh 18+</span></span>
+                  <span class="gsl-switch ${state.nsfwBlurEnabled ? 'on' : ''}"></span>
+                </button>
+                <button type="button" data-toggle-nsfw-tag-filter class="w-full flex items-center justify-between text-xs text-rose-200 hover:text-white">
+                  <span class="inline-flex items-center gap-1.5"><span>🏷️</span><span>Bộ lọc thẻ 18+ (F95)</span></span>
+                  <span class="gsl-switch ${state.nsfwTagFilterEnabled ? 'on' : ''}"></span>
+                </button>` : ''}
               </div>
 
               <!-- Engine Checkboxes -->
@@ -4278,13 +4308,15 @@
                         <span class="w-4 h-4 rounded border flex items-center justify-center shrink-0 ${checked ? 'bg-emerald-500 border-emerald-500 text-slate-950' : 'border-[#323846] bg-[#1b1f27]'}">
                           ${checked ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
                         </span>
-                        <span class="truncate">${escapeHtml(eng)}</span>
+                        <span class="truncate flex-1">${escapeHtml(eng)}</span>
+                        ${engineCounts[eng] ? `<span class="text-[10px] text-muted font-semibold shrink-0">${engineCounts[eng]}</span>` : ''}
                       </button>`;
                   }).join('')}
                 </div>
               </div>
 
               <!-- Genre Checkboxes -->
+              ${(!state.nsfwMode || state.nsfwTagFilterEnabled) ? `
               <div class="space-y-2">
                 <div class="text-xs font-bold text-slate-300 flex items-center justify-between gap-1.5"><span class="inline-flex items-center gap-1.5"><i data-lucide="tags" class="w-3.5 h-3.5 text-muted"></i><span>${state.nsfwMode ? 'Thể loại F95Zone 18+' : 'Thể loại'}</span></span>${state.nsfwMode ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-extrabold">F95</span>' : ''}</div>
                 <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
@@ -4299,7 +4331,7 @@
                       </button>`;
                   }).join('')}
                 </div>
-              </div>
+              </div>` : ''}
             </aside>
 
             <!-- Right Content -->
@@ -4472,7 +4504,7 @@
       if (!g) return '';
       if (!g._devMetaLoaded) setTimeout(() => hydrateDetailDevMeta(g), 60);
       const isNsfwGame = isGameNsfw(g);
-      const hideNsfw = isNsfwGame && !state.nsfwRevealed['game:' + g.id];
+      const hideNsfw = isNsfwGame && state.nsfwBlurEnabled && !state.nsfwRevealed['game:' + g.id];
       const canEdit = state.editMode && !IS_LOCKED_PUBLIC;
       const gallery = (g.screenshots && g.screenshots.length) ? g.screenshots : (g.cover ? [g.cover] : []);
       const activeIdx = Math.min(state.detailMediaIdx, Math.max(0, gallery.length - 1));
@@ -6006,7 +6038,7 @@
                       ${(() => {
                         const nsfw = state.proposeNsfw || isVoteItemNsfw(sel);
                         const revealed = !!state.nsfwRevealed['__propose__'];
-                        const blurred = nsfw && !revealed;
+                        const blurred = nsfw && state.nsfwBlurEnabled && !revealed;
                         return `
                           <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
@@ -6164,7 +6196,7 @@
               const extraGenresCount = Math.max(0, genreList.length - shortGenres.length);
               const nsfw = isVoteItemNsfw(v);
               const revealed = !!state.nsfwRevealed[v.id];
-              const blurred = nsfw && !revealed;
+              const blurred = nsfw && state.nsfwBlurEnabled && !revealed;
               const shots = Array.isArray(v.screenshots) ? v.screenshots : [];
               const thumbUrl = shots[0] || v.cover || '';
               const detailOpen = !!(state.voteOpenDetail && state.voteOpenDetail[v.id]);
@@ -6769,6 +6801,18 @@
       if (bv) { state.browseViewMode = bv.getAttribute('data-browse-view'); render(); return; }
       if (e.target.closest('[data-toggle-hide-saved]')) { state.browseHideSaved = !state.browseHideSaved; render(); return; }
       if (e.target.closest('[data-toggle-has-video]')) { state.browseHasVideoOnly = !state.browseHasVideoOnly; render(); return; }
+      if (e.target.closest('[data-toggle-nsfw-blur]')) {
+        state.nsfwBlurEnabled = !state.nsfwBlurEnabled;
+        try { localStorage.setItem('robin_nsfw_blur', state.nsfwBlurEnabled ? '1' : '0'); } catch (_) {}
+        showToast(state.nsfwBlurEnabled ? '🔞 Đã bật bộ lọc che mờ ảnh 18+' : '👁️ Đã tắt che mờ — hiện rõ ảnh 18+');
+        render(); return;
+      }
+      if (e.target.closest('[data-toggle-nsfw-tag-filter]')) {
+        state.nsfwTagFilterEnabled = !state.nsfwTagFilterEnabled;
+        try { localStorage.setItem('robin_nsfw_tag_filter', state.nsfwTagFilterEnabled ? '1' : '0'); } catch (_) {}
+        if (!state.nsfwTagFilterEnabled && state.libGenres.length) state.libGenres = [];
+        render(); return;
+      }
       const bEng = e.target.closest('[data-toggle-browse-engine]');
       if (bEng) {
         const val = bEng.getAttribute('data-toggle-browse-engine');
@@ -9116,9 +9160,11 @@
       bind('uiClearLogoBtn', 'click', () => { state.ui.logoImg = ''; persistState(); updateChrome(true); });
 
       bind('exportJsonBtn', 'click', () => {
+        const sfwCount = state.games.filter((g) => !isGameNsfw(g)).length;
+        const nsfwCount = state.games.length - sfwCount;
         const blob = new Blob([JSON.stringify({ games: state.games, news: state.news, votes: state.votes, ui: state.ui }, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'robin_backup.json'; a.click(); URL.revokeObjectURL(url);
-        showToast('Đã sao lưu robin_backup.json!');
+        showToast(`Đã sao lưu robin_backup.json (${sfwCount} game thường + ${nsfwCount} game 18+ = ${state.games.length} game)!`);
       });
       bind('importJsonInput', 'change', (e) => {
         const f = e.target.files && e.target.files[0]; if (!f) return;
@@ -9126,12 +9172,46 @@
         r.onload = () => {
           try {
             const p = JSON.parse(r.result);
-            if (Array.isArray(p.games)) state.games = p.games;
-            if (Array.isArray(p.news)) state.news = p.news;
-            if (Array.isArray(p.votes)) state.votes = p.votes;
+            const mergeById = (curArr, incArr) => {
+              const incList = Array.isArray(incArr) ? incArr : [];
+              const curList = Array.isArray(curArr) ? curArr : [];
+              const incMap = new Map(incList.filter((x) => x && x.id).map((x) => [x.id, x]));
+              const seen = new Set();
+              const out = [];
+              incList.forEach((item) => {
+                if (item && item.id) seen.add(item.id);
+                out.push(item);
+              });
+              curList.forEach((item) => {
+                if (!item || !item.id || (!incMap.has(item.id) && !seen.has(item.id))) {
+                  out.push(item);
+                }
+              });
+              return out;
+            };
+            const incGames = Array.isArray(p.games) ? p.games : null;
+            if (incGames) {
+              const incSfw = incGames.filter((g) => !isGameNsfw(g)).length;
+              const incNsfw = incGames.length - incSfw;
+              const incIds = new Set(incGames.map((g) => g && g.id).filter(Boolean));
+              const extraGames = state.games.filter((g) => g && g.id && !incIds.has(g.id));
+              const extraNsfw = extraGames.filter((g) => isGameNsfw(g)).length;
+              const msg = `File backup có ${incGames.length} game (${incSfw} thường, ${incNsfw} 18+).`
+                + (extraGames.length ? `\nTrên web hiện còn ${extraGames.length} game khác không nằm trong file (${extraNsfw} game 18+).` : '')
+                + `\n\n• Bấm OK để GỘP THÔNG MINH theo ID (cập nhật game trùng ID và GIỮ NGUYÊN toàn bộ game khác đang có trên web — kể cả Game 18+).`
+                + `\n• Bấm Cancel (Hủy) để dừng nhập.`;
+              if (!window.confirm(msg)) { e.target.value = ''; return; }
+              state.games = mergeById(state.games, incGames);
+            }
+            if (Array.isArray(p.news)) state.news = mergeById(state.news, p.news);
+            if (Array.isArray(p.votes)) state.votes = mergeById(state.votes, p.votes);
             if (p.ui) state.ui = Object.assign(createDefaultUi(), p.ui);
-            persistState(); render(); showToast('Đã nhập dữ liệu sao lưu!');
+            const finalSfw = state.games.filter((g) => !isGameNsfw(g)).length;
+            const finalNsfw = state.games.length - finalSfw;
+            persistState(); render();
+            showToast(`Đã gộp dữ liệu an toàn! Tổng kho hiện có ${finalSfw} game thường + ${finalNsfw} game 18+.`);
           } catch (_) { showToast('File JSON không hợp lệ!'); }
+          e.target.value = '';
         };
         r.readAsText(f);
       });
