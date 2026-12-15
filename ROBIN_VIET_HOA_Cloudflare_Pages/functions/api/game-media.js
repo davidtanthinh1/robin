@@ -848,12 +848,102 @@ function detectEngineFromSteam(data, spyTags, cmdApp, title) {
   return '';
 }
 
+
+// Cached live F95Zone numeric tag-ID -> tag-name map (parsed from /sam/latest_alpha/, cached 6h in Worker RAM)
+let _f95TagMapCache = null;
+let _f95TagMapAt = 0;
+async function getF95TagMap(f95Headers) {
+  if (_f95TagMapCache && _f95TagMapCache.size > 20 && (Date.now() - _f95TagMapAt) < 6 * 3600 * 1000) {
+    return _f95TagMapCache;
+  }
+  const map = new Map();
+  try {
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), 3500);
+    const r = await fetch('https://f95zone.to/sam/latest_alpha/', {
+      headers: {
+        'User-Agent': (f95Headers && f95Headers['User-Agent']) || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml',
+        ...(f95Headers && f95Headers['Cookie'] ? { 'Cookie': f95Headers['Cookie'] } : {})
+      },
+      signal: ctrl.signal
+    });
+    clearTimeout(tm);
+    if (r.ok) {
+      const html = await r.text();
+      // Pattern 1: JSON arrays/objects like {"id":14,"name":"3dcg"} or "14":"3dcg" inside latestData.tags
+      const tagsObjM = html.match(/"tags"\s*:\s*(\{[^}]{200,}\}|\[[^\]]{200,}\])/i);
+      if (tagsObjM) {
+        try {
+          const parsed = JSON.parse(tagsObjM[1]);
+          if (Array.isArray(parsed)) {
+            for (const it of parsed) {
+              if (it && it.id != null && it.name) map.set(String(it.id), String(it.name).trim());
+            }
+          } else if (parsed && typeof parsed === 'object') {
+            for (const [k, v] of Object.entries(parsed)) {
+              if (typeof v === 'string' && v.trim()) map.set(String(k), v.trim());
+              else if (v && typeof v === 'object' && v.name) map.set(String(k), String(v.name).trim());
+            }
+          }
+        } catch (_) {}
+      }
+      // Pattern 2: <option value="14">3dcg</option> inside tags select
+      if (map.size < 20) {
+        const selM = html.match(/<select[^>]+(?:id|name)=["'][^"']*tag[^"']*["'][^>]*>([\s\S]*?)<\/select>/i);
+        const scope = selM ? selM[1] : html;
+        for (const m of scope.matchAll(/<option[^>]+value=["'](\d+)["'][^>]*>([^<]{2,40})<\/option>/gi)) {
+          const id = m[1];
+          const nm = m[2].replace(/&amp;/g, '&').trim();
+          if (id && nm && !/^\d+$/.test(nm)) map.set(id, nm);
+        }
+      }
+      // Pattern 3: JS inline tag pairs {"id":123,"name":"..."}
+      if (map.size < 20) {
+        for (const m of html.matchAll(/["']id["']\s*:\s*(\d+)\s*,\s*["']name["']\s*:\s*["']([^"']{2,40})["']/g)) {
+          map.set(m[1], m[2].trim());
+        }
+      }
+    }
+  } catch (_) {}
+  if (map.size > 20) {
+    _f95TagMapCache = map;
+    _f95TagMapAt = Date.now();
+  }
+  return map;
+}
+const _F95_UPPER_TAGS = { '3dcg': '3DCG', '2dcg': '2DCG', 'milf': 'MILF', 'bdsm': 'BDSM', 'ntr': 'NTR', 'rpg': 'RPG', 'pov': 'POV', 'ai cg': 'AI CG', 'futa': 'Futa', 'sci-fi': 'Sci-Fi' };
+function prettyF95Tag(s) {
+  const low = String(s || '').trim().toLowerCase();
+  if (!low) return '';
+  if (_F95_UPPER_TAGS[low]) return _F95_UPPER_TAGS[low];
+  return low.replace(/(^|[\s\/-])([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase());
+}
+function resolveF95TagList(rawTags, tagMap) {
+  if (!Array.isArray(rawTags)) return [];
+  const out = [];
+  for (const t of rawTags) {
+    if (t == null) continue;
+    const s = String(t).trim();
+    if (!s) continue;
+    let name = '';
+    if (/^\d+$/.test(s)) {
+      name = (tagMap && tagMap.get(s)) ? tagMap.get(s) : '';
+    } else {
+      name = s;
+    }
+    name = prettyF95Tag(name);
+    if (name && !out.some((x) => x.toLowerCase() === name.toLowerCase())) out.push(name);
+  }
+  return out;
+}
+
 export async function onRequestGet({ request, env, waitUntil }) {
   const url = new URL(request.url);
   const skipCache = url.searchParams.get('refresh') === '1';
   const cache = (typeof caches !== 'undefined' && caches.default) ? caches.default : null;
   const cacheUrl = new URL(url.toString());
-  cacheUrl.searchParams.set('_cv', '5');
+  cacheUrl.searchParams.set('_cv', '6');
   const cacheKey = new Request(cacheUrl.toString(), { method: 'GET' });
   if (cache && !skipCache) {
     const cached = await cache.match(cacheKey).catch(() => null);
@@ -1060,7 +1150,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     } catch (_) {}
   };
 
-  if (source.includes('f95')) {
+  if (source.includes('f95') || (reqStoreUrl && reqStoreUrl.includes('f95zone.to'))) {
     isNsfw = true;
     addSrc('F95Zone');
     if (reqStoreUrl) storeUrl = reqStoreUrl;
@@ -1126,7 +1216,10 @@ export async function onRequestGet({ request, env, waitUntil }) {
                   if (!communityRating && Number(best.rating) > 0) communityRating = Math.round(Number(best.rating) * 10) / 10;
                   if (Number(best.likes) > 0) f95Likes = Number(best.likes);
                   if (Number(best.views) > 0) f95Views = Number(best.views);
-                  if (Array.isArray(best.tags)) f95RawTags.push(...best.tags.map((x) => String(x || '').trim()).filter(Boolean));
+                  if (Array.isArray(best.tags) && best.tags.length) {
+                    const tMap = await getF95TagMap({ 'User-Agent': headers['User-Agent'], 'Cookie': cookieVal });
+                    f95RawTags.push(...resolveF95TagList(best.tags, tMap));
+                  }
                   if (Array.isArray(best.prefixes)) f95RawTags.push(...best.prefixes.map((x) => String(x || '').trim()).filter(Boolean));
                   if (!gameVersion && best.version) {
                     const vStr = String(best.version).trim();
@@ -1239,6 +1332,26 @@ export async function onRequestGet({ request, env, waitUntil }) {
             if (c && c.length <= 40) f95RawTags.push(c);
           }
         }
+        if (!f95RawTags.length && title) {
+          try {
+            const lr2 = await fetch(
+              `https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&search=${encodeURIComponent(title)}&page=1&rows=8&sort=likes`,
+              { headers: { 'User-Agent': headers['User-Agent'], 'Referer': 'https://f95zone.to/sam/latest_alpha/', 'Cookie': cookieVal } }
+            );
+            if (lr2.ok) {
+              const ld2 = await lr2.json().catch(() => null);
+              const rows2 = (ld2 && ld2.msg && Array.isArray(ld2.msg.data)) ? ld2.msg.data : [];
+              const tk2 = normKey(title);
+              const hit2 = rows2.find((x) => targetUrl && x.thread_id && targetUrl.includes(String(x.thread_id)))
+                || rows2.find((x) => normKey(x.title) === tk2)
+                || rows2[0];
+              if (hit2 && Array.isArray(hit2.tags) && hit2.tags.length) {
+                const tMap2 = await getF95TagMap({ 'User-Agent': headers['User-Agent'], 'Cookie': cookieVal });
+                f95RawTags.push(...resolveF95TagList(hit2.tags, tMap2));
+              }
+            }
+          } catch (_) {}
+        }
         if (f95RawTags.length) {
           genre = buildF95Genres(f95RawTags, collectedVnTags, 15);
         }
@@ -1293,7 +1406,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
         summary, fullSummary: fullSummary || summary, developer, releaseDate, languages, price, platforms: platforms || 'PC', storeUrl, gameVersion, storageSize,
         trailerUrl, coverUrl: coverUrl || screenshots[0] || '',
         devLinks: [...devLinks].sort((a, b) => (a.type === 'discord' ? -1 : b.type === 'discord' ? 1 : 0)).slice(0, 8),
-        mods: mods.length ? mods : buildVoteEngineModTips(title, reqEngine || '', genre, true),
+        mods: mods.length ? mods : buildVoteEngineModTips(title, detectedEngine || engine || '', genre, true),
         dataSources
       },
       { headers: { 'Cache-Control': 'no-store' } }
@@ -1815,7 +1928,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
       trailerUrl,
       coverUrl,
       devLinks: [...devLinks].sort((a, b) => (a.type === 'discord' ? -1 : b.type === 'discord' ? 1 : 0)).slice(0, 8),
-      mods: mods.length ? mods : buildVoteEngineModTips(title, engine || reqEngine || '', genre, isNsfw),
+      mods: mods.length ? mods : buildVoteEngineModTips(title, detectedEngine || engine || '', genre, isNsfw),
       dataSources
     },
     {

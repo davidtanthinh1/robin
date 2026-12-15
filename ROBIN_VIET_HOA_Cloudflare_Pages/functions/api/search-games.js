@@ -20,6 +20,96 @@ const decodeEntities = (s) => String(s || '')
   .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
   .trim();
 
+
+// Cached live F95Zone numeric tag-ID -> tag-name map (parsed from /sam/latest_alpha/, cached 6h in Worker RAM)
+let _f95TagMapCache = null;
+let _f95TagMapAt = 0;
+async function getF95TagMap(f95Headers) {
+  if (_f95TagMapCache && _f95TagMapCache.size > 20 && (Date.now() - _f95TagMapAt) < 6 * 3600 * 1000) {
+    return _f95TagMapCache;
+  }
+  const map = new Map();
+  try {
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), 3500);
+    const r = await fetch('https://f95zone.to/sam/latest_alpha/', {
+      headers: {
+        'User-Agent': (f95Headers && f95Headers['User-Agent']) || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml',
+        ...(f95Headers && f95Headers['Cookie'] ? { 'Cookie': f95Headers['Cookie'] } : {})
+      },
+      signal: ctrl.signal
+    });
+    clearTimeout(tm);
+    if (r.ok) {
+      const html = await r.text();
+      // Pattern 1: JSON arrays/objects like {"id":14,"name":"3dcg"} or "14":"3dcg" inside latestData.tags
+      const tagsObjM = html.match(/"tags"\s*:\s*(\{[^}]{200,}\}|\[[^\]]{200,}\])/i);
+      if (tagsObjM) {
+        try {
+          const parsed = JSON.parse(tagsObjM[1]);
+          if (Array.isArray(parsed)) {
+            for (const it of parsed) {
+              if (it && it.id != null && it.name) map.set(String(it.id), String(it.name).trim());
+            }
+          } else if (parsed && typeof parsed === 'object') {
+            for (const [k, v] of Object.entries(parsed)) {
+              if (typeof v === 'string' && v.trim()) map.set(String(k), v.trim());
+              else if (v && typeof v === 'object' && v.name) map.set(String(k), String(v.name).trim());
+            }
+          }
+        } catch (_) {}
+      }
+      // Pattern 2: <option value="14">3dcg</option> inside tags select
+      if (map.size < 20) {
+        const selM = html.match(/<select[^>]+(?:id|name)=["'][^"']*tag[^"']*["'][^>]*>([\s\S]*?)<\/select>/i);
+        const scope = selM ? selM[1] : html;
+        for (const m of scope.matchAll(/<option[^>]+value=["'](\d+)["'][^>]*>([^<]{2,40})<\/option>/gi)) {
+          const id = m[1];
+          const nm = m[2].replace(/&amp;/g, '&').trim();
+          if (id && nm && !/^\d+$/.test(nm)) map.set(id, nm);
+        }
+      }
+      // Pattern 3: JS inline tag pairs {"id":123,"name":"..."}
+      if (map.size < 20) {
+        for (const m of html.matchAll(/["']id["']\s*:\s*(\d+)\s*,\s*["']name["']\s*:\s*["']([^"']{2,40})["']/g)) {
+          map.set(m[1], m[2].trim());
+        }
+      }
+    }
+  } catch (_) {}
+  if (map.size > 20) {
+    _f95TagMapCache = map;
+    _f95TagMapAt = Date.now();
+  }
+  return map;
+}
+const _F95_UPPER_TAGS = { '3dcg': '3DCG', '2dcg': '2DCG', 'milf': 'MILF', 'bdsm': 'BDSM', 'ntr': 'NTR', 'rpg': 'RPG', 'pov': 'POV', 'ai cg': 'AI CG', 'futa': 'Futa', 'sci-fi': 'Sci-Fi' };
+function prettyF95Tag(s) {
+  const low = String(s || '').trim().toLowerCase();
+  if (!low) return '';
+  if (_F95_UPPER_TAGS[low]) return _F95_UPPER_TAGS[low];
+  return low.replace(/(^|[\s\/-])([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase());
+}
+function resolveF95TagList(rawTags, tagMap) {
+  if (!Array.isArray(rawTags)) return [];
+  const out = [];
+  for (const t of rawTags) {
+    if (t == null) continue;
+    const s = String(t).trim();
+    if (!s) continue;
+    let name = '';
+    if (/^\d+$/.test(s)) {
+      name = (tagMap && tagMap.get(s)) ? tagMap.get(s) : '';
+    } else {
+      name = s;
+    }
+    name = prettyF95Tag(name);
+    if (name && !out.some((x) => x.toLowerCase() === name.toLowerCase())) out.push(name);
+  }
+  return out;
+}
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const rawQ = (url.searchParams.get('q') || '').trim();
@@ -409,7 +499,7 @@ export async function onRequestGet({ request, env }) {
           if (longestWord && !f95QueryCandidates.includes(longestWord)) f95QueryCandidates.push(longestWord);
         }
 
-        const seenThreadIds = new Set(f95Items.map((x) => String(x.storeUrl || '')));
+        const seenThreadIds = new Set();
         const rows = [];
         const fetchF95Page = async (searchStr, sortMode, limitRows) => {
           const r = await fetch(
@@ -479,6 +569,7 @@ export async function onRequestGet({ request, env }) {
             source: 'F95Zone Live'
           });
         }
+        const f95TagMap = rows.length ? await getF95TagMap(f95Headers) : new Map();
         for (const g of rows) {
           const rating = Number(g.rating) || 0;
           const likes = Number(g.likes) || 0;
@@ -497,13 +588,15 @@ export async function onRequestGet({ request, env }) {
               if (screens.length >= 15) break;
             }
           }
-          f95Items.push({
+          const resolvedGenre = (() => { const rt = resolveF95TagList(g.tags, f95TagMap); return rt.length ? [...rt.slice(0, 12), '18+'].join(' · ') : 'Visual Novel · 18+'; })();
+          const rowObj = {
             title: g.title || '',
             thumb: cover,
             screenshots: screens,
             series: g.creator || '',
+            developer: g.creator || '',
             engine: eng,
-            genre: (Array.isArray(g.tags) ? g.tags.filter((t) => typeof t === 'string' && isNaN(Number(t))).slice(0, 2).join(' · ') : '') || 'Visual Novel · 18+',
+            genre: resolvedGenre,
             meta: 0,
             communityRating: rating > 0 ? Math.round(rating * 10) / 10 : 0,
             steamReview: f95StatStr ? `${f95StatStr} F95` : 'F95Zone Live',
@@ -513,7 +606,20 @@ export async function onRequestGet({ request, env }) {
             storeUrl: g.thread_id ? `https://f95zone.to/threads/${g.thread_id}/` : '',
             matchedByDev: true,
             source: 'F95Zone Live'
-          });
+          };
+          const existingIdx = g.thread_id ? f95Items.findIndex((it) => it.storeUrl && it.storeUrl.includes(`/${g.thread_id}/`)) : -1;
+          if (existingIdx >= 0) {
+            const ex = f95Items[existingIdx];
+            if (resolvedGenre !== 'Visual Novel · 18+') ex.genre = resolvedGenre;
+            if (rowObj.screenshots.length > (ex.screenshots || []).length) ex.screenshots = rowObj.screenshots;
+            if (!ex.thumb && rowObj.thumb) ex.thumb = rowObj.thumb;
+            if (rowObj.communityRating > 0) ex.communityRating = rowObj.communityRating;
+            if (f95StatStr) ex.steamReview = rowObj.steamReview;
+            if (rowObj.gameVersion && (!ex.gameVersion || rowObj.gameVersion.length > ex.gameVersion.length)) ex.gameVersion = rowObj.gameVersion;
+            if (rowObj.engine && rowObj.engine !== 'Khác' && (!ex.engine || ex.engine === 'Khác')) ex.engine = rowObj.engine;
+          } else {
+            f95Items.push(rowObj);
+          }
         }
       } catch (_) {}
     })());
@@ -738,6 +844,7 @@ export async function onRequestGet({ request, env }) {
         if (!r.ok) return;
         const d = await r.json();
         const rows = (d && d.msg && Array.isArray(d.msg.data)) ? d.msg.data : [];
+        const f95TagMap2 = await getF95TagMap(f95Headers);
         for (const g of rows) {
           if (!g || !g.title) continue;
           const cover = normF95(g.cover || '');
@@ -767,7 +874,7 @@ export async function onRequestGet({ request, env }) {
             series: g.creator || q,
             developer: g.creator || q,
             engine: 'Khác',
-            genre: (Array.isArray(g.tags) ? g.tags.filter((t) => typeof t === 'string' && isNaN(Number(t))).slice(0, 3).join(' · ') : '') || 'Visual Novel · 18+',
+            genre: (() => { const rt = resolveF95TagList(g.tags, f95TagMap2); return rt.length ? [...rt.slice(0, 12), '18+'].join(' · ') : 'Visual Novel · 18+'; })(),
             meta: 0,
             communityRating: rating > 0 ? Math.round(rating * 10) / 10 : 0,
             steamReview: f95StatStr ? `${f95StatStr} F95` : `Dev: ${g.creator || q}`,
