@@ -4396,8 +4396,16 @@
 
               <!-- Engine Checkboxes -->
               <div class="space-y-2 pb-3 border-b border-[#232730]">
-                <div class="text-xs font-bold text-slate-300 flex items-center gap-1.5"><i data-lucide="cpu" class="w-3.5 h-3.5 text-muted"></i><span>Engine</span></div>
-                <div class="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                <div class="text-xs font-bold text-slate-300 flex items-center justify-between gap-1.5">
+                  <span class="inline-flex items-center gap-1.5"><i data-lucide="cpu" class="w-3.5 h-3.5 text-muted"></i><span>Engine</span></span>
+                  ${state.browseEngines.length ? `<button type="button" data-reset-lib-engines class="px-1.5 py-0.5 rounded bg-white/5 hover:bg-amber-500/20 border border-subtle text-[10px] font-bold text-amber-300 transition-colors">↺ Khôi phục</button>` : ''}
+                </div>
+                ${state.browseEngines.length ? `
+                  <div class="flex flex-wrap gap-1 p-1.5 rounded-lg bg-[#161a22] border border-[#2c3240]">
+                    <span class="text-[10px] text-slate-400 font-semibold w-full">Đã chọn (${state.browseEngines.length}):</span>
+                    ${state.browseEngines.map((eng) => `<button type="button" data-toggle-browse-engine="${escapeHtml(eng)}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 text-[10px] font-bold text-emerald-200 hover:bg-rose-500/20 hover:border-rose-400/40 hover:text-rose-200 transition-colors">${escapeHtml(eng)} <span>×</span></button>`).join('')}
+                  </div>` : ''}
+                <div id="sidebarEngineListBox" class="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                   ${enginesSet.map((eng) => {
                     const checked = state.browseEngines.includes(eng);
                     return `
@@ -4415,7 +4423,18 @@
               <!-- Genre Checkboxes -->
               ${(!state.nsfwMode || state.nsfwTagFilterEnabled) ? `
               <div class="space-y-2">
-                <div class="text-xs font-bold text-slate-300 flex items-center justify-between gap-1.5"><span class="inline-flex items-center gap-1.5"><i data-lucide="tags" class="w-3.5 h-3.5 text-muted"></i><span>${state.nsfwMode ? `Thể loại F95Zone (${genresSet.length})` : 'Thể loại'}</span></span>${state.nsfwMode ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-extrabold">F95</span>' : ''}</div>
+                <div class="text-xs font-bold text-slate-300 flex items-center justify-between gap-1.5">
+                  <span class="inline-flex items-center gap-1.5"><i data-lucide="tags" class="w-3.5 h-3.5 text-muted"></i><span>${state.nsfwMode ? `Thể loại F95Zone (${genresSet.length})` : 'Thể loại'}</span></span>
+                  <span class="inline-flex items-center gap-1">
+                    ${(state.libGenres.length || state.sidebarTagQuery) ? `<button type="button" data-reset-lib-genres class="px-1.5 py-0.5 rounded bg-white/5 hover:bg-amber-500/20 border border-subtle text-[10px] font-bold text-amber-300 transition-colors">↺ Khôi phục</button>` : ''}
+                    ${state.nsfwMode ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-extrabold">F95</span>' : ''}
+                  </span>
+                </div>
+                ${state.libGenres.length ? `
+                  <div class="flex flex-wrap gap-1 p-1.5 rounded-lg bg-[#161a22] border border-[#2c3240]">
+                    <span class="text-[10px] text-slate-400 font-semibold w-full">Đã chọn (${state.libGenres.length}):</span>
+                    ${state.libGenres.map((gn) => `<button type="button" data-lib-genre="${escapeHtml(gn)}" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded ${state.nsfwMode ? 'bg-rose-500/20 border-rose-400/50 text-rose-200' : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'} border text-[10px] font-bold hover:opacity-80 transition-opacity">${escapeHtml(gn)} <span>×</span></button>`).join('')}
+                  </div>` : ''}
                 ${state.nsfwMode ? `<input type="text" id="sidebarF95TagSearch" value="${escapeHtml(state.sidebarTagQuery || '')}" placeholder="🔍 Lọc nhanh thẻ F95Zone..." class="w-full px-2.5 py-1.5 rounded-lg bg-[#161a22] border border-[#2c3240] text-[11px] text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-rose-400/50" />` : ''}
                 <div id="sidebarGenreListBox" class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
                   ${genresSet.filter((gn) => !state.nsfwMode || !state.sidebarTagQuery || gn.toLowerCase().includes(state.sidebarTagQuery.toLowerCase())).map((gn) => {
@@ -6211,8 +6230,20 @@
             <div class="space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="text-xs font-bold text-muted">Thể loại game <span class="font-normal text-[11px] text-slate-400">(tự lấy trọn bộ tag F95Zone hoặc tìm/chọn thêm bên dưới)</span>:</div>
-                ${(state.nsfwMode || state.proposeNsfw) ? `<div class="flex items-center gap-1.5"><input type="text" id="proposeF95TagSearch" value="${escapeHtml(state.proposeTagQuery || '')}" placeholder="🔍 Tìm trong ${F95_GENRES_LIST.length} thẻ F95Zone..." class="px-2.5 py-1 rounded-lg bg-surface-2 border border-subtle text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-400/50 w-52" /><button type="button" id="toggleAllF95TagsBtn" class="px-2 py-1 rounded-lg bg-surface-2 border border-subtle text-[10px] font-bold text-rose-300 hover:border-rose-400/50">${state.proposeShowAllF95Tags ? 'Thu gọn' : `Hiện tất cả (${F95_GENRES_LIST.length})`}</button></div>` : ''}
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${(state.nsfwMode || state.proposeNsfw) ? `<input type="text" id="proposeF95TagSearch" value="${escapeHtml(state.proposeTagQuery || '')}" placeholder="🔍 Tìm trong ${F95_GENRES_LIST.length} thẻ F95Zone..." class="px-2.5 py-1 rounded-lg bg-surface-2 border border-subtle text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-400/50 w-48" /><button type="button" id="toggleAllF95TagsBtn" class="px-2 py-1 rounded-lg bg-surface-2 border border-subtle text-[10px] font-bold text-rose-300 hover:border-rose-400/50">${state.proposeShowAllF95Tags ? 'Thu gọn' : `Hiện tất cả (${F95_GENRES_LIST.length})`}</button>` : ''}
+                  <button type="button" data-reset-propose-genres class="px-2 py-1 rounded-lg bg-surface-2 hover:bg-amber-500/20 border border-subtle text-[10px] font-bold text-amber-300 transition-colors">↺ Khôi phục</button>
+                </div>
               </div>
+              ${(() => {
+                const curPicked = splitGenreTags(sel ? sel.genre : '');
+                if (!curPicked.length) return '';
+                const is18P = state.nsfwMode || state.proposeNsfw || (sel && isVoteItemNsfw(sel));
+                return `<div class="flex flex-wrap items-center gap-1.5 p-2 rounded-xl bg-surface-2/80 border border-subtle/80">
+                  <span class="text-[11px] font-bold text-slate-300 mr-1">Đã chọn (${curPicked.length}):</span>
+                  ${curPicked.map((tg) => `<button type="button" data-toggle-propose-genre="${escapeHtml(tg)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold transition-opacity hover:opacity-80 ${is18P ? 'bg-rose-500/20 border-rose-400/50 text-rose-200' : 'bg-amber-500/20 border-amber-400/50 text-amber-200'}">${escapeHtml(tg)} <span>×</span></button>`).join('')}
+                </div>`;
+              })()}
               <div class="flex flex-wrap gap-1.5 max-h-56 overflow-y-auto pr-1" id="proposeGenreTagsBox">
                 ${(() => {
                   const activeTags = splitGenreTags(sel ? sel.genre : '');
@@ -6593,6 +6624,17 @@
       if (_discInp) _discInp.value = game.discordUrl || (_discObj && _discObj.url) || '';
       renderEditorDevLinksPreview();
 
+      window._editorOrigGenres = Array.isArray(game.genres) ? [...game.genres] : [];
+      window.syncEditorSelectedGenresBar = function() {
+        const bar = document.getElementById('editSelectedGenresBar');
+        if (!bar) return;
+        const isNsfwNow = !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked);
+        const picked = Array.from(document.querySelectorAll('#editGenresBox .edit-genre-cb:checked')).map((el) => el.value);
+        if (!picked.length) { bar.innerHTML = ''; bar.classList.add('hidden'); return; }
+        bar.classList.remove('hidden');
+        bar.innerHTML = `<span class="text-[10px] font-bold text-slate-300 mr-1">Đã chọn (${picked.length}):</span>`
+          + picked.map((tg) => `<button type="button" data-uncheck-editor-genre="${escapeHtml(tg)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${isNsfwNow ? 'bg-rose-500/20 border-rose-400/50 text-rose-200' : 'bg-amber-500/20 border-amber-400/50 text-amber-200'}">${escapeHtml(tg)} <span>×</span></button>`).join('');
+      };
       window.renderEditorGenresBox = function(selectedArr, isNsfwFlag) {
         const box = document.getElementById('editGenresBox');
         if (!box) return;
@@ -6600,13 +6642,22 @@
         const srcList = isNsfwFlag ? F95_GENRES_LIST : GENRES_LIST.filter((x) => x.key !== 'ALL');
         const extraKeys = Array.from(selSet).filter((k) => !srcList.some((x) => x.key === k));
         const fullList = [...srcList, ...extraKeys.map((k) => ({ key: k, vi: k }))];
-        box.innerHTML = `<div class="w-full text-[11px] font-bold ${isNsfwFlag ? 'text-rose-300' : 'text-amber-300'} mb-1">${isNsfwFlag ? '🔞 Bộ thể loại chuẩn F95Zone 18+ (chọn nhiều thẻ):' : '🎮 Bộ thể loại Game Thường (chọn nhiều thẻ):'}</div>`
+        box.innerHTML = `<div class="w-full flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <span class="text-[11px] font-bold ${isNsfwFlag ? 'text-rose-300' : 'text-amber-300'}">${isNsfwFlag ? `🔞 Bộ thể loại chuẩn F95Zone 18+ (${fullList.length} thẻ):` : '🎮 Bộ thể loại Game Thường (chọn nhiều thẻ):'}</span>
+            <div class="flex items-center gap-1.5">
+              ${isNsfwFlag ? `<input type="text" id="editorF95TagSearch" placeholder="🔍 Lọc nhanh thẻ..." class="px-2 py-1 rounded-lg bg-surface-2 border border-subtle text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-rose-400/50 w-40" />` : ''}
+              <button type="button" id="resetEditorGenresBtn" class="px-2 py-1 rounded-lg bg-surface-2 hover:bg-amber-500/20 border border-subtle text-[10px] font-bold text-amber-300 transition-colors">↺ Khôi phục</button>
+            </div>
+          </div>
+          <div id="editSelectedGenresBar" class="w-full flex flex-wrap items-center gap-1.5 p-2 mb-1.5 rounded-lg bg-surface-2/80 border border-subtle/80 hidden"></div>
+          <div id="editGenresScrollList" class="w-full flex flex-wrap gap-1.5 max-h-52 overflow-y-auto pr-1">`
           + fullList.map((gn) => `
-          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-2 border ${selSet.has(gn.key) ? (isNsfwFlag ? 'border-rose-400/60 bg-rose-500/10' : 'border-amber-400/60 bg-amber-500/10') : 'border-subtle'} text-xs text-slate-200 cursor-pointer hover:border-strong transition-colors">
+          <label data-ed-tag="${escapeHtml(gn.vi.toLowerCase())}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-2 border ${selSet.has(gn.key) ? (isNsfwFlag ? 'border-rose-400/60 bg-rose-500/10' : 'border-amber-400/60 bg-amber-500/10') : 'border-subtle'} text-xs text-slate-200 cursor-pointer hover:border-strong transition-colors">
             <input type="checkbox" value="${escapeHtml(gn.key)}" class="edit-genre-cb ${isNsfwFlag ? 'accent-rose-500' : 'accent-amber-500'}" ${selSet.has(gn.key) ? 'checked' : ''} />
             <span>${escapeHtml(gn.vi)}</span>
           </label>
-        `).join('');
+        `).join('') + `</div>`;
+        window.syncEditorSelectedGenresBar();
       };
       const initIsNsfw = !!(_nsfwCb && _nsfwCb.checked);
       window.renderEditorGenresBox(game.genres || [], initIsNsfw);
@@ -6626,6 +6677,7 @@
           } else {
             lbl.classList.add('border-subtle');
           }
+          if (window.syncEditorSelectedGenresBar) window.syncEditorSelectedGenresBar();
         });
       }
       if (_nsfwCb && !_nsfwCb.dataset.genreBound) {
@@ -6775,7 +6827,18 @@
       window.scrollTo(0, 0);
     }
 
+    let _lastRenderedView = null;
     function render() {
+      const sameView = (_lastRenderedView === state.view);
+      const prevWinY = sameView ? window.scrollY : 0;
+      const scrollIds = ['sidebarEngineListBox', 'sidebarGenreListBox', 'proposeGenreTagsBox'];
+      const savedScrolls = {};
+      if (sameView) {
+        scrollIds.forEach((sid) => {
+          const el = document.getElementById(sid);
+          if (el) savedScrolls[sid] = el.scrollTop;
+        });
+      }
       updateChrome();
       syncNsfwModeUi();
       const main = document.getElementById('appMain');
@@ -6788,8 +6851,18 @@
       else if (state.view === 'donate') main.innerHTML = renderDonate();
       else if (state.view === 'article') main.innerHTML = renderArticle();
       else if (state.view === 'live_article') main.innerHTML = renderLiveArticle();
+      _lastRenderedView = state.view;
       if (window.lucide) {
         try { lucide.createIcons({ root: main }); } catch (_) { lucide.createIcons(); }
+      }
+      if (sameView) {
+        scrollIds.forEach((sid) => {
+          const el = document.getElementById(sid);
+          if (el && typeof savedScrolls[sid] === 'number') el.scrollTop = savedScrolls[sid];
+        });
+        if (Math.abs(window.scrollY - prevWinY) > 2) {
+          window.scrollTo({ top: prevWinY, behavior: 'instant' });
+        }
       }
       initDetailVideoPlayer();
     }
@@ -7181,6 +7254,44 @@
         return;
       }
 
+      if (e.target.closest('[data-reset-lib-engines]')) {
+        state.browseEngines = [];
+        render();
+        return;
+      }
+      if (e.target.closest('[data-reset-lib-genres]')) {
+        state.libGenres = [];
+        state.sidebarTagQuery = '';
+        render();
+        return;
+      }
+      if (e.target.closest('[data-reset-propose-genres]')) {
+        state.proposeTagQuery = '';
+        if (state.proposeSelected) {
+          const origG = state.proposeSelected._origGenre || '';
+          state.proposeSelected.genre = origG;
+        }
+        const gInp = document.getElementById('proposeGameGenre');
+        if (gInp) gInp.value = state.proposeSelected ? (state.proposeSelected.genre || '') : '';
+        render();
+        return;
+      }
+      const uncheckEd = e.target.closest('[data-uncheck-editor-genre]');
+      if (uncheckEd) {
+        const val = uncheckEd.getAttribute('data-uncheck-editor-genre');
+        const cb = Array.from(document.querySelectorAll('#editGenresBox .edit-genre-cb')).find((x) => x.value === val);
+        if (cb) { cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+        return;
+      }
+      if (e.target.closest('#resetEditorGenresBtn')) {
+        const isNsfwNow = !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked);
+        const orig = Array.isArray(window._editorOrigGenres) ? window._editorOrigGenres : [];
+        const curChecked = Array.from(document.querySelectorAll('#editGenresBox .edit-genre-cb:checked')).map((x) => x.value);
+        // If already matching orig (or new game), clear all; otherwise restore orig!
+        const sameAsOrig = orig.length === curChecked.length && orig.every((x) => curChecked.includes(x));
+        window.renderEditorGenresBox(sameAsOrig ? [] : orig, isNsfwNow);
+        return;
+      }
       if (e.target.closest('#toggleAllF95TagsBtn')) {
         state.proposeShowAllF95Tags = !state.proposeShowAllF95Tags;
         render();
@@ -8100,6 +8211,14 @@
     }
 
     document.addEventListener('input', (e) => {
+      if (e.target && e.target.id === 'editorF95TagSearch') {
+        const qLow = e.target.value.trim().toLowerCase();
+        document.querySelectorAll('#editGenresScrollList [data-ed-tag]').forEach((lbl) => {
+          const t = lbl.getAttribute('data-ed-tag') || '';
+          lbl.style.display = (!qLow || t.includes(qLow)) ? '' : 'none';
+        });
+        return;
+      }
       if (e.target && e.target.id === 'sidebarF95TagSearch') {
         state.sidebarTagQuery = e.target.value;
         const box = document.getElementById('sidebarGenreListBox');
@@ -10070,6 +10189,7 @@
             screenshots: Array.isArray(item.screenshots) ? [...item.screenshots] : (item.thumb ? [item.thumb] : []),
             _loadingMedia: IS_CLOUD_HOSTED
           });
+          picked._origGenre = picked.genre || '';
           state.proposeSelected = picked;
           state.proposeEngine = VOTE_ENGINES.includes(item.engine) ? item.engine : 'Khác';
           state.proposeNsfw = isVoteItemNsfw(item);
@@ -10132,6 +10252,7 @@
                     const newCount = splitGenreTags(d.genre).length;
                     if (isGeneric || newCount > curCount) {
                       state.proposeSelected.genre = d.genre;
+                      state.proposeSelected._origGenre = d.genre;
                     }
                   }
                 }
