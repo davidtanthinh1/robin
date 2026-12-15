@@ -960,7 +960,34 @@
           </div>
         </div>
 
-        <div><label class="block text-xs font-semibold text-muted mb-1">Hướng dẫn cài (mỗi bước 1 dòng)</label><textarea id="editInstallSteps" rows="3" class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white"></textarea></div>
+        <div id="editInstallGuideBox" class="space-y-3 bg-emerald-500/[0.04] border border-emerald-500/35 rounded-xl p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-extrabold text-emerald-300 flex items-center gap-1.5">
+              <span>📘</span>
+              <span>Giới thiệu &amp; Ảnh hướng dẫn cài (hiện ngay trong khung Bản Việt Hóa Chính Thức)</span>
+            </div>
+            <span class="text-[10.5px] font-bold text-slate-400"><span id="editInstallImgsCount">0</span> ảnh hướng dẫn</span>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-200 mb-1">Text giới thiệu &amp; hướng dẫn cài Việt hóa</label>
+            <textarea id="editInstallGuide" rows="4" placeholder="VD: Tải bản Việt hóa, giải nén rồi chép đè toàn bộ thư mục vào thư mục cài đặt gốc của game. Nhớ tắt trình diệt virus nếu bị nhận nhầm file patch..." class="w-full bg-surface-2 border border-subtle focus:border-emerald-400/60 rounded-lg px-3 py-2 text-xs text-white leading-relaxed"></textarea>
+          </div>
+          <div class="space-y-2">
+            <label class="block text-xs font-semibold text-slate-200">Ảnh hướng dẫn cài Việt hóa (tải từ máy, dán link hoặc bấm Ctrl+V trực tiếp)</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="addInstallImgUrlInput" type="text" placeholder="Dán link ảnh hướng dẫn hoặc bấm vào đây rồi nhấn Ctrl+V..." class="flex-1 min-w-[200px] bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white" />
+              <button id="addInstallImgUrlBtn" type="button" class="px-3 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-xs font-bold text-emerald-200 transition">+ Thêm link</button>
+              <button id="pasteInstallImgBtn" type="button" class="px-3 py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-xs font-bold text-sky-200 transition">📋 Dán ảnh</button>
+              <label class="px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs font-bold text-amber-200 cursor-pointer transition">
+                📁 Tải ảnh lên
+                <input id="addInstallImgFiles" type="file" accept="image/*" multiple class="hidden" />
+              </label>
+            </div>
+            <div id="editInstallImgsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-1"></div>
+          </div>
+        </div>
+
+        <div><label class="block text-xs font-semibold text-muted mb-1">Các bước cài ngắn gọn (mỗi bước 1 dòng — khung Hướng dẫn bên dưới)</label><textarea id="editInstallSteps" rows="3" class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white"></textarea></div>
 
         <div class="space-y-2.5">
           <div class="text-xs font-bold text-emerald-300 flex items-center gap-1.5"><span>⬇️ Link tải bản Việt hóa (điền 1 hoặc nhiều server)</span></div>
@@ -5730,6 +5757,16 @@
           : null;
         tabBodyHtml = `
           <div class="space-y-5">
+            ${(() => {
+              const installGuideText = String(g.installGuide || '').trim();
+              const installImgs = Array.isArray(g.installImages)
+                ? g.installImages
+                    .map((it) => typeof it === 'string'
+                      ? { url: it.trim(), caption: '' }
+                      : { url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() })
+                    .filter((it) => it.url)
+                : [];
+              return `
             <div class="gsl-panel p-5 sm:p-6 space-y-4">
               <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div class="space-y-1">
@@ -5737,7 +5774,10 @@
                   <h3 class="text-lg font-extrabold text-white">${escapeHtml(g.title)} (${escapeHtml(g.version || 'v1.0')})</h3>
                   <p class="text-xs text-muted">${escapeHtml(g.updateNote || 'Đã kiểm duyệt chéo & vá đầy đủ font tiếng Việt.')}</p>
                 </div>
-                ${g.steamUrl ? `<a href="${escapeHtml(g.steamUrl)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-xs font-bold text-white flex items-center gap-1.5 shrink-0 self-start"><i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i><span>Trang gốc</span></a>` : ''}
+                <div class="flex flex-wrap items-center gap-2 shrink-0 self-start">
+                  ${canEdit ? `<button type="button" data-edit-install-guide="${escapeHtml(g.id)}" class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-xs font-bold text-emerald-200 flex items-center gap-1.5 transition"><i data-lucide="image-plus" class="w-3.5 h-3.5"></i><span>Sửa hướng dẫn cài</span></button>` : ''}
+                  ${g.steamUrl ? `<a href="${escapeHtml(g.steamUrl)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-xs font-bold text-white flex items-center gap-1.5"><i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i><span>Trang gốc</span></a>` : ''}
+                </div>
               </div>
               <div class="pt-3 border-t border-[#1e232e] space-y-2.5">
                 <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -5758,7 +5798,35 @@
                     <span>Đang cập nhật link tải</span>
                   </div>`}
               </div>
-            </div>
+              ${(installGuideText || installImgs.length) ? `
+                <div class="pt-4 border-t border-[#1e232e] space-y-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                      <i data-lucide="book-open-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+                      <span>Giới thiệu &amp; Hướng dẫn cài bản Việt hóa</span>
+                    </div>
+                    ${installImgs.length ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-bold text-emerald-200">${installImgs.length} ảnh minh họa · Bấm để phóng to</span>` : ''}
+                  </div>
+                  ${installGuideText ? `
+                    <div class="rounded-xl bg-[#0e1117] border border-[#232936] p-3.5 sm:p-4 text-xs sm:text-sm text-slate-200/95 leading-relaxed space-y-2">
+                      ${formatRichText(installGuideText)}
+                    </div>` : ''}
+                  ${installImgs.length ? `
+                    <div class="grid ${installImgs.length === 1 ? 'grid-cols-1 max-w-2xl' : 'grid-cols-1 sm:grid-cols-2'} gap-3">
+                      ${installImgs.map((im, idx) => `
+                        <figure class="rounded-xl overflow-hidden bg-[#0b0e14] border border-[#232936] hover:border-emerald-400/50 transition group">
+                          <button type="button" data-install-img-idx="${idx}" class="relative block w-full aspect-video bg-black overflow-hidden cursor-zoom-in">
+                            <img src="${toFastSrc(im.url)}" alt="${escapeHtml(im.caption || `Hướng dẫn cài bước ${idx + 1}`)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+                            <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/15 text-[10.5px] font-extrabold text-emerald-300">Ảnh ${idx + 1}</span>
+                            <span class="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-black/75 border border-white/15 text-[10.5px] font-bold text-white opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1"><i data-lucide="zoom-in" class="w-3 h-3"></i>Phóng to</span>
+                          </button>
+                          ${im.caption ? `<figcaption class="px-3 py-2 text-xs text-slate-300 border-t border-[#1e232e] bg-[#10141c]">${escapeHtml(im.caption)}</figcaption>` : ''}
+                        </figure>
+                      `).join('')}
+                    </div>` : ''}
+                </div>` : ''}
+            </div>`;
+            })()}
 
             ${(() => {
               const f95Url = getGameF95ThreadUrl(g);
@@ -7776,7 +7844,7 @@
         featured: true, status: 'free', version: 'v1.0', score: '', progress: 100, platform: 'Steam', engine: 'Khác',
         releaseDate: new Date().toLocaleDateString('vi-VN').slice(0, 5), downloads: 0, views: 0, fileSize: '-- MB',
         genres: ['RPG'], cover: '', videoUrl: '', summary: '', updateNote: '', installPath: '', steamUrl: '',
-        installSteps: [''], links: { r2: '', drive: '', gofile: '', mega: '', megaup: '' }, screenshots: []
+        installGuide: '', installImages: [], installSteps: [''], links: { r2: '', drive: '', gofile: '', mega: '', megaup: '' }, screenshots: []
       } : state.games.find((g) => g.id === gameId);
       if (!game) return;
       document.getElementById('gameEditorHeading').textContent = isNew ? 'Thêm Game Mới' : 'Chỉnh Sửa Thông Tin Game';
@@ -7828,6 +7896,16 @@
       document.getElementById('editFeatures').value = (Array.isArray(game.customTags) && game.customTags.length ? game.customTags : defaultTags).join(', ');
       document.getElementById('editInstallPath').value = game.installPath || '';
       document.getElementById('editSteamUrl').value = game.steamUrl || '';
+      const _igInp = document.getElementById('editInstallGuide');
+      if (_igInp) _igInp.value = game.installGuide || '';
+      editorInstallImages = Array.isArray(game.installImages)
+        ? game.installImages
+            .map((it) => typeof it === 'string'
+              ? { url: it.trim(), caption: '' }
+              : { url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() })
+            .filter((it) => it.url)
+        : [];
+      renderEditorInstallImages();
       document.getElementById('editInstallSteps').value = (game.installSteps || []).join('\n');
       document.getElementById('editLinkR2').value = (game.links && game.links.r2) || '';
       document.getElementById('editLinkDrive').value = (game.links && game.links.drive) || '';
@@ -8636,6 +8714,19 @@
     }
 
     document.addEventListener('click', (e) => {
+      const editInstallGuideBtn = e.target.closest('[data-edit-install-guide]');
+      if (editInstallGuideBtn && !IS_LOCKED_PUBLIC) {
+        e.stopPropagation();
+        openGameEditor(editInstallGuideBtn.getAttribute('data-edit-install-guide'));
+        setTimeout(() => {
+          const box = document.getElementById('editInstallGuideBox');
+          if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const ta = document.getElementById('editInstallGuide');
+          if (ta) ta.focus();
+        }, 120);
+        return;
+      }
+
       const editGame = e.target.closest('[data-edit-game]');
       if (editGame && !IS_LOCKED_PUBLIC) { e.stopPropagation(); openGameEditor(editGame.getAttribute('data-edit-game')); return; }
 
@@ -9744,6 +9835,16 @@
           window.scrollTo(0, sy);
           if (IS_CLOUD_HOSTED) pushCloudAction({ action: 'toggle_vote', voteId: vid });
         });
+        return;
+      }
+
+      const installImgEl = e.target.closest('[data-install-img-idx]');
+      if (installImgEl) {
+        const g = state.games.find((x) => x.id === state.selectedGameId);
+        const list = (g && Array.isArray(g.installImages))
+          ? g.installImages.map((it) => typeof it === 'string' ? it : (it && it.url) || '').filter(Boolean)
+          : [];
+        if (list.length) openLightbox(list, Number(installImgEl.getAttribute('data-install-img-idx')));
         return;
       }
 
@@ -11742,6 +11843,10 @@
           customTags: document.getElementById('editFeatures').value.split(',').map((s) => s.trim()).filter(Boolean),
           installPath: document.getElementById('editInstallPath').value.trim(),
           steamUrl: document.getElementById('editSteamUrl').value.trim(),
+          installGuide: document.getElementById('editInstallGuide') ? document.getElementById('editInstallGuide').value.trim() : '',
+          installImages: editorInstallImages
+            .map((it) => ({ url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() }))
+            .filter((it) => it.url),
           installSteps: steps.length ? steps : ['Giải nén và chép vào thư mục game'],
           links: {
             r2: document.getElementById('editLinkR2').value.trim(),
@@ -12074,6 +12179,7 @@
 
 
     let editorScreenshots = [];
+    let editorInstallImages = [];
     let editorDevLinks = [];
     function renderEditorDevLinksPreview() {
       const box = document.getElementById('editDevLinksPreview');
@@ -12174,6 +12280,36 @@
       if (!v) return;
       editorScreenshots.push(v);
       renderEditorShots();
+    }
+    function renderEditorInstallImages() {
+      const grid = document.getElementById('editInstallImgsGrid');
+      const cnt = document.getElementById('editInstallImgsCount');
+      if (cnt) cnt.textContent = String(editorInstallImages.length);
+      if (!grid) return;
+      if (!editorInstallImages.length) {
+        grid.innerHTML = `<div class="col-span-full text-[11px] text-muted py-3 text-center border border-dashed border-emerald-500/30 rounded-lg">Chưa có ảnh hướng dẫn cài. Tải ảnh từ máy, dán link hoặc bấm vào ô trên rồi nhấn Ctrl+V để thêm!</div>`;
+        return;
+      }
+      grid.innerHTML = editorInstallImages.map((it, i) => `
+        <div class="rounded-lg overflow-hidden bg-[#0c1017] border border-subtle flex flex-col">
+          <div class="relative aspect-video bg-black group">
+            <img src="${toFastSrc(it.url)}" alt="" class="w-full h-full object-cover" />
+            <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-bold text-emerald-300">Ảnh ${i + 1}</span>
+            <div class="absolute top-1 right-1 flex items-center gap-1">
+              ${i > 0 ? `<button type="button" data-move-install-img="${i}" data-dir="-1" title="Chuyển lên trước" class="w-5 h-5 rounded bg-black/75 hover:bg-slate-700 text-white text-[10px] font-bold flex items-center justify-center">◀</button>` : ''}
+              ${i < editorInstallImages.length - 1 ? `<button type="button" data-move-install-img="${i}" data-dir="1" title="Chuyển ra sau" class="w-5 h-5 rounded bg-black/75 hover:bg-slate-700 text-white text-[10px] font-bold flex items-center justify-center">▶</button>` : ''}
+              <button type="button" data-del-install-img="${i}" title="Xóa ảnh hướng dẫn này" class="w-5 h-5 rounded bg-rose-600/90 hover:bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">✕</button>
+            </div>
+          </div>
+          <input type="text" data-install-img-cap="${i}" value="${escapeHtml(it.caption || '')}" placeholder="Chú thích ảnh (tùy chọn, VD: Bước 1...)" class="w-full bg-surface-2 border-t border-subtle px-2 py-1.5 text-[11px] text-slate-200 focus:outline-none focus:bg-[#141a24]" />
+        </div>
+      `).join('');
+    }
+    function addEditorInstallImage(url, caption = '') {
+      const v = (url || '').trim();
+      if (!v) return;
+      editorInstallImages.push({ url: v, caption: String(caption || '').trim() });
+      renderEditorInstallImages();
     }
     function extractVideoCandidate(rawText, htmlText) {
       const h = htmlText || '';
@@ -12286,11 +12422,99 @@
       });
     }
 
+    const addInstallImgBtn = document.getElementById('addInstallImgUrlBtn');
+    if (addInstallImgBtn) {
+      addInstallImgBtn.addEventListener('click', () => {
+        const inp = document.getElementById('addInstallImgUrlInput');
+        if (inp && inp.value.trim()) {
+          addEditorInstallImage(inp.value.trim());
+          inp.value = '';
+          showToast('Đã thêm ảnh hướng dẫn cài!');
+        }
+      });
+    }
+
+    const pasteInstallImgBtn = document.getElementById('pasteInstallImgBtn');
+    if (pasteInstallImgBtn) {
+      pasteInstallImgBtn.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.read) {
+            const items = await navigator.clipboard.read();
+            for (const item of items) {
+              const imgType = item.types.find((tp) => tp.startsWith('image/'));
+              if (imgType) {
+                const blob = await item.getType(imgType);
+                const dataUrl = await compressImageFile(blob, 1440, 0.85);
+                addEditorInstallImage(dataUrl);
+                showToast('Đã dán ảnh hướng dẫn cài!');
+                return;
+              }
+            }
+          }
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const txt = (await navigator.clipboard.readText() || '').trim();
+            if (/^(https?:\/\/|data:image\/)/i.test(txt)) {
+              addEditorInstallImage(txt);
+              showToast('Đã dán link ảnh hướng dẫn cài!');
+              return;
+            }
+          }
+          showToast('Bấm vào ô link ảnh hướng dẫn rồi nhấn Ctrl+V sau khi copy ảnh nhé!');
+        } catch (_) {
+          showToast('Bấm vào ô link ảnh hướng dẫn rồi nhấn Ctrl+V để dán trực tiếp nhé!');
+        }
+      });
+    }
+
+    const addInstallImgFilesEl = document.getElementById('addInstallImgFiles');
+    if (addInstallImgFilesEl) {
+      addInstallImgFilesEl.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        for (const f of files) {
+          try {
+            const dataUrl = await compressImageFile(f, 1440, 0.85);
+            addEditorInstallImage(dataUrl);
+          } catch (_) {}
+        }
+        if (files.length) showToast(`Đã thêm ${files.length} ảnh hướng dẫn cài!`);
+        e.target.value = '';
+      });
+    }
+
+    document.addEventListener('input', (e) => {
+      const capEl = e.target.closest('[data-install-img-cap]');
+      if (capEl) {
+        const idx = Number(capEl.getAttribute('data-install-img-cap'));
+        if (!isNaN(idx) && editorInstallImages[idx]) {
+          editorInstallImages[idx].caption = capEl.value;
+        }
+      }
+    });
+
     document.addEventListener('click', (e) => {
       const delShot = e.target.closest('[data-del-ed-shot]');
       if (delShot) {
         const idx = Number(delShot.getAttribute('data-del-ed-shot'));
         if (!isNaN(idx)) { editorScreenshots.splice(idx, 1); renderEditorShots(); }
+        return;
+      }
+      const delInst = e.target.closest('[data-del-install-img]');
+      if (delInst) {
+        const idx = Number(delInst.getAttribute('data-del-install-img'));
+        if (!isNaN(idx)) { editorInstallImages.splice(idx, 1); renderEditorInstallImages(); }
+        return;
+      }
+      const moveInst = e.target.closest('[data-move-install-img]');
+      if (moveInst) {
+        const idx = Number(moveInst.getAttribute('data-move-install-img'));
+        const dir = Number(moveInst.getAttribute('data-dir'));
+        const target = idx + dir;
+        if (!isNaN(idx) && target >= 0 && target < editorInstallImages.length) {
+          const tmp = editorInstallImages[idx];
+          editorInstallImages[idx] = editorInstallImages[target];
+          editorInstallImages[target] = tmp;
+          renderEditorInstallImages();
+        }
       }
     });
 
@@ -12323,8 +12547,12 @@
         const file = imgItem.getAsFile();
         if (file) {
           try {
-            const dataUrl = await compressImageFile(file, 1280, 0.85);
-            if (activeTag === 'addShotUrlInput') {
+            const inInstallBox = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#editInstallGuideBox'));
+            const dataUrl = await compressImageFile(file, inInstallBox ? 1440 : 1280, 0.85);
+            if (activeTag === 'addInstallImgUrlInput' || inInstallBox) {
+              addEditorInstallImage(dataUrl);
+              showToast('Đã dán thêm 1 ảnh hướng dẫn cài!');
+            } else if (activeTag === 'addShotUrlInput') {
               addEditorShot(dataUrl);
               showToast('Đã dán thêm 1 ảnh vào Thư viện!');
             } else {
@@ -12347,15 +12575,19 @@
         }
         return;
       }
-      // 4. Pasted image URL / HTML <img> into Cover or Screenshots box
-      if (activeTag === 'editCoverUrl' || activeTag === 'addShotUrlInput') {
+      // 4. Pasted image URL / HTML <img> into Cover, Screenshots, or Install Guide Images box
+      if (activeTag === 'editCoverUrl' || activeTag === 'addShotUrlInput' || activeTag === 'addInstallImgUrlInput') {
         const htmlTxt = cd.getData('text/html') || '';
         const imgM = htmlTxt.match(/<img[^>]+src=["']([^"']+)["']/i);
         const plainTxt = (cd.getData('text/plain') || '').trim();
         const urlCandidate = (imgM && imgM[1]) || (/^(https?:\/\/|data:image\/)/i.test(plainTxt) ? plainTxt : '');
         if (urlCandidate) {
           e.preventDefault();
-          if (activeTag === 'addShotUrlInput') {
+          if (activeTag === 'addInstallImgUrlInput') {
+            addEditorInstallImage(urlCandidate);
+            document.getElementById('addInstallImgUrlInput').value = '';
+            showToast('Đã dán link ảnh hướng dẫn cài!');
+          } else if (activeTag === 'addShotUrlInput') {
             addEditorShot(urlCandidate);
             document.getElementById('addShotUrlInput').value = '';
             showToast('Đã dán ảnh vào Thư viện!');
