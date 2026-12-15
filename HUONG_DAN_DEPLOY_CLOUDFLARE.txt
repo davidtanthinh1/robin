@@ -1,0 +1,54 @@
+================================================================
+  HƯỚNG DẪN ĐƯA WEB ROBIN VIỆT HÓA LÊN CLOUDFLARE PAGES (MIỄN PHÍ)
+================================================================
+
+Gói này gồm:
+- index.html                      (Trang web hoàn chỉnh của bạn)
+- functions/api/search-games.js   (Tự tìm game trực tiếp từ Steam, Itch.io & RAWG)
+- functions/api/community.js      (Lưu chung Vote, Bình luận & Đánh giá 1-5 sao cho mọi khách)
+
+----------------------------------------------------------------
+BƯỚC 1: TẠO WEB MIỄN PHÍ TRÊN CLOUDFLARE PAGES (KHÔNG CẦN GÕ LỆNH)
+----------------------------------------------------------------
+1. Giải nén file ZIP này ra 1 thư mục (ví dụ: ROBIN_VIET_HOA).
+   (Lưu ý: Nếu bạn vừa sửa game/Donate trên máy, nhớ bấm nút
+   "Xuất index.html (Bản cho khách)" rồi chép đè file index.html
+   mới vào thư mục này trước khi up lên!)
+2. Vào https://dash.cloudflare.com -> đăng nhập tài khoản miễn phí.
+3. Ở menu bên trái chọn: Workers & Pages -> Create -> tab Pages ->
+   chọn "Upload assets" (hoặc kết nối GitHub nếu muốn tự động).
+4. Đặt tên dự án (ví dụ: robin-viet-hoa -> link web sẽ là
+   https://robin-viet-hoa.pages.dev).
+5. Kéo thả TOÀN BỘ thư mục đã giải nén (gồm cả index.html và thư mục
+   functions) vào ô Upload -> bấm "Deploy site".
+   => Xong! Link web chạy ngay, gõ tên game ở mục Vote sẽ tự tìm trực
+      tiếp từ Steam & Itch.io theo thời gian thực!
+
+----------------------------------------------------------------
+BƯỚC 2 (TÙY CHỌN - 30 GIÂY): BẬT ĐỒNG BỘ VOTE & BÌNH LUẬN CHUNG
+----------------------------------------------------------------
+Để mọi khách trên mạng đều thấy phiếu Vote và Bình luận của nhau:
+1. Ở Cloudflare Dashboard -> Storage & Databases -> KV -> Create a namespace
+   -> đặt tên: ROBIN_KV.
+2. Quay lại dự án Pages của bạn -> Settings -> Functions -> KV namespace bindings
+   -> bấm Add binding:
+   - Variable name: ROBIN_KV
+   - KV namespace: chọn ROBIN_KV vừa tạo -> Save.
+3. Bấm Retry deployment (hoặc upload lại thư mục 1 lần) là xong!
+
+----------------------------------------------------------------
+BƯỚC 3 (TÙY CHỌN): MỞ KHÓA 850.000+ GAME CŨ & MỚI VỚI RAWG API
+----------------------------------------------------------------
+1. Đăng ký khóa miễn phí tại https://rawg.io/apidocs (mất 1 phút).
+2. Vào dự án Pages -> Settings -> Environment variables -> Add variable:
+   - Variable name: RAWG_API_KEY
+   - Value: dán khóa API bạn vừa nhận -> Save.
+   => Từ giờ gõ 2 chữ cái là hiện đủ mọi game từ năm 1980 tới 2026 kèm Metascore!
+
+----------------------------------------------------------------
+MẸO CẬP NHẬT WEB SAU NÀY (GIỮ NGUYÊN LINK CŨ):
+----------------------------------------------------------------
+Mỗi khi bạn thêm game mới, sửa link tải, sửa Donate trên máy ->
+bấm "Xuất index.html (Bản cho khách)" -> chép đè vào thư mục rồi vào
+Cloudflare Pages -> "Create new deployment" -> kéo thả thư mục vào là
+mọi người dùng vào ĐÚNG LINK CŨ sẽ thấy bản mới ngay lập tức!

@@ -1,0 +1,1811 @@
+// Cloudflare Pages Function: /api/game-news
+// 1) GET /api/game-news?mode=sfw|nsfw  -> Danh sach tin game chon loc, so luong phong phu
+//    - SFW (Game Thuong): Vietgame.asia (Tin Game, Danh Gia, Gioi Thieu, Huong Dan, Lich Phat Hanh)
+//                         + Steam Moi & Sap Ra Mat (chon loc game noi bat, bo DLC/rac/18+)
+//    - NSFW (Khu 18+): F95Zone Live + VNDB 18+ + DLsite R18 + Steam 18+ + Itch.io 18+
+// 2) GET /api/game-news?detail=1&url=<encoded>&cat=<catKey>&appid=<optional>
+//    -> Doc full bai viet / thong tin game truc tiep ngay tren web ROBIN VIET HOA
+
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
+
+const NEED_PROXY_RE = /(f95zone\.to|dlsite\.jp|dlsite\.com|vndb\.org|steamstatic\.com|steampowered\.com|steamusercontent\.com|akamaihd\.net)/i;
+
+const toProxy = (u, forceProxy = false) => {
+  if (!u || typeof u !== 'string') return '';
+  const clean = u.trim();
+  if (!clean) return '';
+  if (clean.startsWith('/api/img-proxy?') || clean.startsWith('data:')) return clean;
+  if (!forceProxy && /^https?:\/\//i.test(clean) && !NEED_PROXY_RE.test(clean)) {
+    return clean; // Tai truc tiep tu CDN goc (Vietgame, Steam, VNDB, Itch) -> nhanh gap 10x, khong nghen Cloudflare Worker!
+  }
+  return `/api/img-proxy?url=${encodeURIComponent(clean)}`;
+};
+
+const decodeEntities = (s) => String(s || '')
+  .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+  .replace(/&amp;/g, '&')
+  .replace(/&lt;/g, '<')
+  .replace(/&gt;/g, '>')
+  .replace(/&#0*39;|&apos;/g, "'")
+  .replace(/&quot;/g, '"')
+  .replace(/&mdash;|&#8212;/g, '—')
+  .replace(/&ndash;|&#8211;/g, '–')
+  .replace(/&hellip;|&#8230;/g, '…')
+  .replace(/&nbsp;/g, ' ')
+  .replace(/&#8203;/g, '')
+  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+  .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+  .trim();
+
+const stripHtml = (html) => decodeEntities(
+  String(html || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+);
+
+const fmtDateVi = (raw) => {
+  if (!raw) return '';
+  const s = String(raw).trim();
+  if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)) return s;
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) {
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  }
+  return s;
+};
+
+const normF95Url = (u) => {
+  if (!u || typeof u !== 'string') return '';
+  if (u.startsWith('http://') || u.startsWith('https://')) {
+    return u.replace(/https?:\/\/preview\.f95zone\.to\//i, 'https://attachments.f95zone.to/').replace('/thumb/', '/');
+  }
+  if (u.startsWith('//')) return 'https:' + u;
+  return 'https://attachments.f95zone.to' + (u.startsWith('/') ? u : '/' + u);
+};
+
+const normVietgameImg = (rawSrc) => {
+  if (!rawSrc) return '';
+  let src = decodeEntities(String(rawSrc)).trim();
+  if (!src) return '';
+  // Astro /_image?href=https%3A%2F%2Fcdn.vietgame.asia%2F...
+  const hrefM = src.match(/[?&]href=([^&]+)/i);
+  if (hrefM) {
+    try {
+      src = decodeURIComponent(hrefM[1]);
+    } catch (_) {}
+  }
+  if (src.startsWith('//')) src = 'https:' + src;
+  else if (src.startsWith('/')) src = 'https://vietgame.asia' + src;
+  return src;
+};
+
+const hashId = (prefix, str) => {
+  let h = 0;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return `${prefix}-${Math.abs(h).toString(36)}`;
+};
+
+function parseFlexibleDateMs(raw) {
+  if (!raw) return 0;
+  if (typeof raw === 'number' && raw > 1e9) return raw < 1e12 ? raw * 1000 : raw;
+  const s = String(raw).trim();
+  if (!s) return 0;
+  // DD/MM/YYYY
+  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1])).getTime() || 0;
+  // Vietnamese Steam date: "14 Thg12, 2026" or "14 Thg 12, 2026"
+  const vnM = s.match(/(\d{1,2})\s*Thg\s*(\d{1,2}),?\s*(\d{4})/i);
+  if (vnM) return new Date(Number(vnM[3]), Number(vnM[2]) - 1, Number(vnM[1])).getTime() || 0;
+  // Relative F95Zone dates: "Today", "Yesterday", "X hours ago", "X days ago"
+  const low = s.toLowerCase();
+  if (low.includes('just now') || low.includes('today') || low.includes('hôm nay')) return Date.now();
+  if (low.includes('yesterday') || low.includes('hôm qua')) return Date.now() - 86400000;
+  const minAgo = low.match(/(\d+)\s*(?:min|minute|phút)/);
+  if (minAgo) return Date.now() - Number(minAgo[1]) * 60000;
+  const hrAgo = low.match(/(\d+)\s*(?:hr|hour|giờ)/);
+  if (hrAgo) return Date.now() - Number(hrAgo[1]) * 3600000;
+  const dayAgo = low.match(/(\d+)\s*(?:day|ngày)/);
+  if (dayAgo) return Date.now() - Number(dayAgo[1]) * 86400000;
+  const parsed = Date.parse(s);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+async function fetchWithTimeout(url, opts = {}, ms = 5500) {
+  const ctrl = new AbortController();
+  const tm = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, { ...opts, signal: ctrl.signal });
+  } finally {
+    clearTimeout(tm);
+  }
+}
+
+// Loc tin hay & bo ich cho Vietgame.asia: loai bai quang cao/phan cung/phim/gadgets khong lien quan game
+const VG_EXCLUDE_RE = /(\/danh-gia-gadgets|\/danh-gia-gaming-gear|\/gioi-thieu-gaming-gear|\/danh-gia-phim|\/cong-nghe|gaming-gear|tai nghe|bàn phím cơ|chuột gaming|chuột chơi game|màn hình gaming|ghế gaming|ổ cứng|ssd |rtx \d|card đồ họa|laptop gaming|đánh giá phim|review phim|điện thoại|smartphone)/i;
+
+function classifyVietgame(title, link, catText) {
+  const combined = `${catText || ''} ${title || ''} ${link || ''}`;
+  if (/lịch phát hành|game .* mới tháng|lich-phat-hanh/i.test(combined)) {
+    return { badge: 'Lịch Phát Hành', source: 'Vietgame · Lịch Ra Mắt', priority: 4 };
+  }
+  if (/đánh giá game|danh-gia-game/i.test(combined)) {
+    return { badge: 'Đánh Giá', source: 'Vietgame · Đánh Giá', priority: 3 };
+  }
+  if (/hướng dẫn|cẩm nang|huong-dan-game/i.test(combined)) {
+    return { badge: 'Hướng Dẫn', source: 'Vietgame · Hướng Dẫn', priority: 3 };
+  }
+  if (/giới thiệu game|gioi-thieu-game|chơi thử/i.test(combined)) {
+    return { badge: 'Giới Thiệu', source: 'Vietgame · Giới Thiệu', priority: 2 };
+  }
+  return { badge: 'Tin Game', source: 'Vietgame.asia', priority: 1 };
+}
+
+function cleanVietgameTitle(title) {
+  return String(title || '')
+    .replace(/\s*[-–—|]\s*(Tin Game|Đánh Giá Game|Giới Thiệu Game|Hướng Dẫn Game|Lịch Phát Hành Game|Chuyên Đề)\s*$/i, '')
+    .trim();
+}
+
+const HOT_TOPIC_RE = /(gta|grand theft auto|witcher|final fantasy|resident evil|elden ring|cyberpunk|path of exile|persona|monster hunter|silent hill|hollow knight|silksong|valorant|league of legends|steam|game awards|việt hóa|miễn phí|cấu hình|ra mắt|lịch phát hành|đánh giá|capcom|fromsoftware|rockstar|sony|nintendo|playstation|xbox|black myth|wuchang|assassins? creed|zelda|mario|god of war|metal gear|dragon ball|naruto|one piece|triệu|kỷ lục|công bố|rò rỉ|bản 1\.0)/i;
+
+function calcVietgameHotScore(item) {
+  const now = Date.now();
+  const ageDays = item.ts ? Math.max(0, (now - item.ts) / 86400000) : 30;
+  let score = Math.max(0, 100 - ageDays * 4); // Rat uu tien tin moi trong vai ngay qua
+  if (HOT_TOPIC_RE.test(item.title || '') || HOT_TOPIC_RE.test(item.excerpt || '')) score += 32;
+  if (item.badge === 'Lịch Phát Hành' || item.badge === 'Đánh Giá') score += 18;
+  return score;
+}
+
+function parseVietgameCardsFromHtml(html, defaultCatLabel) {
+  const out = [];
+  const artRe = /<article[^>]*class="[^"]*post-card[^"]*"[^>]*>([\s\S]*?)<\/article>/gi;
+  let m;
+  while ((m = artRe.exec(html)) !== null) {
+    const block = m[1];
+    const linkM = block.match(/<h[23][^>]*class="[^"]*post-card__title[^"]*"[^>]*>\s*<a[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i)
+      || block.match(/<a[^>]+class="[^"]*post-card__media-link[^"]*"[^>]+href="([^"]+)"/i);
+    if (!linkM) continue;
+    let href = decodeEntities(linkM[1]).trim();
+    if (!href) continue;
+    if (href.startsWith('/')) href = 'https://vietgame.asia' + href;
+    const rawTitle = linkM[2] ? stripHtml(linkM[2]) : '';
+    if (!rawTitle) continue;
+    const catM = block.match(/<a[^>]+class="[^"]*post-card__category[^"]*"[^>]*>([\s\S]*?)<\/a>/i);
+    const catText = catM ? stripHtml(catM[1]) : (defaultCatLabel || '');
+    if (VG_EXCLUDE_RE.test(href) || VG_EXCLUDE_RE.test(catText) || VG_EXCLUDE_RE.test(rawTitle)) continue;
+
+    const imgM = block.match(/<img[^>]+src="([^"]+)"/i);
+    const coverRaw = imgM ? normVietgameImg(imgM[1]) : '';
+    const timeM = block.match(/<time[^>]*datetime="([^"]+)"[^>]*>([\s\S]*?)<\/time>/i);
+    const isoDate = timeM ? timeM[1] : '';
+    const dateLabel = timeM ? (stripHtml(timeM[2]) || fmtDateVi(isoDate)) : '';
+    const excM = block.match(/<p[^>]+class="[^"]*post-card__excerpt[^"]*"[^>]*>([\s\S]*?)<\/p>/i);
+    const excerpt = excM ? stripHtml(excM[1]).slice(0, 220) : '';
+    const cls = classifyVietgame(rawTitle, href, catText);
+
+    out.push({
+      id: hashId('vg', href),
+      title: cleanVietgameTitle(rawTitle),
+      url: href,
+      cover: coverRaw ? toProxy(coverRaw) : '',
+      date: dateLabel || 'Mới nhất',
+      ts: isoDate ? (new Date(isoDate).getTime() || 0) : 0,
+      excerpt: excerpt || `${cls.badge} chọn lọc từ Vietgame.asia — bấm để đọc đầy đủ ngay trên web.`,
+      source: cls.source,
+      catKey: 'vietgame',
+      badge: cls.badge,
+      isNsfw: false,
+      isGameRelease: false
+    });
+  }
+  return out;
+}
+
+// Sanitize & format HTML cho che do doc bai truc tiep ngay tren web ROBIN
+function sanitizeReaderHtml(rawHtml, baseUrl) {
+  let h = String(rawHtml || '');
+  // Xoa script, style, ads, form, nav, aside quang cao
+  h = h
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, '')
+    .replace(/<div[^>]*class="[^"]*ad-banner[^"]*"[^>]*>[\s\S]*?<\/div>/gi, '')
+    .replace(/<aside[^>]*class="[^"]*ad-slot[^"]*"[^>]*>[\s\S]*?<\/aside>/gi, '')
+    .replace(/<section[^>]*class="[^"]*author-card[^"]*"[^>]*>[\s\S]*?<\/section>/gi, '')
+    .replace(/<ins[^>]*class="[^"]*adsbygoogle[^"]*"[^>]*>[\s\S]*?<\/ins>/gi, '')
+    .replace(/<form[\s\S]*?<\/form>/gi, '');
+
+  const collectedImages = [];
+
+  // Chuan hoa anh qua /api/img-proxy
+  h = h.replace(/<img\b[^>]*>/gi, (tag) => {
+    const srcM = tag.match(/\b(?:data-src|src)="([^"]+)"/i) || tag.match(/\b(?:data-src|src)='([^']+)'/i);
+    if (!srcM) return '';
+    let src = decodeEntities(srcM[1]).trim();
+    if (!src || src.startsWith('data:image/svg')) return '';
+    if (baseUrl.includes('vietgame.asia')) {
+      src = normVietgameImg(src);
+    } else if (src.startsWith('//')) {
+      src = 'https:' + src;
+    } else if (src.startsWith('/')) {
+      try {
+        src = new URL(src, baseUrl).href;
+      } catch (_) {}
+    }
+    if (!/^https?:\/\//i.test(src)) return '';
+    const altM = tag.match(/\balt="([^"]*)"/i);
+    const alt = altM ? decodeEntities(altM[1]).replace(/"/g, '&quot;') : '';
+    const proxied = toProxy(src);
+    if (!collectedImages.includes(proxied)) collectedImages.push(proxied);
+    return `<img src="${proxied}" alt="${alt}" loading="lazy" decoding="async" class="robin-reader-img" />`;
+  });
+
+  // Giu <video> & <source> (clip dong GIF/WebM/MP4 trong mo ta Steam)
+  h = h.replace(/<video\b([^>]*)>/gi, (_, attrs) => {
+    const posterM = attrs.match(/\bposter="([^"]+)"/i);
+    let posterAttr = '';
+    if (posterM) {
+      let pUrl = decodeEntities(posterM[1]).trim();
+      if (pUrl.startsWith('//')) pUrl = 'https:' + pUrl;
+      if (/^https?:\/\//i.test(pUrl)) posterAttr = ` poster="${toProxy(pUrl)}"`;
+    }
+    return `<video autoplay muted loop playsinline preload="metadata"${posterAttr} class="robin-reader-img">`;
+  });
+  h = h.replace(/<source\b([^>]*)>/gi, (_, attrs) => {
+    const srcM = attrs.match(/\bsrc="([^"]+)"/i);
+    if (!srcM) return '';
+    let sUrl = decodeEntities(srcM[1]).trim();
+    if (sUrl.startsWith('//')) sUrl = 'https:' + sUrl;
+    if (!/^https?:\/\//i.test(sUrl)) return '';
+    const typeM = attrs.match(/\btype="([^"]+)"/i);
+    const typeAttr = typeM ? ` type="${decodeEntities(typeM[1]).replace(/"/g, '')}"` : '';
+    return `<source src="${sUrl.replace(/"/g, '&quot;')}"${typeAttr} />`;
+  });
+
+  // Giu iframe YouTube/Vimeo an toan, bo iframe khac
+  h = h.replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, (tag) => {
+    const srcM = tag.match(/\bsrc="([^"]+)"/i);
+    if (!srcM) return '';
+    const src = decodeEntities(srcM[1]);
+    if (/youtube\.com\/embed|youtube-nocookie\.com\/embed|player\.vimeo\.com/i.test(src)) {
+      return `<div class="robin-reader-video"><iframe src="${src}" frameborder="0" allowfullscreen loading="lazy"></iframe></div>`;
+    }
+    return '';
+  });
+
+  // Lam sach link (mo tab moi, xoa javascript:)
+  h = h.replace(/<a\b[^>]*href="([^"]*)"[^>]*>/gi, (_, hrefRaw) => {
+    let href = decodeEntities(hrefRaw).trim();
+    if (/^javascript:/i.test(href)) return '<span>';
+    if (href.startsWith('/')) {
+      try { href = new URL(href, baseUrl).href; } catch (_) {}
+    }
+    return `<a href="${href.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer">`;
+  });
+
+  // Xoa event handlers inline & data-astro-* cho gon
+  h = h
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\sdata-astro-[a-z0-9-]+(?:="[^"]*")?/gi, '')
+    .replace(/\sstyle="[^"]*"/gi, '')
+    .replace(/<img\s+src="/gi, '<img onerror="this.style.display=\x27none\x27" src="');
+
+  return { html: h.trim(), images: collectedImages };
+}
+
+
+function classifyGameMod(name) {
+  const n = String(name || '').trim();
+  const low = n.toLowerCase();
+  if (/walkthrough|guide|hướng dẫn/.test(low)) {
+    return {
+      category: 'Hướng dẫn',
+      recommended: true,
+      priority: 10,
+      desc: 'Hướng dẫn chọn lựa chọn cốt truyện, giúp tránh bỏ lỡ cảnh ẩn và mở đúng ending mong muốn.'
+    };
+  }
+  if (/multi\s*mod|mod\s*pack|all[- ]?in[- ]?one|aio\s*mod|urm|universal/.test(low)) {
+    return {
+      category: 'Mod Tổng Hợp',
+      recommended: true,
+      priority: 10,
+      desc: 'Gói mod tổng hợp tiện lợi nhất (thường tích hợp sẵn Cheat tiền/chỉ số, gợi ý lựa chọn, mở Gallery và tuỳ chỉnh nhanh).'
+    };
+  }
+  if (/uncensor|decensor|de-?censor|mosaic/.test(low)) {
+    return {
+      category: 'Gỡ Che',
+      recommended: true,
+      priority: 10,
+      desc: 'Gỡ lớp che mờ/cắt xén để trải nghiệm đầy đủ hình ảnh gốc của game.'
+    };
+  }
+  if (/4k|high\s*fps|60\s*fps|upscale|hd\s*mod|realistic|remaster|graphic/.test(low)) {
+    return {
+      category: 'Đồ Họa / FPS',
+      recommended: true,
+      priority: 8,
+      desc: 'Nâng cấp độ phân giải ảnh/video sắc nét hơn (4K/HD) và tăng độ mượt chuyển động (60FPS).'
+    };
+  }
+  if (/music|sound|audio|voice|ost|bgm/.test(low)) {
+    return {
+      category: 'Âm Thanh / Nhạc',
+      recommended: true,
+      priority: 8,
+      desc: 'Khôi phục nhạc nền gốc hoặc bổ sung hiệu ứng âm thanh / lồng tiếng sống động hơn.'
+    };
+  }
+  if (/gallery|unlocker|unlock|replay|100%\s*save|save\s*game/.test(low)) {
+    return {
+      category: 'Mở Khóa Gallery',
+      recommended: true,
+      priority: 7,
+      desc: 'Mở khóa toàn bộ ảnh CG và cảnh trong Gallery để xem lại ngay mà không cần chơi lại từ đầu.'
+    };
+  }
+  if (/cheat|sandbox|console|money|stat/.test(low)) {
+    return {
+      category: 'Cheat / Tiện Ích',
+      recommended: false,
+      priority: 6,
+      desc: 'Hỗ trợ chỉnh nhanh tiền, chỉ số nhân vật hoặc bỏ qua các đoạn cày cuốc lặp lại.'
+    };
+  }
+  if (/compressed|lite|port|android/.test(low)) {
+    return {
+      category: 'Bản Nén / Port',
+      recommended: false,
+      priority: 5,
+      desc: 'Phiên bản nén nhẹ dung lượng hoặc bản port tối ưu cho máy yếu / điện thoại.'
+    };
+  }
+  return {
+    category: 'Mod Mở Rộng',
+    recommended: false,
+    priority: 4,
+    desc: 'Mod cộng đồng bổ sung nội dung, cốt truyện phụ hoặc tính năng mở rộng riêng cho tựa game này.'
+  };
+}
+
+function extractF95Mods(bodyHtml) {
+  const mods = [];
+  const seen = new Set();
+  const SKIP_RE = /^(fan\s*art|fan\s*sig|off\s*topic|banner|character\s*banner|character\s*intro|wallpaper|discord|patreon|subscribestar|itch\.io|steam|mega|mediafire|pixeldrain|gofile|datanodes|vikingfile|mixdrop|workupload|buzzheavier|italian|turkish|russian|german|chinese|spanish|french|polish|portuguese|korean|japanese|vietnamese|multi\s*lang)|\btranslation\b/i;
+  const MOD_KW_RE = /(mod|walkthrough|gallery|unlocker|unlock|cheat|4k|fps|music|voice|sound|uncensor|decensor|patch|save|pack|rebalance|overhaul|compressed)/i;
+
+  // Uu tien vung Extras: ... Translations: / cuoi bai
+  const extrasM = String(bodyHtml || '').match(/Extras\s*:?([\s\S]{0,4500}?)(?:Translations\s*:|This unofficial|<\/div>\s*<div class="js-selectToQuoteEnd"|$)/i);
+  const scanScopes = extrasM ? [extrasM[1], String(bodyHtml || '')] : [String(bodyHtml || '')];
+
+  for (let si = 0; si < scanScopes.length; si++) {
+    const scope = scanScopes[si];
+    const linkRe = /<a[^>]+href="(https?:\/\/f95zone\.to\/threads\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+    let m;
+    while ((m = linkRe.exec(scope)) !== null) {
+      const href = decodeEntities(m[1]).trim();
+      const rawName = stripHtml(m[2]).replace(/\*+$/g, '').trim();
+      if (!rawName || rawName.length < 3 || rawName.length > 80) continue;
+      if (SKIP_RE.test(rawName)) continue;
+      // Neu quet toan bai (si === 1) thi bat buoc phai co tu khoa Mod/Walkthrough/Patch...
+      if (si === 1 && !MOD_KW_RE.test(rawName)) continue;
+      const key = rawName.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const info = classifyGameMod(rawName);
+      mods.push({
+        name: rawName,
+        url: href,
+        category: info.category,
+        recommended: info.recommended,
+        priority: info.priority,
+        desc: info.desc
+      });
+    }
+  }
+  return mods.sort((a, b) => b.priority - a.priority).slice(0, 14);
+}
+
+function buildEngineModTips(title, tags, sourceKind) {
+  const joined = `${title || ''} ${(tags || []).join(' ')}`.toLowerCase();
+  const tips = [];
+  if (/ren'?py/.test(joined)) {
+    tips.push(
+      { name: "Universal Ren'Py Mod (URM)", category: 'Mod Tổng Hợp', recommended: true, desc: "Bật nhanh Walkthrough gợi ý lựa chọn, chỉnh biến/tiền, tua nhanh và mở khóa toàn bộ Gallery cho hầu hết game Ren'Py." },
+      { name: "Ren'Py Save Editor", category: 'Chỉnh Save', recommended: false, desc: 'Chỉnh sửa file save trực tiếp trên trình duyệt (tiền, điểm thân mật, chỉ số) mà không cần cài vào thư mục game.' }
+    );
+  } else if (/rpg\s*maker|rpgm/.test(joined)) {
+    tips.push(
+      { name: 'RPG Maker Cheat Menu / MTool', category: 'Cheat / Tiện Ích', recommended: true, desc: 'Hỗ trợ chỉnh vàng, kinh nghiệm, bất tử, tăng tốc di chuyển và dịch nhanh cho game làm bằng RPG Maker MV/MZ.' },
+      { name: 'Uncensor / Decensor Patch', category: 'Gỡ Che', recommended: true, desc: 'Nên kiểm tra bản vá gỡ che (nếu game gốc từ Nhật/DLsite có che mờ) để xem trọn vẹn hình ảnh.' }
+    );
+  } else if (/unity/.test(joined)) {
+    tips.push(
+      { name: 'BepInEx + XUnity / Uncensor', category: 'Mod Nền Tảng', recommended: true, desc: 'Bộ khung mod chuẩn cho game Unity 18+, hỗ trợ cài thêm mod camera, gỡ che và tối ưu hiệu năng.' }
+    );
+  } else if (/unreal|ue4|ue5/.test(joined)) {
+    tips.push(
+      { name: 'UE4SS / Universal Unreal Unlocker', category: 'Mod Nền Tảng', recommended: true, desc: 'Hỗ trợ mở khóa Free Camera, tinh chỉnh đồ họa và nạp mod pak cho game 18+ dùng Unreal Engine.' }
+    );
+  }
+
+  if (sourceKind === 'steam18') {
+    tips.unshift(
+      { name: 'R18 / Uncensor Patch (Steam)', category: 'Gỡ Che', recommended: true, desc: 'Nhiều game 18+ trên Steam bị cắt bớt nội dung gốc — nên tải bản Patch R18 miễn phí từ trang chủ nhà phát hành hoặc Steam Guides.' }
+    );
+    if (tips.length < 2) {
+      tips.push({ name: 'Steam Guides & 100% Save / Gallery', category: 'Hướng Dẫn', recommended: false, desc: 'Xem mục Guides trên Steam Community để lấy Walkthrough mở khóa đủ Ending và file Save 100% Gallery.' });
+    }
+  } else if (sourceKind === 'vndb') {
+    tips.unshift(
+      { name: '18+ Restoration / Uncensor Patch', category: 'Gỡ Che', recommended: true, desc: 'Bản vá khôi phục nội dung 18+ hoặc gỡ che cho Visual Novel (thường được cộng đồng cập nhật theo từng bản phát hành trên VNDB).' }
+    );
+    tips.push({ name: 'Walkthrough / Flowchart Route Guide', category: 'Hướng Dẫn', recommended: true, desc: 'Visual Novel nhiều nhánh nên dùng kèm bảng hướng dẫn lựa chọn (Route Guide) để không bỏ lỡ True Ending và CG ẩn.' });
+  } else if (sourceKind === 'dlsite') {
+    if (!tips.some((t) => t.category === 'Gỡ Che')) {
+      tips.unshift({ name: 'Mosaic Decensor / Uncensor Mod', category: 'Gỡ Che', recommended: true, desc: 'Game Nhật trên DLsite mặc định có lớp che mosaic — nên kiểm tra bản mod gỡ che từ cộng đồng nếu muốn xem ảnh gốc.' });
+    }
+    if (tips.length < 2) {
+      tips.push({ name: 'MTool / Save Unlocker', category: 'Mở Khóa Gallery', recommended: false, desc: 'Hỗ trợ mở nhanh toàn bộ Recollection / CG Gallery và dịch trực tiếp cho các game indie Nhật.' });
+    }
+  } else if (sourceKind === 'itch' && tips.length === 0) {
+    tips.push(
+      { name: 'Walkthrough & Save Editor', category: 'Hướng Dẫn', recommended: true, desc: 'Kiểm tra mục Devlog / Community trên Itch.io để lấy hướng dẫn chọn nhánh hoặc công cụ chỉnh save phù hợp engine.' }
+    );
+  }
+  return tips;
+}
+
+function bbcodeToHtml(text) {
+  let s = String(text || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  s = s
+    .replace(/\[url=([^\]]+)\]([\s\S]*?)\[\/url\]/gi, '<a href="$1" target="_blank" rel="noopener noreferrer">$2</a>')
+    .replace(/\[b\]([\s\S]*?)\[\/b\]/gi, '<strong>$1</strong>')
+    .replace(/\[i\]([\s\S]*?)\[\/i\]/gi, '<em>$1</em>')
+    .replace(/\[spoiler\]([\s\S]*?)\[\/spoiler\]/gi, '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">[Spoiler ẩn]</span>')
+    .replace(/\[\/?[a-z]+(?:=[^\]]+)?\]/gi, '');
+  return s.split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+}
+
+async function handleDetailRequest(url, env) {
+  const targetUrl = String(url.searchParams.get('url') || '').trim();
+  const appIdParam = String(url.searchParams.get('appid') || '').trim();
+  if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+    return Response.json({ error: 'Thiếu đường dẫn bài viết hợp lệ.' }, { status: 400 });
+  }
+
+  let parsedHost = '';
+  try {
+    parsedHost = new URL(targetUrl).hostname.toLowerCase();
+  } catch (_) {
+    return Response.json({ error: 'URL không hợp lệ.' }, { status: 400 });
+  }
+
+  // 1. STEAM APP DETAIL (ca SFW va 18+)
+  const steamM = targetUrl.match(/store\.steampowered\.com\/app\/(\d+)/i);
+  const steamAppId = appIdParam || (steamM ? steamM[1] : '');
+  if (steamAppId) {
+    try {
+      const r = await fetchWithTimeout(
+        `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(steamAppId)}&cc=VN&l=vietnamese`,
+        { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
+        8000
+      );
+      if (r && r.ok) {
+        const json = await r.json();
+        const entry = json && json[steamAppId];
+        if (entry && entry.success && entry.data) {
+          const d = entry.data;
+          let descRaw = d.detailed_description || d.about_the_game || d.short_description || '';
+          if (stripHtml(descRaw).length < 120) {
+            try {
+              const rEn = await fetchWithTimeout(
+                `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(steamAppId)}&cc=US&l=english`,
+                { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
+                4500
+              );
+              if (rEn && rEn.ok) {
+                const jEn = await rEn.json();
+                const dEn = jEn && jEn[steamAppId] && jEn[steamAppId].data;
+                if (dEn && (dEn.detailed_description || dEn.about_the_game)) {
+                  descRaw = dEn.detailed_description || dEn.about_the_game || descRaw;
+                }
+              }
+            } catch (_) {}
+          }
+          const cleaned = sanitizeReaderHtml(descRaw, targetUrl);
+          const shots = Array.isArray(d.screenshots)
+            ? d.screenshots.slice(0, 25).map((s) => toProxy(s.path_thumbnail || s.path_full)).filter(Boolean)
+            : [];
+          const priceStr = d.is_free
+            ? 'Miễn phí'
+            : (d.price_overview
+              ? `${d.price_overview.final_formatted}${d.price_overview.discount_percent > 0 ? ` (-${d.price_overview.discount_percent}%)` : ''}`
+              : 'Chưa công bố giá');
+          const genres = Array.isArray(d.genres) ? d.genres.map((g) => g.description).filter(Boolean) : [];
+          const devs = Array.isArray(d.developers) ? d.developers.join(', ') : '';
+          const pubs = Array.isArray(d.publishers) ? d.publishers.join(', ') : '';
+          const hasVi = /vietnamese|tiếng việt/i.test(d.supported_languages || '');
+          const pcMin = d.pc_requirements && d.pc_requirements.minimum ? sanitizeReaderHtml(d.pc_requirements.minimum, targetUrl).html : '';
+          const pcRec = d.pc_requirements && d.pc_requirements.recommended ? sanitizeReaderHtml(d.pc_requirements.recommended, targetUrl).html : '';
+
+          return Response.json({
+            kind: 'steam',
+            title: d.name || '',
+            cover: d.header_image ? toProxy(d.header_image) : '',
+            excerpt: stripHtml(d.short_description || ''),
+            author: devs || pubs || 'Steam Store',
+            date: (d.release_date && d.release_date.date) || '',
+            sourceUrl: targetUrl,
+            bodyHtml: cleaned.html,
+            images: shots,
+            meta: {
+              price: priceStr,
+              developers: devs,
+              publishers: pubs,
+              genres,
+              metacritic: d.metacritic ? d.metacritic.score : null,
+              hasVietnamese: hasVi,
+              pcMin,
+              pcRec,
+              mods: ((d.content_descriptors && Array.isArray(d.content_descriptors.ids) && (d.content_descriptors.ids.includes(3) || d.content_descriptors.ids.includes(4))) || /sexual|nudity|hentai|nsfw|adult/i.test(`${d.name || ''} ${genres.join(' ')} ${d.short_description || ''}`))
+                ? buildEngineModTips(d.name || '', genres, 'steam18')
+                : []
+            }
+          }, { headers: { 'Cache-Control': 'public, max-age=600' } });
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 2. VIETGAME.ASIA FULL ARTICLE READER
+  if (parsedHost.endsWith('vietgame.asia')) {
+    try {
+      const r = await fetchWithTimeout(targetUrl, {
+        headers: { 'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml' }
+      }, 8500);
+      if (r && r.ok) {
+        const html = await r.text();
+        const ogTitleM = html.match(/<meta[^>]+property="og:title"[^>]+content="([^"]+)"/i)
+          || html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+        const ogDescM = html.match(/<meta[^>]+property="og:description"[^>]+content="([^"]+)"/i);
+        const ogImgM = html.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i);
+        const timeM = html.match(/<time[^>]*datetime="([^"]+)"[^>]*>([\s\S]*?)<\/time>/i);
+        const authorM = html.match(/class="[^"]*article-header__bylines[^"]*"[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i)
+          || html.match(/<meta[^>]+name="author"[^>]+content="([^"]+)"/i);
+
+        // Vietgame.asia: giu ~60-65% noi dung chinh cua bai viet (khong cat qua 50%) + giu day du tat ca hinh anh minh hoa & trailer YouTube
+        const artM = html.match(/<article[^>]*class="[^"]*\barticle\b[^"]*"[^>]*>([\s\S]*?)<\/article>/i);
+        const artScope = artM ? artM[1] : html;
+        const bodyChunks = [...artScope.matchAll(/<div[^>]*class="[^"]*article-body[^"]*"[^>]*>([\s\S]*?)<\/div>(?=\s*(?:<div[^>]*class="[^"]*(?:ad-banner|article-body)|<section|<footer|<\/article))/gi)]
+          .map((x) => x[1]);
+        const cleanScope = (bodyChunks.length ? bodyChunks.join('\n') : artScope)
+          .replace(/<header[^>]*class="[^"]*article-header[^"]*"[^>]*>[\s\S]*?<\/header>/gi, '')
+          .replace(/<figure[^>]*class="[^"]*article-hero[^"]*"[^>]*>[\s\S]*?<\/figure>/gi, '')
+          .replace(/<div[^>]*class="[^"]*ad-banner[^"]*"[^>]*>[\s\S]*?<\/div>/gi, '')
+          .replace(/<aside[^>]*class="[^"]*ad-slot[^"]*"[^>]*>[\s\S]*?<\/aside>/gi, '')
+          .replace(/<section[^>]*class="[^"]*author-card[^"]*"[^>]*>[\s\S]*?<\/section>/gi, '');
+
+        const cleanedFull = sanitizeReaderHtml(cleanScope, targetUrl);
+        const coverRaw = ogImgM ? normVietgameImg(ogImgM[1]) : '';
+        const tags = [...artScope.matchAll(/<a[^>]+href="\/tag\/[^"]+"[^>]*>([\s\S]*?)<\/a>/gi)]
+          .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 10);
+
+        // Tach cac khoi block (p, h2, h3, figure, ul, ol, blockquote, video) de giu ~60-65% text nhung giu FULL toan bo anh & video
+        const blockRe = /<(p|h2|h3|figure|ul|ol|blockquote|div\s+class="robin-reader-video")\b[^>]*>[\s\S]*?<\/(?:p|h2|h3|figure|ul|ol|blockquote|div)>/gi;
+        const blocks = [...cleanedFull.html.matchAll(blockRe)].map((m) => m[0]);
+        const textBlocks = blocks.filter((b) => !/^<(?:figure|div\s+class="robin-reader-video")/i.test(b));
+        const totalTextChars = textBlocks.reduce((acc, b) => acc + stripHtml(b).length, 0);
+        const targetChars = Math.max(600, Math.round(totalTextChars * 0.65));
+
+        const keptBlocks = [];
+        let accChars = 0;
+        let trimmed = false;
+        for (const b of blocks) {
+          const isMedia = /^<(?:figure|div\s+class="robin-reader-video")/i.test(b);
+          if (isMedia) {
+            // Luon giu day du anh & video trong bai
+            keptBlocks.push(b);
+          } else if (!trimmed) {
+            keptBlocks.push(b);
+            accChars += stripHtml(b).length;
+            if (accChars >= targetChars && textBlocks.length >= 4) {
+              trimmed = true;
+            }
+          }
+        }
+        const previewHtml = keptBlocks.length ? keptBlocks.join('\n') : cleanedFull.html;
+
+        const wordCount = stripHtml(cleanScope).split(/\s+/).filter(Boolean).length;
+        const readMinutes = Math.max(1, Math.round(wordCount / 220));
+
+        return Response.json({
+          kind: 'vietgame_preview',
+          sourceLabel: 'Vietgame.asia',
+          title: cleanVietgameTitle(stripHtml(ogTitleM ? ogTitleM[1] : '')),
+          cover: coverRaw ? toProxy(coverRaw) : '',
+          excerpt: ogDescM ? decodeEntities(ogDescM[1]) : '',
+          author: authorM ? stripHtml(authorM[1]) : 'Vietgame.asia',
+          date: timeM ? (stripHtml(timeM[2]) || fmtDateVi(timeM[1])) : '',
+          sourceUrl: targetUrl,
+          bodyHtml: previewHtml,
+          images: cleanedFull.images.slice(0, 20),
+          meta: {
+            tags,
+            readMinutes,
+            photoCount: cleanedFull.images.length,
+            isTrimmed: trimmed
+          }
+        }, { headers: { 'Cache-Control': 'public, max-age=600' } });
+      }
+    } catch (_) {}
+  }
+
+  // 3. VNDB DETAIL (v12345)
+  const vndbM = targetUrl.match(/vndb\.org\/(v\d+)/i);
+  if (vndbM) {
+    try {
+      const r = await fetchWithTimeout('https://api.vndb.org/kana/vn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
+        body: JSON.stringify({
+          filters: ['id', '=', vndbM[1]],
+          fields: 'id,title,alttitle,released,rating,votecount,length_minutes,image.url,image.thumbnail,screenshots.thumbnail,screenshots.url,developers.name,description,tags.name'
+        })
+      }, 5000);
+      if (r && r.ok) {
+        const d = await r.json();
+        const vn = d && Array.isArray(d.results) && d.results[0];
+        if (vn) {
+          const devs = Array.isArray(vn.developers) ? vn.developers.map((x) => x.name).filter(Boolean).join(', ') : 'VNDB';
+          const shots = Array.isArray(vn.screenshots) ? vn.screenshots.slice(0, 18).map((s) => toProxy(s.thumbnail || s.url)).filter(Boolean) : [];
+          const tags = Array.isArray(vn.tags) ? vn.tags.slice(0, 20).map((t) => t.name).filter(Boolean) : [];
+          const star5 = vn.rating ? Math.min(5, Math.round((Number(vn.rating) / 20) * 10) / 10) : null;
+          return Response.json({
+            kind: 'vndb',
+            title: vn.title || '',
+            cover: (vn.image && vn.image.url) ? toProxy(vn.image.url) : '',
+            excerpt: vn.alttitle ? `Tên gốc: ${vn.alttitle}` : '',
+            author: devs,
+            date: fmtDateVi(vn.released),
+            sourceUrl: targetUrl,
+            bodyHtml: bbcodeToHtml(vn.description || 'Chưa có mô tả chi tiết trên VNDB.'),
+            images: shots,
+            meta: {
+              developers: devs,
+              genres: tags,
+              ratingText: star5 ? `★ ${star5.toFixed(1)}/5 (${vn.votecount || 0} votes)` : '',
+              lengthHours: vn.length_minutes ? `~${Math.round(vn.length_minutes / 60)} giờ chơi` : '',
+              mods: buildEngineModTips(vn.title || '', tags, 'vndb')
+            }
+          }, { headers: { 'Cache-Control': 'public, max-age=600' } });
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 4. GAME CATALOG DETAIL CHO F95ZONE, DLSITE R18, ITCH.IO 18+ (Day du mo ta, tags & toi da 15 anh screenshots)
+  try {
+    const hdrs = { 'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml' };
+    if (parsedHost.includes('f95zone.to') && env && env.F95_COOKIE) {
+      const ck = String(env.F95_COOKIE).trim();
+      hdrs.Cookie = ck.includes('=') ? ck : `xf_user=${ck}`;
+    } else if (parsedHost.includes('dlsite.com')) {
+      hdrs.Cookie = 'adultchecked=1; locale=en_US';
+    }
+    const r = await fetchWithTimeout(targetUrl, { headers: hdrs }, 8500);
+    if (r && r.ok) {
+      const html = await r.text();
+      const ogTitleM = html.match(/<meta[^>]+property="og:title"[^>]+content="([^"]+)"/i)
+        || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      const ogDescM = html.match(/<meta[^>]+property="og:description"[^>]+content="([^"]+)"/i)
+        || html.match(/<meta[^>]+name="description"[^>]+content="([^"]+)"/i);
+      const ogImgM = html.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i);
+
+      let bodyRaw = '';
+      let extraShots = [];
+      let tags = [];
+      let devName = parsedHost.replace(/^www\./, '');
+      let priceStr = '';
+      let modsList = [];
+
+      if (parsedHost.includes('f95zone.to')) {
+        // Lay toan bo bai gioi thieu dau tien trong thread F95Zone (khong bi cat som boi </div> con)
+        const firstArtM = html.match(/<article[^>]*class="[^"]*message-body[^"]*"[^>]*>([\s\S]*?)<\/article>/i);
+        const artHtml = firstArtM ? firstArtM[1] : html;
+        const bbM = artHtml.match(/<div class="bbWrapper">([\s\S]*?)(?:<div class="js-selectToQuoteEnd">|<\/article>|$)/i);
+        if (bbM) bodyRaw = bbM[1];
+        // Thu thap tat ca anh attachments HD tu F95Zone (ca src, data-src, href)
+        const shotSet = new Set();
+        for (const am of (bodyRaw || artHtml).matchAll(/https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"'\s<>)]+\.(?:jpg|jpeg|png|webp)/gi)) {
+          const full = normF95Url(am[0]);
+          if (full && !/avatar|icon|logo|smilie|emoji/i.test(full)) shotSet.add(toProxy(full));
+        }
+        extraShots = [...shotSet].slice(0, 25);
+        tags = [...html.matchAll(/<a[^>]+class="[^"]*tagItem[^"]*"[^>]*>([\s\S]*?)<\/a>/gi)]
+          .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 20);
+        const devM = (bodyRaw || '').match(/Developer\s*:?\s*<\/b>\s*([^<\n]{2,60})/i)
+          || (bodyRaw || '').match(/Developer\s*:\s*([^<\n]{2,60})/i);
+        if (devM) devName = stripHtml(devM[1]);
+        modsList = extractF95Mods(bodyRaw || artHtml);
+      } else if (parsedHost.includes('dlsite.com')) {
+        const dlM = html.match(/<div[^>]+class="[^"]*work_parts_container[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<!--/i)
+          || html.match(/<div[^>]+itemprop="description"[^>]*>([\s\S]*?)<\/div>/i);
+        if (dlM) bodyRaw = dlM[1];
+        const shotSet = new Set();
+        for (const sm of html.matchAll(/(?:https?:)?\/\/img\.dlsite\.jp\/modpub\/images2\/work\/[^"'\s<>]+_img_(?:main|smp\d+)\.(?:jpg|jpeg|png|webp)/gi)) {
+          const u = sm[0].startsWith('//') ? 'https:' + sm[0] : sm[0];
+          shotSet.add(toProxy(u));
+        }
+        extraShots = [...shotSet].slice(0, 25);
+        const makerM = html.match(/<span[^>]+class="[^"]*maker_name[^"]*"[^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i);
+        if (makerM) devName = stripHtml(makerM[1]);
+        tags = [...html.matchAll(/<div[^>]+class="[^"]*main_genre[^"]*"[^>]*>([\s\S]*?)<\/div>/gi)]
+          .flatMap((x) => [...x[1].matchAll(/<a[^>]*>([\s\S]*?)<\/a>/gi)].map((a) => stripHtml(a[1])))
+          .filter(Boolean).slice(0, 20);
+        const priceM = html.match(/<strong[^>]+class="[^"]*price[^"]*"[^>]*>([\s\S]*?)<\/strong>/i);
+        if (priceM) priceStr = stripHtml(priceM[1]);
+      } else if (parsedHost.includes('itch.io')) {
+        const itM = html.match(/<div[^>]+class="[^"]*formatted_description[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+        if (itM) bodyRaw = itM[1];
+        const shotSet = new Set();
+        for (const sm of html.matchAll(/https?:\/\/img\.itch\.zone\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/gi)) {
+          if (!/315x250|favicon|avatar/i.test(sm[0])) shotSet.add(toProxy(sm[0]));
+        }
+        extraShots = [...shotSet].slice(0, 25);
+        const authM = html.match(/<td>Author<\/td>\s*<td><a[^>]*>([\s\S]*?)<\/a>/i);
+        if (authM) devName = stripHtml(authM[1]);
+        tags = [...html.matchAll(/<a[^>]+href="https?:\/\/itch\.io\/games\/tag-[^"]+"[^>]*>([\s\S]*?)<\/a>/gi)]
+          .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 20);
+      }
+
+      const cleaned = bodyRaw ? sanitizeReaderHtml(bodyRaw, targetUrl) : { html: '', images: [] };
+      const allShots = [...new Set([...extraShots, ...cleaned.images])].slice(0, 25);
+      const rawOgImg = ogImgM ? decodeEntities(ogImgM[1]) : '';
+      // Khong lay logo mac dinh cua dien dan (vd logo F95Zone) de de len anh game that
+      const isGenericLogo = !rawOgImg || /\/assets\/logo|f95.*logo|site-logo|default[-_]?og|favicon/i.test(rawOgImg);
+      const safeCover = !isGenericLogo
+        ? toProxy(rawOgImg.startsWith('//') ? 'https:' + rawOgImg : rawOgImg)
+        : (allShots[0] || '');
+      return Response.json({
+        kind: 'game_catalog',
+        sourceLabel: parsedHost.replace(/^www\./, ''),
+        title: stripHtml(ogTitleM ? ogTitleM[1] : ''),
+        cover: safeCover,
+        excerpt: ogDescM ? decodeEntities(ogDescM[1]) : '',
+        author: devName,
+        date: '',
+        sourceUrl: targetUrl,
+        bodyHtml: cleaned.html || (ogDescM ? `<p>${decodeEntities(ogDescM[1])}</p>` : ''),
+        images: allShots,
+        meta: {
+          developers: devName,
+          genres: tags,
+          price: priceStr,
+          mods: modsList.length ? modsList : buildEngineModTips(stripHtml(ogTitleM ? ogTitleM[1] : ''), tags, parsedHost.includes('dlsite.com') ? 'dlsite' : (parsedHost.includes('itch.io') ? 'itch' : 'f95'))
+        }
+      }, { headers: { 'Cache-Control': 'public, max-age=300' } });
+    }
+  } catch (_) {}
+
+  return Response.json({ error: 'Không thể tải nội dung chi tiết từ nguồn này, bạn có thể bấm nút Xem trang gốc.' }, { status: 502 });
+}
+
+export async function onRequestGet({ request, env }) {
+  const url = new URL(request.url);
+  const bypassCache = url.searchParams.has('t');
+  const cache = (typeof caches !== 'undefined' && caches.default) ? caches.default : null;
+  const cacheKey = new Request(url.toString(), { method: 'GET' });
+  if (cache && !bypassCache) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) return hit;
+    } catch (_) {}
+  }
+
+  if (url.searchParams.get('detail') === '1') {
+    const resp = await handleDetailRequest(url, env);
+    if (cache && resp && resp.ok) {
+      try { await cache.put(cacheKey, resp.clone()); } catch (_) {}
+    }
+    return resp;
+  }
+
+  const mode = (url.searchParams.get('mode') || 'sfw').toLowerCase() === 'nsfw' ? 'nsfw' : 'sfw';
+  const page = Math.max(1, Math.min(20, parseInt(url.searchParams.get('page') || '1', 10) || 1));
+  const items = [];
+
+  if (mode === 'sfw') {
+    const tasks = [];
+
+    // 1. VIETGAME.ASIA — Chon loc tin hay & bo ich (feed.xml + Danh Gia + Gioi Thieu + Huong Dan + Lich Phat Hanh)
+    tasks.push((async () => {
+      const vgMap = new Map();
+      const minTs = Date.now() - 365 * 24 * 60 * 60 * 1000; // Chi lay bai trong vong 1 nam gan nhat
+      const addVg = (item) => {
+        if (!item || !item.url || !item.title) return;
+        if (item.ts && item.ts < minTs) return;
+        const normUrl = item.url.replace(/\/+$/, '').toLowerCase();
+        if (!vgMap.has(normUrl)) vgMap.set(normUrl, item);
+      };
+
+      const vgSubTasks = page === 1 ? [
+        // 1a. RSS chinh thuc moi cua Vietgame.asia (/feed.xml)
+        (async () => {
+          try {
+            const r = await fetchWithTimeout('https://vietgame.asia/feed.xml', {
+              headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
+            }, 5000);
+            if (!r || !r.ok) return;
+            const xml = await r.text();
+            const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+            let m;
+            while ((m = itemRe.exec(xml)) !== null) {
+              const block = m[1];
+              const getTag = (tag) => {
+                const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+                return tm ? tm[1] : '';
+              };
+              const rawTitle = stripHtml(getTag('title'));
+              const link = stripHtml(getTag('link'));
+              if (!rawTitle || !link) continue;
+              if (VG_EXCLUDE_RE.test(link) || VG_EXCLUDE_RE.test(rawTitle)) continue;
+              const pubDate = getTag('pubDate');
+              const descRaw = getTag('description');
+              const mediaM = block.match(/<media:content[^>]+url="([^"]+)"/i)
+                || block.match(/<enclosure[^>]+url="([^"]+)"/i);
+              const coverRaw = mediaM ? normVietgameImg(mediaM[1]) : '';
+              const cls = classifyVietgame(rawTitle, link, '');
+              const excerpt = stripHtml(descRaw).slice(0, 230);
+              addVg({
+                id: hashId('vg', link),
+                title: cleanVietgameTitle(rawTitle),
+                url: link,
+                cover: coverRaw ? toProxy(coverRaw) : '',
+                date: fmtDateVi(pubDate),
+                ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
+                excerpt: excerpt || 'Tin game PC/Console chọn lọc từ Vietgame.asia.',
+                source: cls.source,
+                catKey: 'vietgame',
+                badge: cls.badge,
+                isNsfw: false,
+                isGameRelease: false
+              });
+            }
+          } catch (_) {}
+        })(),
+        // 1b. Cac chuyen muc cap nhat lien tuc cua Vietgame.asia (bo chuyen muc cu tu 2020)
+        ...[
+          { url: 'https://vietgame.asia/tin-game/', label: 'Tin Game' },
+          { url: 'https://vietgame.asia/danh-gia-game/', label: 'Đánh Giá Game' },
+          { url: 'https://vietgame.asia/lich-phat-hanh-game/', label: 'Lịch Phát Hành Game' }
+        ].map((sec) => (async () => {
+          try {
+            const r = await fetchWithTimeout(sec.url, {
+              headers: { 'User-Agent': UA, 'Accept': 'text/html' }
+            }, 5000);
+            if (!r || !r.ok) return;
+            const html = await r.text();
+            const parsed = parseVietgameCardsFromHtml(html, sec.label);
+            for (const it of parsed.slice(0, 8)) addVg(it);
+          } catch (_) {}
+        })())
+      ] : [
+        // Trang 2+: keo bai cu hon theo tung chuyen muc cua Vietgame.asia
+        ...[
+          { url: `https://vietgame.asia/tin-game/page/${page}/`, label: 'Tin Game', take: 22 },
+          { url: `https://vietgame.asia/danh-gia-game/page/${page}/`, label: 'Đánh Giá Game', take: 10 }
+        ].map((sec) => (async () => {
+          try {
+            const r = await fetchWithTimeout(sec.url, {
+              headers: { 'User-Agent': UA, 'Accept': 'text/html' }
+            }, 5000);
+            if (!r || !r.ok) return;
+            const html = await r.text();
+            const parsed = parseVietgameCardsFromHtml(html, sec.label);
+            for (const it of parsed.slice(0, sec.take)) addVg(it);
+          } catch (_) {}
+        })())
+      ];
+
+      await Promise.allSettled(vgSubTasks);
+      const sortedVg = [...vgMap.values()]
+        .map((it) => {
+          const hs = calcVietgameHotScore(it);
+          const isHot = page === 1 && hs >= 115;
+          return { ...it, hotScore: hs, badge: isHot && it.badge === 'Tin Game' ? '🔥 Tin Hot' : it.badge };
+        })
+        .sort((a, b) => (page === 1 ? (b.hotScore - a.hotScore) : ((b.ts || 0) - (a.ts || 0))))
+        .slice(0, 32);
+      items.push(...sortedVg);
+    })());
+
+    // 2. STEAM MOI & SAP RA MAT — Chon loc game noi bat, bo DLC/rac/18+
+    tasks.push((async () => {
+      const seenIds = new Set();
+      const steamItems = [];
+      const NSFW_NAME_RE = /\b(hentai|sex|porn|xxx|eroge|nude|nsfw|milf|futanari|waifu strip|succubus|fetish)\b/i;
+      const DLC_SKIP_RE = /(\b(dlc|soundtrack|ost|artbook|season pass|expansion|starter pack|supporter pack|cosmetic pack|upgrade pack)\b| - .*expansion$)/i;
+
+      const steamTasks = [
+        // 2a. Steam Featured Categories (chi lay o trang 1)
+        ...(page === 1 ? [(async () => {
+          try {
+            const r = await fetchWithTimeout('https://store.steampowered.com/api/featuredcategories/?cc=VN&l=vietnamese', {
+              headers: { 'User-Agent': UA, 'Accept': 'application/json' }
+            }, 4500);
+            if (!r || !r.ok) return;
+            const d = await r.json();
+            const buckets = [
+              { list: (d && d.top_sellers && d.top_sellers.items) || [], label: 'Đang bán chạy & Trending trên Steam VN', badge: '🔥 Trending', rank: 1 },
+              { list: (d && d.coming_soon && d.coming_soon.items) || [], label: 'Sắp ra mắt được mong chờ trên Steam', badge: 'Sắp ra mắt', rank: 2 },
+              { list: (d && d.new_releases && d.new_releases.items) || [], label: 'Mới phát hành nổi bật trên Steam', badge: 'Mới ra mắt', rank: 3 }
+            ];
+            for (const bk of buckets) {
+              for (const g of bk.list.slice(0, 10)) {
+                if (!g || !g.id || !g.name || seenIds.has(String(g.id))) continue;
+                if (NSFW_NAME_RE.test(g.name) || DLC_SKIP_RE.test(g.name)) continue;
+                seenIds.add(String(g.id));
+                const cover = g.large_capsule_image || g.header_image || `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${g.id}/header.jpg`;
+                const priceStr = g.final_price > 0
+                  ? `${Math.round(g.final_price / 100).toLocaleString('vi-VN')}₫${g.discount_percent > 0 ? ` (-${g.discount_percent}%)` : ''}`
+                  : (g.discounted ? 'Đang giảm giá' : 'Miễn phí / Chưa công bố giá');
+                steamItems.push({
+                  id: 'steam-' + g.id,
+                  appId: String(g.id),
+                  title: g.name,
+                  gameTitle: g.name,
+                  url: `https://store.steampowered.com/app/${g.id}/`,
+                  cover: toProxy(cover),
+                  date: bk.badge,
+                  ts: Date.now() - (bk.rank * 100000 + steamItems.length * 1000),
+                  excerpt: `${bk.label} · Giá Steam VN: ${priceStr}. Hỗ trợ PC (Windows${g.mac_available ? '/Mac' : ''}${g.linux_available ? '/Linux' : ''}).`,
+                  source: 'Steam Mới',
+                  catKey: 'steam_new',
+                  badge: g.discount_percent > 0 ? `${bk.badge} -${g.discount_percent}%` : bk.badge,
+                  isNsfw: false,
+                  isGameRelease: true
+                });
+              }
+            }
+          } catch (_) {}
+        })()] : []),
+        // 2b. Steam Popular New Releases (phan trang start=(page-1)*25, chi game chinh category1=998)
+        (async () => {
+          try {
+            const steamStart = (page - 1) * 25;
+            const r = await fetchWithTimeout(
+              `https://store.steampowered.com/search/results/?query&start=${steamStart}&count=25&dynamic_data=&sort_by=Released_DESC${page === 1 ? '&filter=popularnew' : ''}&category1=998&infinite=1&cc=VN&l=vietnamese`,
+              { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
+              4500
+            );
+            if (!r || !r.ok) return;
+            const d = await r.json();
+            const htmlStr = (d && d.results_html) || '';
+            const blockRe = /<a[^>]+data-ds-appid="(\d+)(?:,\d+)*"[^>]*>[\s\S]*?<\/a>/gi;
+            let m;
+            let idx = 0;
+            while ((m = blockRe.exec(htmlStr)) !== null && idx < 18) {
+              const aid = m[1];
+              if (seenIds.has(aid)) continue;
+              const block = m[0];
+              const tm = block.match(/<span class="title">([\s\S]*?)<\/span>/i);
+              if (!tm) continue;
+              const tName = stripHtml(tm[1]);
+              if (!tName || NSFW_NAME_RE.test(tName)) continue;
+              const revM = block.match(/data-tooltip-html="([^"]+)"/i);
+              const pctM = revM && revM[1].match(/(\d+)%/);
+              const pct = pctM ? Number(pctM[1]) : 0;
+              // Chon loc game chat luong: neu da co review thi bo game < 65% tich cuc
+              if (pct > 0 && pct < 65) continue;
+              const rm = block.match(/<div class="col search_released[^>]*>([\s\S]*?)<\/div>/i);
+              const relRaw = rm ? stripHtml(rm[1]) : 'Mới ra mắt';
+              const priceM = block.match(/<div class="discount_final_price">([\s\S]*?)<\/div>/i);
+              const priceTxt = priceM ? stripHtml(priceM[1]) : '';
+              const imgTagM = block.match(/<img[^>]+src="([^"]+)"/i);
+              const steamCover = imgTagM
+                ? decodeEntities(imgTagM[1]).replace(/capsule_sm_120(?:_alt_assets_\d+)?/i, 'header').replace(/\?.*$/, '')
+                : `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${aid}/header.jpg`;
+              seenIds.add(aid);
+              steamItems.push({
+                id: 'steam-' + aid,
+                appId: aid,
+                title: tName,
+                gameTitle: tName,
+                url: `https://store.steampowered.com/app/${aid}/`,
+                cover: toProxy(steamCover),
+                date: relRaw || 'Mới ra mắt',
+                ts: Date.now() - (400000 + idx * 1000),
+                excerpt: `Game PC mới nổi bật trên Steam${pct ? ` · ${pct}% đánh giá tích cực` : ''}${priceTxt ? ` · ${priceTxt}` : ''}. Bấm để xem chi tiết, ảnh & cấu hình ngay trên web.`,
+                source: 'Steam Mới',
+                catKey: 'steam_new',
+                badge: pct ? `${pct}% Tích cực` : 'Mới nổi bật',
+                isNsfw: false,
+                isGameRelease: true
+              });
+              idx++;
+            }
+          } catch (_) {}
+        })()
+      ];
+
+      await Promise.allSettled(steamTasks);
+      items.push(...steamItems.slice(0, 32));
+    })());
+
+    await Promise.allSettled(tasks);
+  } else {
+    // MODE = NSFW (Khu 18+ rieng biet: F95Zone + VNDB 18+ + DLsite R18 + Steam 18+ + Itch.io 18+)
+    const tasks = [];
+
+    // 1. F95Zone Live Latest Updated 18+ Games
+    if (env && env.F95_COOKIE) {
+      tasks.push((async () => {
+        try {
+          const cookieVal = String(env.F95_COOKIE).includes('=') ? String(env.F95_COOKIE).trim() : `xf_user=${String(env.F95_COOKIE).trim()}`;
+          const r = await fetchWithTimeout(`https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&sort=date&rows=28&page=${page}`, {
+            headers: {
+              'User-Agent': UA,
+              'Accept': 'application/json',
+              'Referer': 'https://f95zone.to/sam/latest_alpha/',
+              'Cookie': cookieVal
+            }
+          }, 5000);
+          if (!r || !r.ok) return;
+          const d = await r.json();
+          const rows = (d && d.msg && Array.isArray(d.msg.data)) ? d.msg.data : [];
+          // Giu dung thu tu moi cap nhat giam dan (sort=date)
+          for (let fi = 0; fi < Math.min(rows.length, 24); fi++) {
+            const g = rows[fi];
+            if (!g || !g.title) continue;
+            const cover = normF95Url(g.cover || '');
+            const rating = Number(g.rating) ? Math.min(5, Math.round(Number(g.rating) * 10) / 10) : 0;
+            const likes = Number(g.likes) || 0;
+            const ver = g.version ? String(g.version).trim() : '';
+            const dev = g.creator ? String(g.creator).trim() : 'F95Zone Dev';
+            const isHotF95 = likes >= 400 || rating >= 4.2;
+            items.push({
+              id: 'f95-' + (g.thread_id || hashId('f', g.title)),
+              title: ver ? `${g.title} (${ver})` : g.title,
+              gameTitle: g.title,
+              url: g.thread_id ? `https://f95zone.to/threads/${g.thread_id}/` : 'https://f95zone.to/sam/latest_alpha/',
+              cover: cover ? toProxy(cover, true) : '',
+              date: g.date ? String(g.date).trim() : 'Mới cập nhật',
+              ts: parseFlexibleDateMs(g.ts || g.date) || (Date.now() - (page * 100 + fi) * 60000),
+              excerpt: `Phát triển bởi ${dev}${ver ? ` · Bản mới: ${ver}` : ''}${rating ? ` · ★ ${rating.toFixed(1)}/5 F95` : ''}${likes ? ` · ${likes.toLocaleString('en-US')} lượt thích` : ''}.`,
+              source: 'F95Zone Live',
+              catKey: 'f95_new',
+              badge: isHotF95 ? `🔥 ${ver || 'Hot'}` : (ver || 'Mới cập nhật'),
+              isNsfw: true,
+              isGameRelease: true
+            });
+          }
+        } catch (_) {}
+      })());
+    }
+
+    // 2. VNDB Live 18+ Releases
+    tasks.push((async () => {
+      try {
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const r = await fetchWithTimeout('https://api.vndb.org/kana/vn', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
+          body: JSON.stringify({
+            filters: ['and', ['released', '<=', todayIso], ['released', '>=', '2025-01-01'], ['votecount', '>=', 8]],
+            fields: 'id,title,released,rating,votecount,image.url,image.sexual,developers.name,description',
+            sort: 'released',
+            reverse: true,
+            page,
+            results: 35
+          })
+        }, 4500);
+        if (!r || !r.ok) return;
+        const d = await r.json();
+        const rows = (d && Array.isArray(d.results)) ? d.results : [];
+        let cnt = 0;
+        for (const vn of rows) {
+          if (!vn || !vn.title) continue;
+          if (!vn.image || Number(vn.image.sexual) < 0.5) continue;
+          const dev = (Array.isArray(vn.developers) && vn.developers.length) ? vn.developers.map((x) => x.name).filter(Boolean).slice(0, 2).join(', ') : 'VNDB 18+';
+          const star5 = vn.rating ? Math.min(5, Math.round((Number(vn.rating) / 20) * 10) / 10) : 0;
+          const cleanDesc = String(vn.description || '').replace(/\[\/?[a-z]+(?:=[^\]]+)?\]/gi, '').replace(/\s+/g, ' ').trim();
+          items.push({
+            id: 'vndb-nsfw-' + vn.id,
+            title: vn.title,
+            gameTitle: vn.title,
+            url: `https://vndb.org/${vn.id}`,
+            cover: (vn.image && vn.image.url) ? toProxy(vn.image.url) : '',
+            date: fmtDateVi(vn.released),
+            ts: vn.released ? (new Date(vn.released).getTime() || 0) : 0,
+            excerpt: `Visual Novel 18+ mới phát hành bởi ${dev}${star5 ? ` · ★ ${star5.toFixed(1)}/5 VNDB` : ''}. ${cleanDesc.slice(0, 140)}`,
+            source: 'VNDB 18+',
+            catKey: 'vndb_18',
+            badge: star5 ? `★ ${star5.toFixed(1)}/5 VNDB` : 'VN 18+ Mới',
+            isNsfw: true,
+            isGameRelease: true
+          });
+          cnt++;
+          if (cnt >= 18) break;
+        }
+      } catch (_) {}
+    })());
+
+    // 3. DLsite R18 (RSS trang 1 + phan trang HTML cho page >= 2)
+    tasks.push((async () => {
+      try {
+        let added = 0;
+        if (page === 1) {
+          const dlFeeds = [
+            'https://www.dlsite.com/maniax/new/=/rss',
+            'https://www.dlsite.com/ecchi-eng/new/=/rss'
+          ];
+          let xml = '';
+          for (const fUrl of dlFeeds) {
+            const r = await fetchWithTimeout(fUrl, {
+              headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
+            }, 4000).catch(() => null);
+            if (r && r.ok) {
+              const txt = await r.text();
+              if (txt && txt.includes('<item')) { xml = txt; break; }
+            }
+          }
+          if (xml) {
+            const itemRe = /<item[^>]*>([\s\S]*?)<\/item>/gi;
+            let m;
+            while ((m = itemRe.exec(xml)) !== null && added < 20) {
+              const block = m[1];
+              const getTag = (tag) => {
+                const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+                return tm ? tm[1] : '';
+              };
+              const title = stripHtml(getTag('title'));
+              const link = stripHtml(getTag('link'));
+              if (!title || !link) continue;
+              const pubDate = getTag('dc:date') || getTag('pubDate');
+              const descRaw = getTag('description') || getTag('content:encoded');
+              let cover = '';
+              const imgM = descRaw.match(/<img[^>]+src="([^"]+)"/i) || block.match(/https?:\/\/img\.dlsite\.jp\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)/i);
+              if (imgM) cover = imgM[1] || imgM[0];
+              if (cover.startsWith('//')) cover = 'https:' + cover;
+              const cleanTitle = title.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || title;
+              items.push({
+                id: hashId('dlsite', link),
+                title,
+                gameTitle: cleanTitle,
+                url: link,
+                cover: cover ? toProxy(cover) : '',
+                date: fmtDateVi(pubDate) || 'Mới phát hành',
+                ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
+                excerpt: stripHtml(descRaw).slice(0, 180) || 'Tựa game Doujin / RPG Maker / Unity 18+ mới phát hành trên DLsite R18.',
+                source: 'DLsite R18',
+                catKey: 'dlsite_18',
+                badge: 'DLsite Mới',
+                isNsfw: true,
+                isGameRelease: true
+              });
+              added++;
+            }
+          }
+        }
+        if (added === 0) {
+          // Phan trang HTML DLsite Maniax cho page >= 2 (va fallback cho page 1)
+          const pageUrls = page === 1
+            ? ['https://www.dlsite.com/maniax/new']
+            : [
+                `https://www.dlsite.com/maniax/fsr/=/order/release_d/page/${page}/per_page/30`,
+                `https://www.dlsite.com/maniax/works/type/=/work_type_category/game/order/release_d/page/${page}`
+              ];
+          for (const pUrl of pageUrls) {
+            const r = await fetchWithTimeout(pUrl, {
+              headers: { 'User-Agent': UA, 'Accept': 'text/html', 'Cookie': 'adultchecked=1; locale=en-us' }
+            }, 4500).catch(() => null);
+            if (!r || !r.ok) continue;
+            const html = await r.text();
+            const cardRe = /<a[^>]+href="(https?:\/\/www\.dlsite\.com\/maniax\/work\/=\/product_id\/(RJ\d+)\.html)"[^>]*>([\s\S]*?)<\/a>/gi;
+            const seenRj = new Set();
+            let m;
+            while ((m = cardRe.exec(html)) !== null && added < 24) {
+              const link = m[1];
+              const rj = m[2];
+              const title = stripHtml(m[3]).trim();
+              if (!title || title.length < 2 || seenRj.has(rj)) continue;
+              seenRj.add(rj);
+              const num = Number(rj.slice(2));
+              const bucket = Math.ceil(num / 1000) * 1000;
+              const bucketStr = 'RJ' + String(bucket).padStart(rj.length - 2, '0');
+              const cover = `https://img.dlsite.jp/modpub/images2/work/doujin/${bucketStr}/${rj}_img_main.jpg`;
+              items.push({
+                id: 'dlsite-' + rj,
+                title,
+                gameTitle: title,
+                url: link,
+                cover: toProxy(cover),
+                date: page > 1 ? `Trang ${page}` : 'Mới phát hành',
+                ts: Date.now() - (page * 100 + added) * 2000,
+                excerpt: `Mã ${rj} · Tựa game Doujin / RPG Maker / Unity 18+ trên DLsite R18.`,
+                source: 'DLsite R18',
+                catKey: 'dlsite_18',
+                badge: rj,
+                isNsfw: true,
+                isGameRelease: true
+              });
+              added++;
+            }
+            if (added > 0) break;
+          }
+        }
+      } catch (_) {}
+    })());
+
+    // 4. Steam 18+ (New Releases loc tag 12095)
+    tasks.push((async () => {
+      try {
+        const r = await fetchWithTimeout(
+          `https://store.steampowered.com/search/results/?query&start=${(page - 1) * 24}&count=24&dynamic_data=&sort_by=Released_DESC&category1=998&tags=12095&infinite=1&cc=VN&l=vietnamese`,
+          { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
+          4500
+        );
+        if (!r || !r.ok) return;
+        const d = await r.json();
+        const htmlStr = (d && d.results_html) || '';
+        const blockRe = /<a[^>]+data-ds-appid="(\d+)(?:,\d+)*"[^>]*>[\s\S]*?<\/a>/gi;
+        let m;
+        let cnt = 0;
+        while ((m = blockRe.exec(htmlStr)) !== null && cnt < 18) {
+          const aid = m[1];
+          const block = m[0];
+          const tm = block.match(/<span class="title">([\s\S]*?)<\/span>/i);
+          if (!tm) continue;
+          const tName = stripHtml(tm[1]);
+          if (!tName) continue;
+          const rm = block.match(/<div class="col search_released[^>]*>([\s\S]*?)<\/div>/i);
+          const relRaw = rm ? stripHtml(rm[1]) : 'Mới ra mắt';
+          const revM = block.match(/data-tooltip-html="([^"]+)"/i);
+          const pctM = revM && revM[1].match(/(\d+)%/);
+          const priceM = block.match(/<div class="discount_final_price">([\s\S]*?)<\/div>/i);
+          const priceTxt = priceM ? stripHtml(priceM[1]) : '';
+          const imgTagM = block.match(/<img[^>]+src="([^"]+)"/i);
+          const steamCover = imgTagM
+            ? decodeEntities(imgTagM[1]).replace(/capsule_sm_120(?:_alt_assets_\d+)?/i, 'header').replace(/\?.*$/, '')
+            : `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${aid}/header.jpg`;
+          items.push({
+            id: 'steam18-' + aid,
+            appId: aid,
+            title: tName,
+            gameTitle: tName,
+            url: `https://store.steampowered.com/app/${aid}/`,
+            cover: toProxy(steamCover),
+            date: relRaw || 'Mới ra mắt',
+            ts: parseFlexibleDateMs(relRaw) || (Date.now() - (page * 100 + cnt) * 60000),
+            excerpt: `Game 18+ mới phát hành trên Steam${priceTxt ? ` · Giá VN: ${priceTxt}` : ''}${pctM ? ` · ${pctM[1]}% đánh giá tích cực` : ''}. Bấm để xem đầy đủ mô tả, bộ ảnh HD & cấu hình PC ngay tại web.`,
+            source: 'Steam 18+',
+            catKey: 'steam_18',
+            badge: pctM ? `${pctM[1]}% Tích cực` : (priceTxt || 'Steam 18+'),
+            isNsfw: true,
+            isGameRelease: true
+          });
+          cnt++;
+        }
+      } catch (_) {}
+    })());
+
+    // 5. Itch.io NSFW Popular (RSS trang 1 + phan trang JSON/HTML cho page >= 2)
+    tasks.push((async () => {
+      try {
+        if (page === 1) {
+          const r = await fetchWithTimeout('https://itch.io/games/newest/nsfw.xml', {
+            headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
+          }, 4500);
+          if (!r || !r.ok) return;
+          const xml = await r.text();
+          const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+          let m;
+          let cnt = 0;
+          while ((m = itemRe.exec(xml)) !== null && cnt < 24) {
+            const block = m[1];
+            const getTag = (tag) => {
+              const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+              return tm ? tm[1] : '';
+            };
+            const rawTitle = stripHtml(getTag('title'));
+            const link = stripHtml(getTag('link'));
+            if (!rawTitle || !link) continue;
+            const pubDate = getTag('pubDate');
+            const descRaw = getTag('description');
+            const imgM = descRaw.match(/<img[^>]+src="([^"]+)"/i);
+            const cleanTitle = rawTitle.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || rawTitle;
+            items.push({
+              id: hashId('itch18', link),
+              title: rawTitle,
+              gameTitle: cleanTitle,
+              url: link,
+              cover: imgM ? toProxy(imgM[1]) : '',
+              date: fmtDateVi(pubDate) || 'Mới đăng',
+              ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
+              excerpt: stripHtml(descRaw).slice(0, 170) || "Game Indie / Ren'Py 18+ mới đăng chính chủ từ nhà phát triển trên Itch.io.",
+              source: 'Itch.io 18+',
+              catKey: 'itch_18',
+              badge: 'Itch.io Mới',
+              isNsfw: true,
+              isGameRelease: true
+            });
+            cnt++;
+          }
+        } else {
+          let htmlContent = '';
+          const rj = await fetchWithTimeout(`https://itch.io/games/newest/nsfw?page=${page}&format=json`, {
+            headers: { 'User-Agent': UA, 'Accept': 'application/json' }
+          }, 4500).catch(() => null);
+          if (rj && rj.ok) {
+            const jd = await rj.json().catch(() => null);
+            if (jd && typeof jd.content === 'string') htmlContent = jd.content;
+          }
+          if (!htmlContent) {
+            const rh = await fetchWithTimeout(`https://itch.io/games/newest/nsfw?page=${page}`, {
+              headers: { 'User-Agent': UA, 'Accept': 'text/html' }
+            }, 4500).catch(() => null);
+            if (rh && rh.ok) htmlContent = await rh.text();
+          }
+          if (!htmlContent) return;
+          const cells = htmlContent.split(/<div[^>]+class="[^"]*game_cell\b/i).slice(1);
+          let cnt = 0;
+          for (const cell of cells) {
+            if (cnt >= 24) break;
+            const titleM = cell.match(/<a[^>]+class="[^"]*title[^"]*"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i)
+              || cell.match(/<a[^>]+href="(https?:\/\/[^"]+\.itch\.io\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+            if (!titleM) continue;
+            const link = decodeEntities(titleM[1]).trim();
+            const rawTitle = stripHtml(titleM[2]).trim();
+            if (!rawTitle || !link) continue;
+            const imgM = cell.match(/data-lazy_src="(https?:\/\/[^"]+)"/i) || cell.match(/<img[^>]+src="(https?:\/\/[^"]+)"/i);
+            const txtM = cell.match(/<div class="game_text"[^>]*>([\s\S]*?)<\/div>/i);
+            const authorM = cell.match(/<div class="game_author"[^>]*>([\s\S]*?)<\/div>/i);
+            const priceM = cell.match(/<div class="price_value"[^>]*>([\s\S]*?)<\/div>/i);
+            const cleanTitle = rawTitle.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || rawTitle;
+            items.push({
+              id: hashId('itch18', link),
+              title: rawTitle,
+              gameTitle: cleanTitle,
+              url: link,
+              cover: imgM ? toProxy(decodeEntities(imgM[1])) : '',
+              date: `Trang ${page}`,
+              ts: Date.now() - (page * 100 + cnt) * 2000,
+              excerpt: (txtM ? stripHtml(txtM[1]).slice(0, 170) : '') || (authorM ? `Phát triển bởi ${stripHtml(authorM[1])} trên Itch.io 18+.` : "Game Indie / Ren'Py 18+ nổi bật trên Itch.io."),
+              source: 'Itch.io 18+',
+              catKey: 'itch_18',
+              badge: priceM ? stripHtml(priceM[1]) : 'Itch.io 18+',
+              isNsfw: true,
+              isGameRelease: true
+            });
+            cnt++;
+          }
+        }
+      } catch (_) {}
+    })());
+
+    // 6. 🔥 GAME 18+ ĐANG TRENDING (F95Zone Hot + Steam 18+ Top Sellers + Itch.io 18+ Popular)
+    tasks.push((async () => {
+      const trendTasks = [];
+      // 6a. F95Zone Trending (lay truc tiep tu https://f95zone.to/trending/ - dung thu tu #1..#100)
+      trendTasks.push((async () => {
+        try {
+          const hasCookie = !!(env && env.F95_COOKIE);
+          const cookieVal = hasCookie
+            ? (String(env.F95_COOKIE).includes('=') ? String(env.F95_COOKIE).trim() : `xf_user=${String(env.F95_COOKIE).trim()}`)
+            : '';
+          const f95Hdrs = {
+            'User-Agent': UA,
+            'Referer': 'https://f95zone.to/',
+            ...(cookieVal ? { 'Cookie': cookieVal } : {})
+          };
+
+          // Chay song song: (1) Trang Trending: Games (/trending/) + (2) latest_data 7 & 30 ngay (dung tham so date=7/30) de bo sung anh bia HD, version & rating
+          const reqs = [
+            fetchWithTimeout('https://f95zone.to/trending/', {
+              headers: { ...f95Hdrs, 'Accept': 'text/html,application/xhtml+xml' }
+            }, 5000).catch(() => null),
+            hasCookie ? fetchWithTimeout(`https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&sort=views&date=7&rows=60&page=1`, {
+              headers: { ...f95Hdrs, 'Accept': 'application/json', 'Referer': 'https://f95zone.to/sam/latest_alpha/' }
+            }, 4500).catch(() => null) : Promise.resolve(null),
+            hasCookie ? fetchWithTimeout(`https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&sort=likes&date=30&rows=60&page=1`, {
+              headers: { ...f95Hdrs, 'Accept': 'application/json', 'Referer': 'https://f95zone.to/sam/latest_alpha/' }
+            }, 4500).catch(() => null) : Promise.resolve(null)
+          ];
+          const [trendPageResp, api7dResp, api30dResp] = await Promise.all(reqs);
+
+          // Map du lieu HD tu latest_data theo thread_id
+          const byTid = new Map();
+          const api7dRows = [];
+          for (const [resp, is7d] of [[api7dResp, true], [api30dResp, false]]) {
+            if (!resp || !resp.ok) continue;
+            const d = await resp.json().catch(() => null);
+            const rows = (d && d.msg && Array.isArray(d.msg.data)) ? d.msg.data : [];
+            for (const g of rows) {
+              if (!g || !g.thread_id) continue;
+              const k = String(g.thread_id);
+              if (!byTid.has(k)) byTid.set(k, g);
+              if (is7d) api7dRows.push(g);
+            }
+          }
+
+          // Helper tach Ten game + [Version] + [Dev] tu tieu de thread F95Zone (loai bo prefix Engine/Status nhu "Unreal Engine - Completed - ")
+          const parseF95Title = (raw) => {
+            const brackets = [];
+            let clean = String(raw || '').replace(/\[([^\]]+)\]/g, (_, b) => {
+              brackets.push(b.trim());
+              return ' ';
+            }).replace(/\s+/g, ' ').trim();
+            const prefStripRe = /^(?:(?:ren'?py|unity|rpgm|rpg\s*maker|unreal\s*engine|ue4|ue5|html|flash|godot|qsp|java|rag\s*s?|wolf\s*rpg|kirikiri|tyrano|others?|vn|visual\s*novel|completed|on\s*hold|abandoned|siterip|collection|mod|web|android)\s*[-–—:|]\s*)+/i;
+            clean = clean.replace(prefStripRe, '').trim();
+            let ver = '';
+            let dev = '';
+            for (const b of brackets) {
+              if (!ver && /^(?:v?\d|ep\.?\s*\d|ch\.?\s*\d|act\s*\d|season|part|final|complete|demo|beta|alpha|build|ver)/i.test(b)) {
+                ver = b;
+              } else if (!dev && !/^(?:ren'?py|unity|rpgm|html|flash|godot|unreal|others|vn|completed|onhold|abandoned|new|hot)$/i.test(b)) {
+                dev = b;
+              }
+            }
+            return { clean: clean || raw, ver, dev };
+          };
+
+          // Boc tach danh sach Trending theo dung thu tu #1..#100 tu HTML cua https://f95zone.to/trending/
+          const parsedTrending = [];
+          const seenTrendTid = new Set();
+
+          if (trendPageResp && trendPageResp.ok) {
+            const fullHtml = await trendPageResp.text().catch(() => '');
+
+            // Pass 1: Kiem tra xem trang co nhung JSON mang thread_id khong
+            if (fullHtml && /"thread_id"\s*:\s*\d+/.test(fullHtml)) {
+              const jsonRe = /"thread_id"\s*:\s*(\d+)[\s\S]{0,600}?"title"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"/g;
+              let jm;
+              while ((jm = jsonRe.exec(fullHtml)) !== null && parsedTrending.length < 100) {
+                const tid = jm[1];
+                if (seenTrendTid.has(tid)) continue;
+                let title = jm[2].replace(/\\"/g, '"').replace(/\\\//g, '/').replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).trim();
+                if (!title || title.length < 2) continue;
+                const chunk = fullHtml.slice(Math.max(0, jm.index - 200), Math.min(fullHtml.length, jm.index + 900));
+                const covM = chunk.match(/"(?:cover|image|thumbnail|thumb)"\s*:\s*"(https?:\\?\/\\?\/[^"]+)"/i);
+                const covUrl = covM ? normF95Url(covM[1].replace(/\\\//g, '/')) : '';
+                seenTrendTid.add(tid);
+                parsedTrending.push({ tid, href: `/threads/${tid}/`, rawTitle: title, cover: covUrl, dateIso: '' });
+              }
+            }
+
+            // Cat bo header/nav/aside/footer/script/style de tranh bat nham link menu
+            const bodyStart = fullHtml.search(/class="[^"]*p-body-content\b|<main\b/i);
+            let mainHtml = bodyStart >= 0 ? fullHtml.slice(bodyStart) : fullHtml;
+            mainHtml = mainHtml
+              .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+              .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+              .replace(/<nav\b[\s\S]*?<\/nav>/gi, ' ')
+              .replace(/<aside\b[\s\S]*?<\/aside>/gi, ' ')
+              .replace(/<footer\b[\s\S]*?<\/footer>/gi, ' ');
+
+            // Pass 2: Kieu XenForo structItem--thread (neu trang tra ve dang List chuan)
+            if (parsedTrending.length < 5 && mainHtml.includes('structItem--thread')) {
+              const blocks = mainHtml.split(/<div[^>]+class="[^"]*structItem--thread\b/i).slice(1);
+              for (const blk of blocks) {
+                if (parsedTrending.length >= 100) break;
+                const linkM = blk.match(/<div class="structItem-title"[\s\S]*?<a[^>]+href="(?:https?:\/\/f95zone\.to)?(\/threads\/[^"'?#]+?\.(\d+)\/?)"[^>]*>([\s\S]*?)<\/a>/i)
+                  || blk.match(/<a[^>]+href="(?:https?:\/\/f95zone\.to)?(\/threads\/[^"'?#]+?\.(\d+)\/?)"[^>]*data-tp-primary="on"[^>]*>([\s\S]*?)<\/a>/i);
+                if (!linkM) continue;
+                const tid = linkM[2];
+                if (seenTrendTid.has(tid)) continue;
+                const rawTitle = stripHtml(linkM[3]).trim();
+                if (!rawTitle || rawTitle.length < 2) continue;
+                const thumbM = blk.match(/(?:src|data-src|data-lazy|url\()=["']?(https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"')\s]+)/i);
+                const dateM = blk.match(/<time[^>]+datetime="([^"]+)"/i);
+                seenTrendTid.add(tid);
+                parsedTrending.push({
+                  tid,
+                  href: linkM[1],
+                  rawTitle,
+                  cover: thumbM ? normF95Url(thumbM[1]) : '',
+                  dateIso: dateM ? dateM[1] : ''
+                });
+              }
+            }
+
+            // Pass 3: Kieu Custom Cards tren https://f95zone.to/trending/ (moi card co anh bia attachments/preview.f95zone.to + link /threads/... - tu bo qua cac chip nho CLIMBING / NEW IN THE TOP 100 khong co anh bia)
+            if (parsedTrending.length < 5 && mainHtml) {
+              const anchorRe = /<a\b[^>]*href="(?:https?:\/\/f95zone\.to)?(\/threads\/[^"'?#]+?\.(\d+)\/?(?:\?[^"]*)?)"[^>]*>([\s\S]*?)<\/a>/gi;
+              const cardMatches = [];
+              const textOnlyMatches = [];
+              let am;
+              while ((am = anchorRe.exec(mainHtml)) !== null) {
+                const relHref = am[1].split('?')[0];
+                const tid = am[2];
+                const innerHtml = am[3] || '';
+                const innerText = stripHtml(innerHtml).replace(/\s+/g, ' ').trim();
+                const fullTag = am[0] || '';
+                const titleAttrM = fullTag.match(/\btitle="([^"]+)"/i) || fullTag.match(/\baria-label="([^"]+)"/i);
+                const altM = innerHtml.match(/\balt="([^"]+)"/i);
+                const candidateTitle = (innerText && innerText.length >= 2 ? innerText : (titleAttrM ? stripHtml(titleAttrM[1]).trim() : (altM ? stripHtml(altM[1]).trim() : '')));
+
+                // Helper nhan dien text badge thu hang tren card Trending ("1 =", "3 New", "5 2 places down", "12 4 places up"...)
+                const isRankBadgeText = (s) => {
+                  const t = String(s || '').replace(/\s+/g, ' ').trim();
+                  if (!t || t.length < 2) return true;
+                  if (/^#?\d+\s*(?:=|–|-|new|\d+\s*places?\s*(?:up|down)|places?\s*(?:up|down)|↑|↓|▲|▼|\+\s*\d+|-\s*\d+)?$/i.test(t)) return true;
+                  if (/^(?:\d+\s*places?\s*(?:up|down)|new|climbing|rising|read more|view|open|latest|last|next|prev|page\s*\d+)$/i.test(t)) return true;
+                  return false;
+                };
+
+                // Bo qua link phan trang, latest post, hoac chip CLIMBING / NEW IN TOP 100
+                if (/\/(?:latest|unread|page-\d+)\/?$/i.test(relHref)) continue;
+                if (/^(?:↑|▲|\+\s*\d+)$/i.test(innerText)) continue;
+                if (/^New\s+/i.test(innerText) && !/<img\b/i.test(innerHtml)) continue;
+
+                const cleanCandidateTitle = isRankBadgeText(candidateTitle) ? '' : candidateTitle;
+
+                // Kiem tra vung xung quanh (trong cung card) co anh bia F95Zone khong
+                const winBefore = mainHtml.slice(Math.max(0, am.index - 850), am.index);
+                const winAfter = mainHtml.slice(am.index, Math.min(mainHtml.length, am.index + 850));
+                const ctx = winBefore + winAfter;
+                const imgM = innerHtml.match(/(?:src|data-src|data-lazy|data-url)="?(https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"'\s>]+)/i)
+                  || ctx.match(/(?:src|data-src|data-lazy|data-url)="?(https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"'\s>]+)/i)
+                  || ctx.match(/background-image\s*:\s*url\(["']?(https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"')\s]+)/i);
+                const dateM = ctx.match(/<time[^>]+datetime="([^"]+)"/i);
+
+                if (imgM) {
+                  cardMatches.push({
+                    tid,
+                    href: relHref,
+                    rawTitle: cleanCandidateTitle,
+                    cover: normF95Url(imgM[1]),
+                    dateIso: dateM ? dateM[1] : ''
+                  });
+                } else if (cleanCandidateTitle && cleanCandidateTitle.length >= 2) {
+                  textOnlyMatches.push({
+                    tid,
+                    href: relHref,
+                    rawTitle: cleanCandidateTitle,
+                    cover: '',
+                    dateIso: dateM ? dateM[1] : ''
+                  });
+                }
+              }
+
+              // Gop tieu de game that (khong phai badge "1 =", "3 New", "5 2 places down") theo tung tid
+              const titleByTid = new Map();
+              for (const t of [...cardMatches, ...textOnlyMatches]) {
+                if (t.rawTitle && t.rawTitle.length >= 2 && (!titleByTid.has(t.tid) || t.rawTitle.length > titleByTid.get(t.tid).length)) {
+                  titleByTid.set(t.tid, t.rawTitle);
+                }
+              }
+              const titleFromSlug = (href) => {
+                const sm = String(href || '').match(/\/threads\/([^/?#]+?)\.\d+\/?$/i);
+                if (!sm) return '';
+                return sm[1].replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).trim();
+              };
+
+              const sourceList = cardMatches.length >= 5 ? cardMatches : textOnlyMatches;
+              for (const m of sourceList) {
+                if (parsedTrending.length >= 100) break;
+                if (seenTrendTid.has(m.tid)) continue;
+                const finalTitle = titleByTid.get(m.tid) || m.rawTitle || titleFromSlug(m.href);
+                if (!finalTitle || finalTitle.length < 2) continue;
+                seenTrendTid.add(m.tid);
+                parsedTrending.push({
+                  tid: m.tid,
+                  href: m.href,
+                  rawTitle: finalTitle,
+                  cover: m.cover,
+                  dateIso: m.dateIso
+                });
+              }
+            }
+          }
+
+          const pageSize = 20;
+          const startIdx = (page - 1) * pageSize;
+          const addedTids = new Set();
+
+          if (parsedTrending.length > 0) {
+            const slice = parsedTrending.slice(startIdx, startIdx + pageSize);
+            slice.forEach((tr, idx) => {
+              const globalRank = startIdx + idx + 1;
+              const meta = byTid.get(tr.tid) || null;
+              const parsedT = parseF95Title(tr.rawTitle);
+              const cleanGameTitle = (meta && meta.title) ? meta.title : parsedT.clean;
+              const ver = (meta && meta.version) ? String(meta.version).trim() : parsedT.ver;
+              const dev = (meta && meta.creator) ? String(meta.creator).trim() : (parsedT.dev || 'F95Zone');
+              const rawCover = (meta && meta.cover) ? normF95Url(meta.cover) : tr.cover;
+              const rating = meta && Number(meta.rating) ? Math.min(5, Math.round(Number(meta.rating) * 10) / 10) : 0;
+              const likes = meta && Number(meta.likes) ? Number(meta.likes) : 0;
+              addedTids.add(tr.tid);
+              items.push({
+                id: 'trend-f95-' + tr.tid,
+                title: ver ? `${cleanGameTitle} (${ver})` : cleanGameTitle,
+                gameTitle: cleanGameTitle,
+                url: `https://f95zone.to${tr.href.startsWith('/') ? tr.href : '/' + tr.href}`,
+                cover: rawCover ? toProxy(rawCover, true) : '',
+                date: (meta && meta.date) ? String(meta.date).trim() : (fmtDateVi(tr.dateIso) || 'Đang Trending'),
+                ts: parseFlexibleDateMs((meta && (meta.ts || meta.date)) || tr.dateIso) || (Date.now() - globalRank * 60000),
+                // Giu DUNG thu tu #1, #2, #3... tren https://f95zone.to/trending/ (khong cong +likes lam xao tron rank)
+                trendScore: 100000 - globalRank * 100,
+                excerpt: `🔥 F95Zone Trending #${globalRank} · ${dev}${ver ? ` · ${ver}` : ''}${rating ? ` · ★ ${rating.toFixed(1)}/5` : ''}${likes ? ` · ${likes.toLocaleString('en-US')} thích` : ''}.`,
+                source: 'F95Zone Trending',
+                catKey: 'trending_18',
+                badge: `🔥 Trending #${globalRank}`,
+                isNsfw: true,
+                isTrending: true,
+                isGameRelease: true
+              });
+            });
+          } else if (api7dRows.length > 0) {
+            // Fallback: neu trang /trending/ bi chan/khong tra HTML, dung F95Zone 7-Day Views (date=7)
+            const slice = api7dRows.slice(startIdx, startIdx + pageSize);
+            slice.forEach((g, idx) => {
+              if (!g || !g.title) return;
+              const globalRank = startIdx + idx + 1;
+              const tid = String(g.thread_id || '');
+              if (tid && addedTids.has(tid)) return;
+              if (tid) addedTids.add(tid);
+              const cover = normF95Url(g.cover || '');
+              const rating = Number(g.rating) ? Math.min(5, Math.round(Number(g.rating) * 10) / 10) : 0;
+              const likes = Number(g.likes) || 0;
+              const ver = g.version ? String(g.version).trim() : '';
+              const dev = g.creator ? String(g.creator).trim() : 'F95Zone Dev';
+              items.push({
+                id: 'trend-f95-' + (tid || hashId('tf', g.title)),
+                title: ver ? `${g.title} (${ver})` : g.title,
+                gameTitle: g.title,
+                url: tid ? `https://f95zone.to/threads/${tid}/` : 'https://f95zone.to/trending/',
+                cover: cover ? toProxy(cover, true) : '',
+                date: g.date ? String(g.date).trim() : 'Hot 7 ngày',
+                ts: parseFlexibleDateMs(g.ts || g.date) || (Date.now() - globalRank * 60000),
+                trendScore: 80000 - globalRank * 100,
+                excerpt: `🔥 Hot 7 Ngày F95Zone · ${dev}${ver ? ` · ${ver}` : ''}${rating ? ` · ★ ${rating.toFixed(1)}/5` : ''}${likes ? ` · ${likes.toLocaleString('en-US')} lượt thích` : ''}.`,
+                source: 'F95Zone Trending',
+                catKey: 'trending_18',
+                badge: `🔥 Top 7D #${globalRank}`,
+                isNsfw: true,
+                isTrending: true,
+                isGameRelease: true
+              });
+            });
+          }
+        } catch (_) {}
+      })());
+
+      // 6b. Steam 18+ Top Sellers / Trending
+      trendTasks.push((async () => {
+        try {
+          const r = await fetchWithTimeout(
+            `https://store.steampowered.com/search/results/?query&start=${(page - 1) * 12}&count=12&dynamic_data=&filter=topsellers&category1=998&tags=12095&infinite=1&cc=VN&l=vietnamese`,
+            { headers: { 'User-Agent': UA, 'Accept': 'application/json' } },
+            4500
+          );
+          if (!r || !r.ok) return;
+          const d = await r.json();
+          const htmlStr = (d && d.results_html) || '';
+          const blockRe = /<a[^>]+data-ds-appid="(\d+)(?:,\d+)*"[^>]*>[\s\S]*?<\/a>/gi;
+          let m;
+          let ti = 0;
+          while ((m = blockRe.exec(htmlStr)) !== null && ti < 10) {
+            const aid = m[1];
+            const block = m[0];
+            const tm = block.match(/<span class="title">([\s\S]*?)<\/span>/i);
+            if (!tm) continue;
+            const tName = stripHtml(tm[1]);
+            if (!tName) continue;
+            const rm = block.match(/<div class="col search_released[^>]*>([\s\S]*?)<\/div>/i);
+            const relRaw = rm ? stripHtml(rm[1]) : 'Đang hot';
+            const revM = block.match(/data-tooltip-html="([^"]+)"/i);
+            const pctM = revM && revM[1].match(/(\d+)%/);
+            const priceM = block.match(/<div class="discount_final_price">([\s\S]*?)<\/div>/i);
+            const priceTxt = priceM ? stripHtml(priceM[1]) : '';
+            const imgTagM = block.match(/<img[^>]+src="([^"]+)"/i);
+            const steamCover = imgTagM
+              ? decodeEntities(imgTagM[1]).replace(/capsule_sm_120(?:_alt_assets_\d+)?/i, 'header').replace(/\?.*$/, '')
+              : `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${aid}/header.jpg`;
+            items.push({
+              id: 'trend-steam18-' + aid,
+              appId: aid,
+              title: tName,
+              gameTitle: tName,
+              url: `https://store.steampowered.com/app/${aid}/`,
+              cover: toProxy(steamCover),
+              date: relRaw || 'Đang bán chạy',
+              ts: parseFlexibleDateMs(relRaw) || (Date.now() - ti * 60000),
+              trendScore: 40000 - ((page - 1) * 12 + ti) * 100,
+              excerpt: `🔥 Top Bán Chạy Steam 18+${priceTxt ? ` · ${priceTxt}` : ''}${pctM ? ` · ${pctM[1]}% tích cực` : ''}. Bấm để xem chi tiết, ảnh HD & cấu hình PC.`,
+              source: 'Steam 18+ Hot',
+              catKey: 'trending_18',
+              badge: `🔥 Top #${(page - 1) * 10 + ti + 1} Steam`,
+              isNsfw: true,
+              isTrending: true,
+              isGameRelease: true
+            });
+            ti++;
+          }
+        } catch (_) {}
+      })());
+      // 6c. Itch.io 18+ Popular
+      trendTasks.push((async () => {
+        try {
+          if (page === 1) {
+            const r = await fetchWithTimeout('https://itch.io/games/popular/nsfw.xml', {
+              headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
+            }, 4000);
+            if (!r || !r.ok) return;
+            const xml = await r.text();
+            const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+            let m;
+            let ti = 0;
+            while ((m = itemRe.exec(xml)) !== null && ti < 8) {
+              const block = m[1];
+              const getTag = (tag) => {
+                const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+                return tm ? tm[1] : '';
+              };
+              const rawTitle = stripHtml(getTag('title'));
+              const link = stripHtml(getTag('link'));
+              if (!rawTitle || !link) continue;
+              const pubDate = getTag('pubDate');
+              const descRaw = getTag('description');
+              const imgM = descRaw.match(/<img[^>]+src="([^"]+)"/i);
+              const cleanTitle = rawTitle.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || rawTitle;
+              items.push({
+                id: 'trend-' + hashId('itch18', link),
+                title: rawTitle,
+                gameTitle: cleanTitle,
+                url: link,
+                cover: imgM ? toProxy(imgM[1]) : '',
+                date: fmtDateVi(pubDate) || 'Đang phổ biến',
+                ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
+                trendScore: 20000 - ((page - 1) * 10 + ti) * 100,
+                excerpt: `🔥 Top Phổ Biến Itch.io 18+ · ${stripHtml(descRaw).slice(0, 140)}`,
+                source: 'Itch.io Hot',
+                catKey: 'trending_18',
+                badge: '🔥 Itch Hot',
+                isNsfw: true,
+                isTrending: true,
+                isGameRelease: true
+              });
+              ti++;
+            }
+          }
+        } catch (_) {}
+      })());
+      await Promise.allSettled(trendTasks);
+    })());
+
+    await Promise.allSettled(tasks);
+
+    // Sap xep tin thuong theo moi nhat giam dan (ts DESC), giu trending theo do hot (trendScore DESC)
+    const trendList = items.filter((x) => x.catKey === 'trending_18').sort((a, b) => (b.trendScore || 0) - (a.trendScore || 0));
+    const latestList = items.filter((x) => x.catKey !== 'trending_18').sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    items.length = 0;
+    items.push(...latestList, ...trendList);
+  }
+
+  const finalResp = Response.json(
+    {
+      mode,
+      page,
+      hasMore: items.length > 0 && page < 20,
+      updatedAt: new Date().toISOString(),
+      items: items.slice(0, 130)
+    },
+    {
+      headers: {
+        'Cache-Control': 'public, max-age=300, s-maxage=300'
+      }
+    }
+  );
+  if (cache && !bypassCache && items.length > 0) {
+    try { await cache.put(cacheKey, finalResp.clone()); } catch (_) {}
+  }
+  return finalResp;
+}
