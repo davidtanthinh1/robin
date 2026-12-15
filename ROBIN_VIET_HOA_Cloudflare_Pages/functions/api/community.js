@@ -366,7 +366,21 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (body.action === 'sync_votes' && Array.isArray(body.votes)) {
-    votes = body.votes.slice(0, 200);
+    const prevById = new Map((votes || []).filter((x) => x && x.id).map((x) => [x.id, x]));
+    const nowIso = new Date().toISOString();
+    votes = body.votes.slice(0, 200).map((it) => {
+      if (!it || typeof it !== 'object') return it;
+      const prev = prevById.get(it.id);
+      const prevSt = (prev && prev.status) || 'voting';
+      const nextSt = it.status || 'voting';
+      if (prev && nextSt !== prevSt) {
+        return { ...it, statusUpdatedAt: nowIso };
+      }
+      if (!it.statusUpdatedAt && prev && prev.statusUpdatedAt) {
+        return { ...it, statusUpdatedAt: prev.statusUpdatedAt };
+      }
+      return it;
+    });
     await env.ROBIN_KV.put('votes', JSON.stringify(votes));
   } else if (body.action === 'sync_schedule' && body.schedule && typeof body.schedule === 'object') {
     voteSchedule = {

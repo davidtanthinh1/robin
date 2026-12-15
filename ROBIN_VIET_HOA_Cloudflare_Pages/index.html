@@ -3521,25 +3521,96 @@
     function getInboxReplies() {
       const all = loadAllComments();
       const ownedSet = new Set(getOwnedCommentIds());
-      const myName = (getSavedGuestName() || '').trim().toLowerCase();
+      const myName = ((state.currentUser && state.currentUser.name) || getSavedGuestName() || '').trim().toLowerCase();
+      const myUid = (state.currentUser && state.currentUser.id) ? String(state.currentUser.id) : '';
       const readSet = new Set(getInboxReadIds());
       const out = [];
+
+      // 1. Vote Game status updates (Đang Việt hóa / Đã hoàn tất) for games the user voted or proposed
+      const votedSet = new Set(Array.isArray(state.votedIds) ? state.votedIds : []);
+      (state.votes || []).forEach((v) => {
+        if (!v || !v.id) return;
+        const st = v.status || 'voting';
+        if (st !== 'inprogress' && st !== 'done') return;
+        const isProposer = !!(v.proposedBy && (
+          (myUid && v.proposedBy.id && String(v.proposedBy.id) === myUid) ||
+          (myName && v.proposedBy.name && String(v.proposedBy.name).trim().toLowerCase() === myName)
+        ));
+        const isVoter = votedSet.has(v.id);
+        if (!isVoter && !isProposer) return;
+        const notifId = `vote_st:${v.id}:${st}`;
+        const isDone = st === 'done';
+        out.push({
+          id: notifId,
+          kind: 'vote_status',
+          voteStatus: st,
+          voteId: v.id,
+          isNsfw: !!v.isNsfw,
+          cover: v.cover || '',
+          key: `vote:${v.id}`,
+          author: 'ROBIN VIỆT HÓA',
+          content: isDone
+            ? `Game bạn ${isProposer ? 'đề xuất' : 'bình chọn'} đã hoàn tất Việt hóa! Bấm để xem ngay.`
+            : `ROBIN đã chốt dịch & đang tiến hành Việt hóa game bạn ${isProposer ? 'đề xuất' : 'bình chọn'}!`,
+          time: v.statusUpdatedAt ? fmtRelativeTimeVi(v.statusUpdatedAt) : (isDone ? 'Đã hoàn tất' : 'Đang Việt hóa'),
+          sortTime: v.statusUpdatedAt || '2026-01-01T00:00:00.000Z',
+          replyTo: '',
+          targetTitle: v.title || 'Game Vote',
+          unread: !readSet.has(notifId)
+        });
+      });
+
+      // 2. Community Chat replies targeting the current user
+      const roomLabels = { chung: '#Sảnh Chung', 'bao-loi': '#Hỏi Đáp & Báo Lỗi', 'khu-18': '#Góc 18+' };
+      ['chung', 'bao-loi', 'khu-18'].forEach((rk) => {
+        const msgs = (state.chatMessages && Array.isArray(state.chatMessages[rk])) ? state.chatMessages[rk] : [];
+        const byId = new Map(msgs.map((m) => [m.id, m]));
+        msgs.forEach((m) => {
+          if (!m || !m.replyTo) return;
+          const isMine = (myUid && m.userId && String(m.userId) === myUid) || (myName && String(m.author || '').trim().toLowerCase() === myName);
+          if (isMine) return;
+          const parent = m.replyTo.id ? byId.get(m.replyTo.id) : null;
+          const repName = String(m.replyTo.author || '').trim().toLowerCase();
+          const toMe = (myName && repName === myName) || (parent && myUid && parent.userId && String(parent.userId) === myUid);
+          if (!toMe) return;
+          const notifId = `chat_rep:${m.id}`;
+          out.push({
+            id: notifId,
+            kind: 'chat_reply',
+            chatRoom: rk,
+            key: `chat:${rk}`,
+            author: m.author || 'Game thủ',
+            avatar: m.avatar || '',
+            isAdmin: !!m.isAdmin,
+            content: m.content || '',
+            time: m.createdAt ? fmtRelativeTimeVi(m.createdAt) : 'Mới',
+            sortTime: m.createdAt || '',
+            replyTo: m.replyTo.author || '',
+            targetTitle: `Kênh Chat ${roomLabels[rk] || '#chung'}`,
+            unread: !readSet.has(notifId)
+          });
+        });
+      });
+
+      // 3. Comment replies (games / articles / live news)
       for (const [key, list] of Object.entries(all)) {
         if (!Array.isArray(list)) continue;
         const byId = new Map(list.map((c) => [c.id, c]));
         for (const c of list) {
           if (!c || !c.parentId) continue;
-          if (ownedSet.has(c.id)) continue; // Khong tu bao tin do chinh minh gui
+          if (ownedSet.has(c.id)) continue;
           const parent = byId.get(c.parentId);
           const isToMyComment = ownedSet.has(c.parentId) || (parent && myName && String(parent.author || '').trim().toLowerCase() === myName);
           const isToMyName = myName && String(c.replyTo || '').trim().toLowerCase() === myName;
           if (isToMyComment || isToMyName) {
             out.push({
               id: c.id,
+              kind: 'comment_reply',
               key,
               author: c.author || 'Khách',
               content: c.content || '',
               time: c.time || '',
+              sortTime: c.createdAt || '',
               replyTo: c.replyTo || (parent && parent.author) || '',
               targetTitle: c.targetTitle || resolveCommentTargetLabel(key),
               unread: !readSet.has(c.id)
@@ -3547,6 +3618,7 @@
           }
         }
       }
+      out.sort((a, b) => (Number(b.unread) - Number(a.unread)) || String(b.sortTime || '').localeCompare(String(a.sortTime || '')));
       return out.slice(0, 40);
     }
     const ADMIN_SEEN_LOG_KEY = 'robin_admin_seen_log_time_v1';
@@ -3618,6 +3690,15 @@
       }
       if (act === 'register' || act === 'update_profile') {
         openAdminLogsModal('users');
+        return;
+      }
+      if (act === 'chat_message') {
+        const rmMatch = String(rawTarget || '').match(/#(chung|bao-loi|khu-18)/i);
+        const targetRoom = rmMatch ? rmMatch[1].toLowerCase() : 'chung';
+        if (targetRoom === 'khu-18' && !state.nsfwMode) { state.nsfwMode = true; syncNsfwModeUi(); }
+        state.chatRoom = targetRoom;
+        navigate('chat');
+        fetchCommunityChatRoom(targetRoom, false);
         return;
       }
       if (['vote_game', 'unvote_game', 'vote_mod', 'unvote_mod', 'propose_game'].includes(act)) {
@@ -3772,6 +3853,7 @@
           propose_game: 'đã đề xuất game',
           bug_report: 'đã gửi báo lỗi',
           comment: 'đã bình luận',
+          chat_message: 'đã nhắn Kênh Chat',
           download_click: 'đã bấm tải game',
           bookmark: 'đã lưu thư viện',
           register: 'đã tạo tài khoản mới',
@@ -3830,20 +3912,43 @@
         </div>`;
         return;
       }
-      box.innerHTML = replies.map((r) => `
+      box.innerHTML = replies.map((r) => {
+        if (r.kind === 'vote_status') {
+          const isDone = r.voteStatus === 'done';
+          return `
         <button type="button" data-open-inbox-item="${escapeHtml(r.id)}" data-inbox-key="${escapeHtml(r.key)}"
-          class="w-full text-left p-3.5 hover:bg-[#1b1f27] transition-colors flex items-start gap-3 ${r.unread ? 'bg-amber-500/[0.06]' : ''}">
-          <span class="w-8 h-8 rounded-full bg-sky-500/20 border border-sky-400/35 text-sky-300 text-xs font-black flex items-center justify-center shrink-0 mt-0.5">${escapeHtml((r.author || 'K').charAt(0).toUpperCase())}</span>
+          class="w-full text-left p-3.5 hover:bg-[#1b1f27] transition-colors flex items-start gap-3 ${r.unread ? (isDone ? 'bg-emerald-500/[0.09]' : 'bg-sky-500/[0.09]') : ''}">
+          <span class="w-9 h-9 rounded-lg overflow-hidden border ${isDone ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300' : 'border-sky-400/50 bg-sky-500/20 text-sky-300'} flex items-center justify-center shrink-0 mt-0.5 text-sm font-black">
+            ${r.cover ? `<img src="${toFastSrc(r.cover)}" alt="" class="w-full h-full object-cover" />` : (isDone ? '✅' : '🔥')}
+          </span>
           <div class="min-w-0 flex-1 space-y-1">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-extrabold text-white truncate">${escapeHtml(r.author)} <span class="font-normal text-muted">đã phản hồi bạn</span></span>
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-black ${isDone ? 'text-emerald-300' : 'text-sky-300'}">
+                <span>${isDone ? '✅ ĐÃ VIỆT HÓA XONG' : '🔥 CHỐT DỊCH · ĐANG LÀM'}</span>
+              </span>
+              ${r.unread ? '<span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>' : ''}
+            </div>
+            <div class="text-xs font-extrabold text-white truncate">${escapeHtml(r.targetTitle)}</div>
+            <p class="text-[11.5px] text-slate-300 line-clamp-2 leading-snug">${escapeHtml(r.content)}</p>
+            <div class="text-[10px] text-muted">${escapeHtml(r.time)}</div>
+          </div>
+        </button>`;
+        }
+        const isChatRep = r.kind === 'chat_reply';
+        return `
+        <button type="button" data-open-inbox-item="${escapeHtml(r.id)}" data-inbox-key="${escapeHtml(r.key)}"
+          class="w-full text-left p-3.5 hover:bg-[#1b1f27] transition-colors flex items-start gap-3 ${r.unread ? (isChatRep ? 'bg-emerald-500/[0.07]' : 'bg-amber-500/[0.06]') : ''}">
+          <span class="w-8 h-8 rounded-full ${isChatRep ? 'bg-emerald-500/20 border-emerald-400/35 text-emerald-300' : 'bg-sky-500/20 border-sky-400/35 text-sky-300'} border text-xs font-black flex items-center justify-center shrink-0 mt-0.5 overflow-hidden">${r.avatar ? renderAvatarInnerHtml(r.avatar, 'text-sm') : escapeHtml((r.author || 'K').charAt(0).toUpperCase())}</span>
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-white truncate">${escapeHtml(r.author)} ${r.isAdmin ? '<span class="text-amber-300 text-[10px]">👑</span> ' : ''}<span class="font-normal text-muted">${isChatRep ? 'đã rep bạn trong Chat' : 'đã phản hồi bạn'}</span></span>
               ${r.unread ? '<span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>' : ''}
             </div>
             <p class="text-xs text-slate-300 line-clamp-2 leading-snug">“${escapeHtml(r.content)}”</p>
-            <div class="text-[10.5px] text-amber-300/90 truncate font-semibold">📌 ${escapeHtml(r.targetTitle)} · <span class="text-muted font-normal">${escapeHtml(r.time)}</span></div>
+            <div class="text-[10.5px] ${isChatRep ? 'text-emerald-300/90' : 'text-amber-300/90'} truncate font-semibold">${isChatRep ? '💬' : '📌'} ${escapeHtml(r.targetTitle)} · <span class="text-muted font-normal">${escapeHtml(r.time)}</span></div>
           </div>
-        </button>
-      `).join('');
+        </button>`;
+      }).join('');
     }
 
     const DISCORD_MEME_EMOTES = [
@@ -4724,6 +4829,8 @@
             cover: '',
             avatar: m.avatar || '',
             author: m.author || 'Game thủ',
+            isAdmin: !!m.isAdmin,
+            replyTo: m.replyTo || null,
             text: m.content || '',
             rating: 0,
             time: m.createdAt || ''
@@ -4796,7 +4903,10 @@
             <div class="flex items-center gap-3 min-w-0">
               <span class="w-6 h-6 rounded-md bg-surface-2 border border-subtle text-[11px] font-black text-amber-400 flex items-center justify-center shrink-0">#${idx + 1}</span>
               <div class="min-w-0">
-                <div class="text-[13px] font-bold text-white truncate">${escapeHtml(v.title)}</div>
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-[13px] font-bold text-white truncate">${escapeHtml(v.title)}</span>
+                  ${v.status === 'inprogress' ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/35 text-[9.5px] font-black text-sky-300 shrink-0">Đang làm</span>' : (v.status === 'done' ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[9.5px] font-black text-emerald-300 shrink-0">Đã xong</span>' : '')}
+                </div>
                 <div class="text-[11px] text-muted truncate">${escapeHtml(v.engine || 'PC')} · ${escapeHtml(v.genre || 'Game PC')}</div>
               </div>
             </div>
@@ -4827,6 +4937,65 @@
 
           <!-- Full-Width Hero Showcase Carousel -->
           ${state.ui.showHero ? `<div id="heroCarouselWrap">${renderHeroInner(heroPool, heroIdx, canEdit)}</div>` : ''}
+
+          <!-- Live Community Chat Banner (#Sảnh Chung — shows real-time messages & who replied to whom) -->
+          ${(() => {
+            const bannerRoom = (state.nsfwMode && (state.chatMessages['khu-18'] || []).length) ? 'khu-18' : 'chung';
+            const roomMsgs = (state.chatMessages && Array.isArray(state.chatMessages[bannerRoom])) ? state.chatMessages[bannerRoom] : [];
+            const totalChatCount = (state.chatMessages.chung || []).length + (state.chatMessages['bao-loi'] || []).length + (state.nsfwMode ? (state.chatMessages['khu-18'] || []).length : 0);
+            const latestLive = roomMsgs.slice(-3).reverse();
+            return `
+            <section class="gsl-panel overflow-hidden border border-emerald-500/25 bg-gradient-to-br from-[#12171e] via-[#14171c] to-[#11151b]">
+              <div class="px-4 py-3 border-b border-[#232730] bg-gradient-to-r from-emerald-500/[0.10] via-transparent to-indigo-500/[0.08] flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0">
+                    <i data-lucide="messages-square" class="w-4 h-4"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-[13.5px] font-black text-white">${bannerRoom === 'khu-18' ? '🔞 Kênh Chat Góc 18+ ROBIN' : '💬 Kênh Chat Chung ROBIN'}</span>
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-[10px] font-extrabold text-emerald-300"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>LIVE</span>
+                      <span class="text-[11px] font-bold text-slate-400">${totalChatCount} tin nhắn</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" data-open-chat="chung" class="px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-[#2a303d] text-[11px] font-bold text-slate-200 transition-colors">#Sảnh Chung</button>
+                  <button type="button" data-open-chat="bao-loi" class="hidden sm:inline-flex px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-[#2a303d] text-[11px] font-bold text-slate-300 transition-colors">#Báo Lỗi</button>
+                  <button type="button" data-open-chat="${bannerRoom}" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors">
+                    <span>Chat ngay</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="divide-y divide-[#232730]/80">
+                ${latestLive.length ? latestLive.map((m) => `
+                  <div data-open-chat="${bannerRoom}" class="px-4 py-2.5 hover:bg-[#1b2029] transition-colors cursor-pointer flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full bg-surface-2 border border-subtle overflow-hidden shrink-0 flex items-center justify-center">
+                      ${renderAvatarInnerHtml(m.avatar || 'preset:pepe', 'text-sm')}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-1.5 text-[11.5px]">
+                        <span class="font-extrabold ${m.isAdmin ? 'text-amber-300' : 'text-white'}">${escapeHtml(m.author || 'Game thủ')}</span>
+                        ${m.isAdmin ? '<span class="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/40 text-[9px] font-black text-amber-300">👑 ADMIN</span>' : ''}
+                        ${m.replyTo && m.replyTo.author ? `
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-[10.5px] font-bold text-indigo-200">
+                            <span>↩ rep</span>
+                            <span class="text-white">${escapeHtml(m.replyTo.author)}</span>
+                          </span>` : ''}
+                        <span class="text-[10.5px] text-slate-500 ml-auto shrink-0">${escapeHtml(fmtRelativeTimeVi(m.createdAt))}</span>
+                      </div>
+                      <div class="text-xs text-slate-200 truncate mt-0.5 leading-snug">
+                        ${m.replyTo && m.replyTo.preview ? `<span class="text-[11px] text-slate-400 mr-1.5">“${escapeHtml(String(m.replyTo.preview).slice(0, 48))}” →</span>` : ''}${formatCommentWithEmotes(m.content || '')}
+                      </div>
+                    </div>
+                  </div>`).join('') : `
+                  <div data-open-chat="${bannerRoom}" class="px-4 py-3.5 hover:bg-[#1b2029] transition-colors cursor-pointer flex items-center justify-between gap-3">
+                    <p class="text-xs text-slate-300">Chưa có tin nhắn mới — bấm vào đây để mở hàng trò chuyện cùng cộng đồng ROBIN nhé!</p>
+                    <span class="text-[11px] font-bold text-emerald-300 shrink-0">Mở phòng chat →</span>
+                  </div>`}
+              </div>
+            </section>`;
+          })()}
 
           <!-- 2-Column Community Hub (Articles/Updates/Votes + Discussions) -->
           <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -4894,7 +5063,9 @@
                       <div class="text-[13px] font-bold text-white truncate">${escapeHtml(d.title)}</div>
                       <div class="flex items-center gap-1.5 text-[11px] text-muted mt-0.5">
                         <span class="w-4 h-4 rounded-full bg-indigo-500/25 text-indigo-300 inline-flex items-center justify-center text-[9px] font-bold">${escapeHtml((d.author || 'G')[0].toUpperCase())}</span>
-                        <span class="text-slate-300 font-medium">${escapeHtml(d.author)}</span>
+                        <span class="font-semibold ${d.isAdmin ? 'text-amber-300' : 'text-slate-300'}">${escapeHtml(d.author)}</span>
+                        ${d.isAdmin ? '<span class="px-1 rounded bg-amber-500/20 text-[9px] font-black text-amber-300">👑</span>' : ''}
+                        ${d.replyTo && d.replyTo.author ? `<span class="px-1.5 py-0.2 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-[10px] font-bold text-indigo-200">↩ rep ${escapeHtml(d.replyTo.author)}</span>` : ''}
                         ${d.rating ? `<span class="text-amber-400 font-bold">★ ${d.rating}</span>` : ''}
                         <span>·</span>
                         <span>${escapeHtml(timeStr)}</span>
@@ -7109,6 +7280,54 @@
             </div>
           ` : ''}
 
+          <!-- USER-FACING ANNOUNCEMENT BANNER: VOTED GAMES CHOSEN / IN-PROGRESS / DONE -->
+          ${(() => {
+            const announced = allVotes.filter((v) => v && (v.status === 'inprogress' || v.status === 'done'));
+            if (!announced.length) return '';
+            const myVotedSet = new Set(Array.isArray(state.votedIds) ? state.votedIds : []);
+            const myUName = ((state.currentUser && state.currentUser.name) || getSavedGuestName() || '').trim().toLowerCase();
+            const myUId = (state.currentUser && state.currentUser.id) ? String(state.currentUser.id) : '';
+            const sortedAnn = [...announced].sort((a, b) => {
+              const aMine = myVotedSet.has(a.id) ? 1 : 0;
+              const bMine = myVotedSet.has(b.id) ? 1 : 0;
+              if (bMine !== aMine) return bMine - aMine;
+              return String(b.statusUpdatedAt || '').localeCompare(String(a.statusUpdatedAt || ''));
+            });
+            return `
+            <div class="bg-surface border border-sky-500/35 rounded-2xl p-4 sm:p-5 space-y-3 bg-gradient-to-r from-sky-500/[0.08] via-[#14171c] to-emerald-500/[0.07]">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/40 text-[11px] font-black text-sky-200 uppercase">
+                    <i data-lucide="megaphone" class="w-3.5 h-3.5"></i> Thông Báo Chốt Dịch Từ ROBIN
+                  </span>
+                  <span class="text-xs text-slate-300 font-semibold">${announced.filter((x) => x.status === 'inprogress').length} đang làm · ${announced.filter((x) => x.status === 'done').length} đã xong</span>
+                </div>
+                <span class="text-[11px] text-muted">Tự động báo chuông cho anh em đã vote khi ROBIN chốt dịch</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                ${sortedAnn.slice(0, 6).map((v) => {
+                  const isDone = v.status === 'done';
+                  const isMine = myVotedSet.has(v.id) || !!(v.proposedBy && ((myUId && String(v.proposedBy.id) === myUId) || (myUName && String(v.proposedBy.name || '').toLowerCase() === myUName)));
+                  return `
+                  <button type="button" data-open-inbox-item="vote_banner_${escapeHtml(v.id)}" data-inbox-key="vote:${escapeHtml(v.id)}"
+                    class="text-left p-2.5 rounded-xl border ${isDone ? 'border-emerald-500/35 bg-emerald-500/[0.07] hover:bg-emerald-500/[0.13]' : 'border-sky-500/35 bg-sky-500/[0.07] hover:bg-sky-500/[0.13]'} transition-colors flex items-center gap-3">
+                    <div class="w-12 h-9 rounded-lg overflow-hidden bg-black/50 border border-white/10 shrink-0 flex items-center justify-center">
+                      ${v.cover ? `<img src="${toFastSrc(v.cover)}" alt="" class="w-full h-full object-cover" />` : (isDone ? '✅' : '🔥')}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded text-[9.5px] font-black uppercase ${isDone ? 'bg-emerald-500/25 text-emerald-200' : 'bg-sky-500/25 text-sky-200'}">${isDone ? '✅ Đã xong' : '🔥 Đang Việt hóa'}</span>
+                        ${isMine ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/25 text-[9.5px] font-black text-amber-200">⭐ Bạn đã vote</span>' : ''}
+                      </div>
+                      <div class="text-xs font-extrabold text-white truncate mt-1">${escapeHtml(v.title)}</div>
+                    </div>
+                    <span class="text-xs font-bold ${isDone ? 'text-emerald-300' : 'text-sky-300'} shrink-0">→</span>
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>`;
+          })()}
+
           <!-- MODERN AUTOCOMPLETE PROPOSAL FORM -->
           ${sched.lockPropose && !state.editMode ? `
             <div class="bg-surface border border-rose-500/30 rounded-2xl p-6 text-center space-y-2">
@@ -8956,10 +9175,11 @@
         const nextSt = setVoteSt.getAttribute('data-status');
         if (item && ['voting', 'inprogress', 'done'].includes(nextSt)) {
           item.status = nextSt;
-          const stLabel = nextSt === 'inprogress' ? 'Đang làm' : (nextSt === 'done' ? 'Đã xong' : 'Đang vote');
+          item.statusUpdatedAt = new Date().toISOString();
+          const stLabel = nextSt === 'inprogress' ? 'Đang Việt hóa' : (nextSt === 'done' ? 'Đã hoàn tất' : 'Đang bình chọn');
           persistState(); render();
           pushCloudAction({ action: 'sync_votes', votes: state.votes });
-          showToast(`Đã chuyển "${item.title}" sang mục ${stLabel}!`);
+          showToast(`Đã chuyển "${item.title}" sang "${stLabel}" & thông báo cho người đã vote!`);
         }
         return;
       }
@@ -9507,7 +9727,43 @@
         const dd = document.getElementById('inboxDropdown');
         if (dd) dd.classList.add('hidden');
         updateInboxUI();
-        if (rkey.startsWith('game:')) {
+        if (rkey.startsWith('vote:')) {
+          const vid = rkey.slice(5);
+          const vObj = (state.votes || []).find((x) => x && x.id === vid);
+          if (vObj && vObj.status === 'done') {
+            const vNorm = normText(vObj.title || '');
+            const gHit = (state.games || []).find((g) => g && vNorm && (normText(g.title) === vNorm || normText(g.title).includes(vNorm) || vNorm.includes(normText(g.title))));
+            if (gHit) {
+              if (isGameNsfw(gHit) !== !!state.nsfwMode) { state.nsfwMode = isGameNsfw(gHit); syncNsfwModeUi(); }
+              state.selectedGameId = gHit.id;
+              state.detailTab = 'overview';
+              navigate('detail');
+              return;
+            }
+          }
+          if (vObj && typeof vObj.isNsfw === 'boolean' && state.nsfwMode !== !!vObj.isNsfw) {
+            state.nsfwMode = !!vObj.isNsfw;
+            syncNsfwModeUi();
+          }
+          state.voteStatusFilter = 'all';
+          navigate('vote');
+          setTimeout(() => {
+            const card = document.querySelector(`[data-vote-card="${vid}"], [data-vote-id="${vid}"]`);
+            if (card) {
+              card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              card.classList.add('ring-2', 'ring-sky-400');
+              setTimeout(() => card.classList.remove('ring-2', 'ring-sky-400'), 2400);
+            }
+          }, 160);
+          return;
+        } else if (rkey.startsWith('chat:')) {
+          const rm = rkey.slice(5) || 'chung';
+          if (rm === 'khu-18' && !state.nsfwMode) { state.nsfwMode = true; syncNsfwModeUi(); }
+          state.chatRoom = rm;
+          navigate('chat');
+          fetchCommunityChatRoom(rm, false);
+          return;
+        } else if (rkey.startsWith('game:')) {
           state.selectedGameId = rkey.slice(5);
           state.detailTab = 'reviews';
           navigate('detail');
