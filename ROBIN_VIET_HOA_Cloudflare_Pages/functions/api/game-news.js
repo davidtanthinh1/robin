@@ -968,6 +968,337 @@ async function handleDetailRequest(url, env) {
   return Response.json({ error: 'Không thể tải nội dung chi tiết từ nguồn này, bạn có thể bấm nút Xem trang gốc.' }, { status: 502 });
 }
 
+
+function buildDlsiteCoverFromCode(rawCode) {
+  const code = String(rawCode || '').toUpperCase().trim();
+  const m = code.match(/^(RJ|BJ|VJ)(\d{6,8})$/);
+  if (!m) return '';
+  const prefix = m[1];
+  const digits = m[2];
+  const num = parseInt(digits, 10);
+  if (!num) return '';
+  const bucket = Math.ceil(num / 1000) * 1000;
+  const bucketStr = prefix + String(bucket).padStart(digits.length, '0');
+  const folder = prefix === 'BJ' ? 'books' : (prefix === 'VJ' ? 'professional' : 'doujin');
+  return toProxy(`https://img.dlsite.jp/modpub/images2/work/${folder}/${bucketStr}/${code}_img_main.jpg`);
+}
+
+function buildDlsiteWorkUrl(rawCode) {
+  const code = String(rawCode || '').toUpperCase().trim();
+  const m = code.match(/^(RJ|BJ|VJ)(\d{6,8})$/);
+  if (!m) return '';
+  const seg = m[1] === 'BJ' ? 'books' : (m[1] === 'VJ' ? 'pro' : 'maniax');
+  return `https://www.dlsite.com/${seg}/work/=/product_id/${code}.html`;
+}
+
+function parseDlsiteHtmlCards(html, fallbackStudio = '') {
+  const out = [];
+  const seen = new Set();
+  if (!html) return out;
+  const cardRe = /<a[^>]+href="(https?:\/\/www\.dlsite\.com\/(?:maniax|pro|books|ecchi-eng)\/work\/=\/product_id\/((?:RJ|BJ|VJ)\d{6,8})\.html)"[^>]*>([\s\S]*?)<\/a>/gi;
+  let cm;
+  while ((cm = cardRe.exec(html)) !== null && out.length < 28) {
+    const link = cm[1];
+    const code = cm[2].toUpperCase();
+    if (seen.has(code)) continue;
+    const inner = cm[3] || '';
+    const titleAttrM = cm[0].match(/\btitle="([^"]{2,260})"/i);
+    const imgAltM = inner.match(/\balt="([^"]{2,260})"/i);
+    const textTitle = stripHtml(inner).trim();
+    const title = decodeEntities((titleAttrM && titleAttrM[1]) || (imgAltM && imgAltM[1]) || textTitle || '').trim();
+    if (!title || title.length < 2 || /^(dl|buy|cart|詳細|購入|無料|体験版)$/i.test(title)) continue;
+    seen.add(code);
+    const after = html.slice(cm.index, cm.index + 700);
+    const makerM = after.match(/class="[^"]*maker_name[^"]*"[^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/i)
+      || after.match(/maker_id\/RG\d+\.html"[^>]*>([\s\S]*?)<\/a>/i);
+    const maker = decodeEntities(stripHtml(makerM ? makerM[1] : '')).trim() || fallbackStudio;
+    out.push({
+      id: 'dlsite-' + code,
+      code,
+      title,
+      gameTitle: title,
+      developer: maker,
+      url: link,
+      cover: buildDlsiteCoverFromCode(code),
+      date: 'DLsite R18',
+      excerpt: [code, maker ? `Studio: ${maker}` : '', 'DLsite R18'].filter(Boolean).join(' · '),
+      source: 'DLsite R18',
+      catKey: 'dlsite_18',
+      badge: code,
+      isNsfw: true,
+      isGameRelease: true
+    });
+  }
+  return out;
+}
+
+async function handleNewsLiveSearch(url, env) {
+  const rawQ = String(url.searchParams.get('q') || '').trim();
+  const source = String(url.searchParams.get('source') || 'all').toLowerCase();
+  const limit = Math.max(5, Math.min(40, parseInt(url.searchParams.get('limit') || '24', 10) || 24));
+  if (!rawQ) return Response.json({ ok: true, q: '', source, items: [] });
+
+  const hasCjk = /[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/.test(rawQ);
+  const codeMatch = rawQ.match(/\b((?:RJ|BJ|VJ)\d{6,8})\b/i);
+  const f95ThreadMatch = rawQ.match(/f95zone\.to\/threads\/(?:([^\/?#]+)\.)?(\d+)/i);
+  if (!hasCjk && !codeMatch && !f95ThreadMatch && rawQ.length < 2) {
+    return Response.json({ ok: true, q: rawQ, source, items: [] });
+  }
+
+  const results = [];
+  const seenKeys = new Set();
+  const pushItem = (it) => {
+    if (!it || !it.title) return;
+    const key = String(it.code || it.url || it.id || it.title).toLowerCase().replace(/\/+$/, '');
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    results.push(it);
+  };
+
+  const wantDlsite = source === 'all' || source === 'dlsite' || Boolean(codeMatch);
+  const wantF95 = (source === 'all' || source === 'f95' || Boolean(f95ThreadMatch)) && !codeMatch;
+  const tasks = [];
+
+  if (wantDlsite) {
+    if (codeMatch) {
+      const code = codeMatch[1].toUpperCase();
+      const seg = code.startsWith('BJ') ? 'books' : (code.startsWith('VJ') ? 'pro' : 'maniax');
+      tasks.push((async () => {
+        try {
+          const r = await fetchWithTimeout(
+            `https://www.dlsite.com/${seg}/product/info/ajax?product_id=${encodeURIComponent(code)}&cdn_cache_min=1`,
+            { headers: { 'Accept': 'application/json, text/plain, */*', 'Referer': 'https://www.dlsite.com/maniax/' } },
+            5000
+          );
+          if (r && r.ok) {
+            const data = await r.json().catch(() => null);
+            const info = data && (data[code] || Object.values(data)[0]);
+            if (info && info.work_name) {
+              const rawImg = info.work_image ? (info.work_image.startsWith('//') ? 'https:' + info.work_image : info.work_image) : '';
+              const cover = rawImg ? toProxy(rawImg) : buildDlsiteCoverFromCode(code);
+              const maker = String(info.maker_name || '').trim();
+              const rate = info.rate_average_2dp ? `★ ${info.rate_average_2dp}/5` : '';
+              const dlCount = info.dl_count ? `${Number(info.dl_count).toLocaleString('vi-VN')} DL` : '';
+              const regDate = info.regist_date ? String(info.regist_date).slice(0, 10) : 'DLsite R18';
+              pushItem({
+                id: 'dlsite-' + code,
+                code,
+                title: decodeEntities(info.work_name),
+                gameTitle: decodeEntities(info.work_name),
+                developer: maker,
+                url: buildDlsiteWorkUrl(code),
+                cover,
+                date: regDate,
+                excerpt: [code, maker ? `Studio: ${maker}` : '', info.work_type_string || '', rate, dlCount].filter(Boolean).join(' · '),
+                source: 'DLsite R18',
+                catKey: 'dlsite_18',
+                badge: code,
+                isNsfw: true,
+                isGameRelease: true,
+                _priority: 100
+              });
+              return;
+            }
+          }
+        } catch (_) {}
+        pushItem({
+          id: 'dlsite-' + code,
+          code,
+          title: `${code} · DLsite R18`,
+          gameTitle: code,
+          developer: '',
+          url: buildDlsiteWorkUrl(code),
+          cover: buildDlsiteCoverFromCode(code),
+          date: 'DLsite R18',
+          excerpt: `Mã sản phẩm ${code} trên DLsite R18 — bấm để tải đầy đủ thông tin, ảnh & mô tả.`,
+          source: 'DLsite R18',
+          catKey: 'dlsite_18',
+          badge: code,
+          isNsfw: true,
+          isGameRelease: true,
+          _priority: 95
+        });
+      })());
+    }
+
+    tasks.push((async () => {
+      try {
+        const sugUrl = `https://www.dlsite.com/suggest/?term=${encodeURIComponent(rawQ)}&site=adult-jp&time=${Date.now()}`;
+        const r = await fetchWithTimeout(sugUrl, {
+          headers: { 'Accept': 'application/json, text/plain, */*', 'Referer': 'https://www.dlsite.com/maniax/' }
+        }, 4500);
+        if (!r || !r.ok) return;
+        const data = await r.json().catch(() => null);
+        if (!data || typeof data !== 'object') return;
+        const works = Array.isArray(data.work) ? data.work : [];
+        for (const w of works.slice(0, 18)) {
+          const code = String(w.workno || '').toUpperCase().trim();
+          const name = decodeEntities(w.work_name || '').trim();
+          if (!code || !name) continue;
+          const maker = decodeEntities(w.maker_name || '').trim();
+          pushItem({
+            id: 'dlsite-' + code,
+            code,
+            title: name,
+            gameTitle: name,
+            developer: maker,
+            url: buildDlsiteWorkUrl(code),
+            cover: buildDlsiteCoverFromCode(code),
+            date: 'DLsite R18',
+            excerpt: [code, maker ? `Studio: ${maker}` : '', w.work_type || 'DLsite R18'].filter(Boolean).join(' · '),
+            source: 'DLsite R18',
+            catKey: 'dlsite_18',
+            badge: code,
+            isNsfw: true,
+            isGameRelease: true,
+            _priority: 85
+          });
+        }
+        const makers = Array.isArray(data.maker) ? data.maker : [];
+        if (makers.length) {
+          const topMaker = makers[0];
+          const mid = String(topMaker.maker_id || '').trim();
+          const mName = decodeEntities(topMaker.maker_name || '').trim();
+          if (/^RG\d+$/i.test(mid)) {
+            const mr = await fetchWithTimeout(
+              `https://www.dlsite.com/maniax/circle/profile/=/maker_id/${encodeURIComponent(mid)}.html`,
+              { headers: { 'Accept-Language': 'ja,en;q=0.8', 'Referer': 'https://www.dlsite.com/maniax/' } },
+              4500
+            );
+            if (mr && mr.ok) {
+              const mHtml = await mr.text();
+              for (const card of parseDlsiteHtmlCards(mHtml, mName).slice(0, 14)) {
+                card._priority = 80;
+                pushItem(card);
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    })());
+
+    if (!codeMatch) {
+      tasks.push((async () => {
+        try {
+          const kwUrl = `https://www.dlsite.com/maniax/fsr/=/keyword/${encodeURIComponent(rawQ)}/order/trend/per_page/30`;
+          const r = await fetchWithTimeout(kwUrl, {
+            headers: { 'Accept-Language': 'ja,en;q=0.8', 'Referer': 'https://www.dlsite.com/maniax/' }
+          }, 5000);
+          if (r && r.ok) {
+            const html = await r.text();
+            for (const card of parseDlsiteHtmlCards(html).slice(0, 18)) {
+              card._priority = 70;
+              pushItem(card);
+            }
+          }
+        } catch (_) {}
+      })());
+    }
+  }
+
+  if (wantF95) {
+    tasks.push((async () => {
+      try {
+        const f95Hdrs = {
+          'Accept': 'application/json, text/plain, */*',
+          'Referer': 'https://f95zone.to/sam/latest_alpha/',
+          'X-Requested-With': 'XMLHttpRequest'
+        };
+        if (env && env.F95_COOKIE) f95Hdrs['Cookie'] = String(env.F95_COOKIE).trim();
+        const searchTerm = f95ThreadMatch
+          ? decodeURIComponent(f95ThreadMatch[1] || '').replace(/[-_.]+/g, ' ').trim() || f95ThreadMatch[2]
+          : rawQ;
+        const urlsToTry = [
+          `https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&search=${encodeURIComponent(searchTerm)}&sort=likes&rows=24`
+        ];
+        if (!f95ThreadMatch && !hasCjk && searchTerm.length >= 2) {
+          urlsToTry.push(`https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&creator=${encodeURIComponent(searchTerm)}&sort=likes&rows=16`);
+        }
+        const f95ResList = await Promise.all(urlsToTry.map((u) => fetchWithTimeout(u, { headers: f95Hdrs }, 5000).then((r) => (r && r.ok ? r.json().catch(() => null) : null)).catch(() => null)));
+        const ENGINE_MAP = { 1: 'ADRIFT', 2: 'Flash', 3: 'HTML', 4: 'Java', 5: 'Others', 6: 'QSP', 7: 'RAGS', 8: 'RPGM', 9: "Ren'Py", 10: 'Tads', 11: 'Unity', 12: 'Unreal Engine', 13: 'WebGL', 14: 'Wolf RPG', 33: 'Godot' };
+        const STATUS_MAP = { 18: 'Completed', 20: 'On Hold', 22: 'Abandoned' };
+        for (const payload of f95ResList) {
+          const list = (payload && payload.msg && Array.isArray(payload.msg.data)) ? payload.msg.data : [];
+          for (const g of list) {
+            if (!g || !g.thread_id || !g.title) continue;
+            const tid = String(g.thread_id);
+            const tUrl = `https://f95zone.to/threads/${tid}/`;
+            const ver = g.version ? String(g.version).trim() : '';
+            const creator = String(g.creator || '').trim();
+            const prefs = Array.isArray(g.prefixes) ? g.prefixes.map(Number) : [];
+            const eng = prefs.map((p) => ENGINE_MAP[p]).find(Boolean) || '';
+            const f95St = prefs.map((p) => STATUS_MAP[p]).find(Boolean) || '';
+            const rating = g.rating ? Number(g.rating).toFixed(1) : '';
+            const cover = g.cover ? toProxy(g.cover.startsWith('//') ? 'https:' + g.cover : g.cover) : '';
+            const titleClean = decodeEntities(String(g.title));
+            pushItem({
+              id: 'f95-search-' + tid,
+              title: ver ? `${titleClean} (${ver})` : titleClean,
+              gameTitle: titleClean,
+              version: ver,
+              engine: eng,
+              f95Status: f95St,
+              developer: creator,
+              url: tUrl,
+              cover,
+              date: ver ? `${ver} · F95Zone Live` : 'F95Zone Live',
+              excerpt: [creator ? `Dev: ${creator}` : '', eng, f95St, rating ? `★ ${rating}/5 F95` : ''].filter(Boolean).join(' · '),
+              source: 'F95Zone Live',
+              catKey: 'f95_new',
+              badge: rating ? `★ ${rating}/5 F95` : (eng || 'F95Zone'),
+              isNsfw: true,
+              isGameRelease: true,
+              _priority: f95ThreadMatch && f95ThreadMatch[2] === tid ? 105 : 75
+            });
+          }
+        }
+        if (f95ThreadMatch && !results.some((x) => x.url && x.url.includes('/threads/' + f95ThreadMatch[2]))) {
+          const tid = f95ThreadMatch[2];
+          pushItem({
+            id: 'f95-search-' + tid,
+            title: searchTerm || `F95Zone Thread #${tid}`,
+            gameTitle: searchTerm || `F95Zone #${tid}`,
+            url: `https://f95zone.to/threads/${tid}/`,
+            cover: '',
+            date: 'F95Zone Live',
+            excerpt: `Thread F95Zone #${tid} — bấm để xem đầy đủ thông tin, ảnh & link tải.`,
+            source: 'F95Zone Live',
+            catKey: 'f95_new',
+            badge: 'F95Zone',
+            isNsfw: true,
+            isGameRelease: true,
+            _priority: 100
+          });
+        }
+      } catch (_) {}
+    })());
+  }
+
+  await Promise.all(tasks);
+
+  const qLow = rawQ.toLowerCase();
+  results.sort((a, b) => {
+    const score = (x) => {
+      let s = x._priority || 50;
+      const tLow = String(x.gameTitle || x.title || '').toLowerCase();
+      const dLow = String(x.developer || '').toLowerCase();
+      const cLow = String(x.code || '').toLowerCase();
+      if (cLow && cLow === qLow) s += 60;
+      if (tLow === qLow) s += 40;
+      else if (tLow.startsWith(qLow)) s += 20;
+      else if (tLow.includes(qLow)) s += 10;
+      if (dLow && dLow.includes(qLow)) s += 15;
+      return s;
+    };
+    return score(b) - score(a);
+  });
+
+  const cleanItems = results.slice(0, limit).map(({ _priority, ...rest }) => rest);
+  return Response.json({ ok: true, q: rawQ, source, items: cleanItems }, {
+    headers: { 'Cache-Control': 'public, max-age=120' }
+  });
+}
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const bypassCache = url.searchParams.has('t');
@@ -978,6 +1309,10 @@ export async function onRequestGet({ request, env }) {
       const hit = await cache.match(cacheKey);
       if (hit) return hit;
     } catch (_) {}
+  }
+
+  if (url.searchParams.get('search') === '1') {
+    return handleNewsLiveSearch(url, env);
   }
 
   if (url.searchParams.get('changelog') === '1') {

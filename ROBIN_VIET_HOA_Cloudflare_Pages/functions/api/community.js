@@ -297,6 +297,12 @@ export async function onRequestPost({ request, env }) {
         userAvatar: user ? user.avatar : (cmt.avatar || 'preset:guest'),
         action: 'comment',
         target: cmt.targetTitle || body.key,
+        targetKey: String(body.key || '').slice(0, 160),
+        targetUrl: String(cmt.targetUrl || '').slice(0, 400),
+        targetSource: String(cmt.targetSource || '').slice(0, 60),
+        targetCatKey: String(cmt.targetCatKey || '').slice(0, 40),
+        targetCover: String(cmt.targetCover || '').slice(0, 400),
+        targetIsNsfw: Boolean(cmt.targetIsNsfw),
         detail: String(cmt.content || '').slice(0, 140),
         device: ident.device, ipMasked: ident.ipMasked, ipHashShort: ident.ipHashShort
       })

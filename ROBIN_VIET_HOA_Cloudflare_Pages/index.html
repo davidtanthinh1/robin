@@ -1665,19 +1665,158 @@
       if (state.view === 'detail' && state.selectedGameId === g.id) render();
     }
 
+    const NEWS_PER_PAGE = 30;
+
     function findLiveNewsById(id) {
       if (!id) return null;
-      return (state.f95NewsSearchResults || []).find((x) => x.id === id)
+      return (state.newsCustomItems || []).find((x) => x.id === id)
+        || (state.newsLiveSuggestItems || []).find((x) => x.id === id)
+        || (state.f95NewsSearchResults || []).find((x) => x.id === id)
         || (state.liveNewsSfw || []).find((x) => x.id === id)
         || (state.liveNewsNsfw || []).find((x) => x.id === id)
         || null;
     }
 
+    function rememberCustomLiveNewsItem(item) {
+      if (!item || !item.id) return;
+      if (!Array.isArray(state.newsCustomItems)) state.newsCustomItems = [];
+      const idx = state.newsCustomItems.findIndex((x) => x.id === item.id);
+      if (idx >= 0) state.newsCustomItems[idx] = Object.assign({}, state.newsCustomItems[idx], item);
+      else state.newsCustomItems.unshift(item);
+      if (state.newsCustomItems.length > 60) state.newsCustomItems = state.newsCustomItems.slice(0, 60);
+    }
+
+    function scrollToCommentsBox() {
+      const tryScroll = (attempt = 0) => {
+        const sec = document.getElementById('communityCommentsSection') || document.getElementById('detailBottomReviewsSection');
+        if (sec) {
+          sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          sec.classList.add('ring-2', 'ring-amber-400/80', 'rounded-2xl');
+          setTimeout(() => sec.classList.remove('ring-2', 'ring-amber-400/80'), 2600);
+          return;
+        }
+        if (attempt < 6) setTimeout(() => tryScroll(attempt + 1), 180);
+      };
+      setTimeout(() => tryScroll(0), 120);
+    }
+
+    let _newsSuggestTimer = null;
+    let _newsSuggestSeq = 0;
+
+    function renderNewsLiveSuggestDropdown(query, items, loading = false) {
+      const dd = document.getElementById('newsLiveSuggestDropdown');
+      if (!dd) return;
+      const q = String(query || '').trim();
+      if (!q) {
+        dd.classList.add('hidden');
+        dd.innerHTML = '';
+        return;
+      }
+      if (loading && (!items || !items.length)) {
+        dd.innerHTML = `<div class="px-4 py-3.5 text-xs text-rose-200 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span> Đang tìm trực tiếp trên F95Zone &amp; DLsite R18 cho "${escapeHtml(q)}"...</div>`;
+        dd.classList.remove('hidden');
+        return;
+      }
+      if (!items || !items.length) {
+        dd.innerHTML = `<div class="px-4 py-3 text-xs text-slate-400">Chưa thấy gợi ý cho "${escapeHtml(q)}" — bấm <strong class="text-rose-300">Tìm ngay</strong> hoặc thử mã RJ (VD: RJ01778408), tên Nhật, hoặc tên Dev/Studio.</div>`;
+        dd.classList.remove('hidden');
+        return;
+      }
+      dd.innerHTML = `
+        <div class="px-3.5 py-2 bg-white/[0.03] border-b border-white/10 flex items-center justify-between text-[10.5px] font-bold text-slate-300">
+          <span>Gợi ý trực tiếp (${items.length} kết quả · F95Zone &amp; DLsite R18)</span>
+          <span class="text-amber-300">Bấm vào game để mở ngay</span>
+        </div>
+        ${items.slice(0, 14).map((it) => {
+          const isDl = String(it.source || '').toLowerCase().includes('dlsite') || it.catKey === 'dlsite_18';
+          return `
+            <div class="px-3 py-2.5 hover:bg-white/[0.06] transition-colors flex items-center gap-3">
+              <button type="button" data-open-live-news="${escapeHtml(it.id)}" class="flex items-center gap-3 min-w-0 flex-1 text-left">
+                <div class="w-16 h-10 rounded-lg overflow-hidden bg-black/50 border border-subtle shrink-0">
+                  ${it.cover ? `<img src="${toFastSrc(it.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="w-full h-full object-cover" />` : `<div class="w-full h-full flex items-center justify-center text-[10px] text-slate-500">${isDl ? 'DLsite' : 'F95'}</div>`}
+                </div>
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded text-[9.5px] font-black ${isDl ? 'bg-pink-600/90 text-white' : 'bg-rose-600/90 text-white'}">${isDl ? 'DLsite R18' : 'F95Zone'}</span>
+                    ${it.code ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[9.5px] font-mono font-extrabold text-amber-300">${escapeHtml(it.code)}</span>` : ''}
+                    ${it.version ? `<span class="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-[9.5px] font-bold text-violet-200">${escapeHtml(it.version)}</span>` : ''}
+                    ${it.engine ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-[9.5px] font-bold text-sky-300">${escapeHtml(it.engine)}</span>` : ''}
+                  </div>
+                  <div class="text-xs font-extrabold text-white line-clamp-1">${escapeHtml(it.gameTitle || it.title)}</div>
+                  <div class="text-[10.5px] text-slate-400 truncate">${escapeHtml(it.developer ? `Dev / Studio: ${it.developer}` : (it.excerpt || ''))}</div>
+                </div>
+              </button>
+              <button type="button" data-quick-vote-title="${escapeHtml(it.gameTitle || it.title)}" data-quick-vote-nsfw="1" data-quick-vote-url="${escapeHtml(it.url || '')}" data-quick-vote-src="${escapeHtml(it.source || 'DLsite R18')}" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-[10px] font-extrabold shrink-0">+ Vote</button>
+            </div>
+          `;
+        }).join('')}
+      `;
+      dd.classList.remove('hidden');
+    }
+
+    function scheduleNewsLiveSuggest(rawQuery) {
+      const q = String(rawQuery || '').trim();
+      state.f95NewsSearchQuery = q;
+      clearTimeout(_newsSuggestTimer);
+      const hasCjk = /[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/.test(q);
+      const isCode = /\b(?:RJ|BJ|VJ)\d{5,8}\b/i.test(q);
+      if (!q || (!hasCjk && !isCode && q.length < 2)) {
+        state.newsLiveSuggestItems = [];
+        renderNewsLiveSuggestDropdown('', []);
+        return;
+      }
+      // Instant local match from already-loaded news items while waiting for live API
+      const qLow = q.toLowerCase();
+      const localPool = [...(state.liveNewsNsfw || []), ...(state.f95NewsSearchResults || [])];
+      const localHits = [];
+      const seenLocal = new Set();
+      for (const it of localPool) {
+        if (!it || !it.title) continue;
+        const blob = `${it.title || ''} ${it.gameTitle || ''} ${it.code || ''} ${it.developer || ''} ${it.excerpt || ''} ${it.badge || ''} ${it.url || ''}`.toLowerCase();
+        if (blob.includes(qLow)) {
+          const k = (it.url || it.id || '').toLowerCase();
+          if (!seenLocal.has(k)) { seenLocal.add(k); localHits.push(it); }
+        }
+        if (localHits.length >= 6) break;
+      }
+      state.newsLiveSuggestItems = localHits;
+      renderNewsLiveSuggestDropdown(q, localHits, true);
+
+      const seq = ++_newsSuggestSeq;
+      _newsSuggestTimer = setTimeout(async () => {
+        if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+        try {
+          const srcMode = state.newsLiveSearchSource || 'all';
+          const r = await fetch(`/api/game-news?search=1&q=${encodeURIComponent(q)}&source=${encodeURIComponent(srcMode)}&limit=16`);
+          if (seq !== _newsSuggestSeq) return;
+          if (r && r.ok) {
+            const d = await r.json();
+            const liveRows = Array.isArray(d && d.items) ? d.items : [];
+            const merged = [...liveRows];
+            const seen = new Set(liveRows.map((x) => (x.url || x.id || '').toLowerCase()));
+            for (const lh of localHits) {
+              const k = (lh.url || lh.id || '').toLowerCase();
+              if (!seen.has(k)) { seen.add(k); merged.push(lh); }
+            }
+            state.newsLiveSuggestItems = merged;
+            renderNewsLiveSuggestDropdown(q, merged, false);
+          } else {
+            renderNewsLiveSuggestDropdown(q, localHits, false);
+          }
+        } catch (_) {
+          if (seq === _newsSuggestSeq) renderNewsLiveSuggestDropdown(q, localHits, false);
+        }
+      }, 260);
+    }
+
     async function runF95NewsSearch(rawQuery) {
       const q = String(rawQuery || '').trim();
       state.f95NewsSearchQuery = q;
+      const dd = document.getElementById('newsLiveSuggestDropdown');
+      if (dd) dd.classList.add('hidden');
       if (!q) {
         state.f95NewsSearchResults = [];
+        state.newsLiveSuggestItems = [];
         state.f95NewsSearchDone = false;
         state.f95NewsSearching = false;
         if (state.view === 'news') render();
@@ -1687,31 +1826,11 @@
       state.f95NewsSearchDone = false;
       if (state.view === 'news') render();
       try {
-        const r = await fetch(`/api/search-games?q=${encodeURIComponent(q)}&nsfw=1&f95only=1`);
+        const srcMode = state.newsLiveSearchSource || 'all';
+        const r = await fetch(`/api/game-news?search=1&q=${encodeURIComponent(q)}&source=${encodeURIComponent(srcMode)}&limit=30`);
         if (r && r.ok) {
           const d = await r.json();
-          const rows = Array.isArray(d.items) ? d.items : [];
-          state.f95NewsSearchResults = rows.map((it, idx) => {
-            const verOnly = String(it.gameVersion || '').split('·')[0].trim();
-            const tidM = String(it.storeUrl || '').match(/\/threads\/(?:[^\/]+\.)?(\d+)/i);
-            return {
-              id: 'f95-search-' + (tidM ? tidM[1] : idx) + '-' + idx,
-              title: verOnly ? `${it.title} (${verOnly})` : it.title,
-              gameTitle: it.title,
-              version: verOnly,
-              engine: it.engine || '',
-              f95Status: it.f95Status || '',
-              url: it.storeUrl || '',
-              cover: it.thumb || (Array.isArray(it.screenshots) && it.screenshots[0]) || '',
-              date: it.gameVersion || 'F95Zone Live',
-              excerpt: [it.developer ? `Dev: ${it.developer}` : '', it.engine || '', it.steamReview || '', it.genre || ''].filter(Boolean).join(' · '),
-              source: 'F95Zone Live',
-              catKey: 'f95_new',
-              badge: it.communityRating ? `★ ${it.communityRating}/5 F95` : (it.engine || 'F95Zone'),
-              isNsfw: true,
-              isGameRelease: true
-            };
-          });
+          state.f95NewsSearchResults = Array.isArray(d && d.items) ? d.items : [];
         } else {
           state.f95NewsSearchResults = [];
         }
@@ -1723,11 +1842,80 @@
       if (state.view === 'news') render();
     }
 
-    async function openLiveNewsItem(id) {
+    async function goToNewsPage(targetPage) {
+      const nextP = Math.max(1, Number(targetPage) || 1);
+      const mode = state.nsfwMode ? 'nsfw' : 'sfw';
+      const activeCat = state.newsCat || 'all';
+      state.newsPage = nextP;
+      state.newsSavedScrollY = 0;
+
+      // If user requests a page beyond currently loaded items, auto-fetch next server page(s)
+      const countFiltered = () => {
+        const rawLive = mode === 'nsfw' ? (state.liveNewsNsfw || []) : (state.liveNewsSfw || []);
+        if (activeCat === 'robin') return (state.news || []).length;
+        const robinCount = activeCat === 'all' ? (state.news || []).length : 0;
+        const liveCount = activeCat === 'all'
+          ? rawLive.length
+          : rawLive.filter((x) => x.catKey === activeCat).length;
+        return robinCount + liveCount;
+      };
+
+      const needed = nextP * NEWS_PER_PAGE;
+      if (activeCat !== 'robin' && countFiltered() < needed && state.liveNewsHasMore[mode] && !state.liveNewsLoadingMore && !state.liveNewsLoading && (location.protocol === 'http:' || location.protocol === 'https:')) {
+        state.liveNewsLoadingMore = true;
+        if (state.view === 'news') render();
+        let tries = 0;
+        while (countFiltered() < needed && state.liveNewsHasMore[mode] && tries < 2) {
+          tries++;
+          const srvPage = (state.liveNewsPage[mode] || 1) + 1;
+          try {
+            const r = await fetch(`/api/game-news?mode=${encodeURIComponent(mode)}&page=${srvPage}`);
+            if (!r || !r.ok) { state.liveNewsHasMore[mode] = false; break; }
+            const d = await r.json();
+            const incoming = Array.isArray(d && d.items) ? d.items : [];
+            const curList = mode === 'nsfw' ? (state.liveNewsNsfw || []) : (state.liveNewsSfw || []);
+            const seenKeys = new Set(curList.map((x) => (x.url || x.id || '').toLowerCase()));
+            const fresh = incoming.filter((x) => {
+              const k = (x.url || x.id || '').toLowerCase();
+              if (!k || seenKeys.has(k)) return false;
+              seenKeys.add(k);
+              return true;
+            });
+            if (fresh.length) {
+              const merged = [...curList, ...fresh];
+              if (mode === 'nsfw') state.liveNewsNsfw = merged;
+              else state.liveNewsSfw = merged;
+              state.liveNewsPage[mode] = srvPage;
+            }
+            if (d && d.hasMore === false) state.liveNewsHasMore[mode] = false;
+            else if (!incoming.length) state.liveNewsHasMore[mode] = false;
+          } catch (_) {
+            break;
+          }
+        }
+        state.liveNewsLoadingMore = false;
+      }
+
+      if (state.view === 'news') {
+        render();
+        const gridTop = document.getElementById('newsGridSection');
+        if (gridTop) gridTop.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        else window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    async function openLiveNewsItem(id, opts = {}) {
       const item = findLiveNewsById(id);
       if (!item) return;
+      if (state.view === 'news') {
+        state.newsSavedScrollY = window.scrollY || 0;
+        state.newsLastOpenedId = item.id;
+      }
+      const dd = document.getElementById('newsLiveSuggestDropdown');
+      if (dd) dd.classList.add('hidden');
       state.selectedLiveNewsId = item.id;
       navigate('live_article');
+      if (opts && opts.scrollToComments) scrollToCommentsBox();
       if (!item.url || state.liveArticleCache[item.url]) return;
       state.liveArticleLoading = true;
       render();
@@ -1751,7 +1939,10 @@
         state.liveArticleCache[item.url] = { error: 'Kết nối tới nguồn bài viết bị gián đoạn.' };
       }
       state.liveArticleLoading = false;
-      if (state.view === 'live_article' && state.selectedLiveNewsId === item.id) render();
+      if (state.view === 'live_article' && state.selectedLiveNewsId === item.id) {
+        render();
+        if (opts && opts.scrollToComments) scrollToCommentsBox();
+      }
     }
 
     function renderDetailDevMetaHtml(g) {
@@ -2987,10 +3178,12 @@
         bodyEl.innerHTML = '<div class="text-center py-10 text-xs text-muted">Chưa có hoạt động nào khớp bộ lọc.</div>';
         return;
       }
-      bodyEl.innerHTML = list.map((lg) => {
+      window._adminLogsFilteredList = list;
+      bodyEl.innerHTML = list.map((lg, logIdx) => {
         const am = ACTION_META[lg.action] || { label: lg.action, cls: 'bg-white/10 border-subtle text-slate-300' };
+        const canJump = ['comment', 'download_click', 'bookmark', 'vote_game', 'unvote_game', 'vote_mod', 'unvote_mod', 'propose_game'].includes(lg.action);
         return `
-          <div class="rounded-xl bg-surface-2/70 border border-subtle/80 px-3.5 py-2.5 flex items-start gap-3">
+          <div ${canJump ? `data-admin-log-jump="${logIdx}" role="button" tabindex="0"` : ''} class="rounded-xl bg-surface-2/70 border border-subtle/80 px-3.5 py-2.5 flex items-start gap-3 ${canJump ? 'cursor-pointer hover:border-amber-400/60 hover:bg-white/[0.05] transition group' : ''}">
             <div class="w-8 h-8 rounded-full bg-surface border border-subtle flex items-center justify-center overflow-hidden shrink-0 mt-0.5">
               ${renderAvatarInnerHtml(lg.userAvatar, 'text-sm')}
             </div>
@@ -3001,7 +3194,10 @@
                   <span class="px-1.5 py-0.5 rounded-md border text-[10px] font-bold ${am.cls}">${am.label}</span>
                   ${lg.target ? `<span class="text-xs font-bold text-amber-200 truncate">${escapeHtml(lg.target)}</span>` : ''}
                 </div>
-                <span class="text-[10px] text-slate-400 shrink-0">${formatVnLogTime(lg.time)}</span>
+                <div class="flex items-center gap-2 shrink-0">
+                  ${canJump ? `<span class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-[10px] font-extrabold text-amber-300 group-hover:bg-amber-500/30 transition">Đi tới ↗</span>` : ''}
+                  <span class="text-[10px] text-slate-400">${formatVnLogTime(lg.time)}</span>
+                </div>
               </div>
               ${lg.detail ? `<p class="text-[11px] text-slate-300/90 leading-snug">${escapeHtml(lg.detail)}</p>` : ''}
               <div class="flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
@@ -3140,6 +3336,30 @@
       }
       return 'Cộng đồng';
     }
+    function resolveCommentTargetMeta(key) {
+      if (!key) return {};
+      if (key.startsWith('live:')) {
+        const l = findLiveNewsById(key.slice(5));
+        if (l) {
+          return {
+            targetKey: key,
+            targetUrl: l.url || '',
+            targetSource: l.source || 'Tin Game',
+            targetCatKey: l.catKey || '',
+            targetCover: l.cover || '',
+            targetIsNsfw: Boolean(l.isNsfw || state.nsfwMode)
+          };
+        }
+      }
+      if (key.startsWith('game:')) {
+        const g = state.games.find((x) => x.id === key.slice(5));
+        return { targetKey: key, targetIsNsfw: g ? isGameNsfw(g) : false };
+      }
+      if (key.startsWith('article:')) {
+        return { targetKey: key, targetIsNsfw: false };
+      }
+      return { targetKey: key };
+    }
     function getInboxReplies() {
       const all = loadAllComments();
       const ownedSet = new Set(getOwnedCommentIds());
@@ -3214,20 +3434,24 @@
             register: 'vừa tạo tài khoản mới'
           };
           const verb = actLabels[logs[0].action] || 'vừa tương tác';
-          showToast(`🔔 ${logs[0].userName} ${verb}${logs[0].target ? ' ' + logs[0].target : ''}`);
+          showToast(`🔔 ${logs[0].userName} ${verb}${logs[0].target ? ' ' + logs[0].target : ''}`, () => navigateFromAdminLog(logs[0]));
         }
         _adminInboxInitDone = true;
         updateInboxUI();
       } catch (_) {}
     }
 
-    function navigateFromAdminLog(lg) {
+    async function navigateFromAdminLog(lg) {
       if (!lg) return;
       const dd = document.getElementById('inboxDropdown');
       if (dd) dd.classList.add('hidden');
+      const admModal = document.getElementById('adminLogsModal');
+      if (admModal) { admModal.classList.add('hidden'); admModal.classList.remove('flex'); }
       if (typeof markAdminLogsSeen === 'function') markAdminLogsSeen();
       const act = String(lg.action || '');
       const rawTarget = String(lg.target || '').trim();
+      const tKey = String(lg.targetKey || '').trim();
+      const tUrl = String(lg.targetUrl || '').trim();
       const tNorm = normText(rawTarget);
 
       if (act === 'bug_report') {
@@ -3259,35 +3483,106 @@
         return;
       }
       if (['comment', 'download_click', 'bookmark'].includes(act)) {
-        const cleanTitle = rawTarget.replace(/^(game:|news:)/i, '').trim();
+        const cleanTitle = rawTarget.replace(/^(game:|news:|article:|live:)/i, '').trim();
         const cNorm = normText(cleanTitle);
+
+        // 1. Check Game in Kho Game
+        const gameIdHint = tKey.startsWith('game:') ? tKey.slice(5) : '';
         const gMatch = (state.games || []).find((g) => g && (
+          (gameIdHint && g.id === gameIdHint) ||
           g.id === cleanTitle ||
-          normText(g.title) === cNorm ||
-          (cNorm && normText(g.title).includes(cNorm)) ||
-          (cNorm && cNorm.includes(normText(g.title)))
+          (cNorm && normText(g.title) === cNorm) ||
+          (cNorm && cNorm.length >= 4 && normText(g.title).includes(cNorm)) ||
+          (cNorm && normText(g.title).length >= 4 && cNorm.includes(normText(g.title)))
         ));
         if (gMatch) {
           state.selectedGameId = gMatch.id;
           state.detailTab = act === 'comment' ? 'reviews' : act === 'download_click' ? 'install' : 'overview';
           if (isGameNsfw(gMatch) !== !!state.nsfwMode) state.nsfwMode = isGameNsfw(gMatch);
           navigate('detail');
-          if (act === 'comment') {
-            setTimeout(() => {
-              const sec = document.getElementById('communityCommentsSection');
-              if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }, 120);
-          }
+          if (act === 'comment') scrollToCommentsBox();
           return;
         }
+
+        // 2. Check ROBIN own article
+        const artIdHint = tKey.startsWith('article:') ? tKey.slice(8) : '';
         const nMatch = (state.news || []).find((n) => n && (
+          (artIdHint && n.id === artIdHint) ||
           n.id === cleanTitle ||
-          normText(n.title) === cNorm ||
-          (cNorm && normText(n.title).includes(cNorm))
+          (cNorm && normText(n.title) === cNorm) ||
+          (cNorm && cNorm.length >= 4 && normText(n.title).includes(cNorm))
         ));
         if (nMatch) {
-          navigate('news');
-          setTimeout(() => openArticleModal(nMatch.id), 100);
+          state.selectedArticleId = nMatch.id;
+          navigate('article');
+          if (act === 'comment') scrollToCommentsBox();
+          return;
+        }
+
+        // 3. Check Live News (F95Zone / DLsite R18 / Steam / VNDB / Vietgame)
+        const liveIdHint = tKey.startsWith('live:') ? tKey.slice(5) : '';
+        const livePool = [
+          ...(state.newsCustomItems || []),
+          ...(state.newsLiveSuggestItems || []),
+          ...(state.f95NewsSearchResults || []),
+          ...(state.liveNewsNsfw || []),
+          ...(state.liveNewsSfw || [])
+        ];
+        const cleanLower = cleanTitle.toLowerCase();
+        let liveHit = livePool.find((x) => x && (
+          (liveIdHint && x.id === liveIdHint) ||
+          (tUrl && x.url && x.url.replace(/\/+$/, '') === tUrl.replace(/\/+$/, '')) ||
+          (cleanLower && String(x.title || '').toLowerCase() === cleanLower) ||
+          (cleanLower && cleanLower.length >= 5 && String(x.title || '').toLowerCase().includes(cleanLower)) ||
+          (cleanLower && String(x.title || '').length >= 5 && cleanLower.includes(String(x.title || '').toLowerCase()))
+        ));
+
+        // 3b. If we have saved targetUrl or RJ code on the log, build & open live_article immediately!
+        if (!liveHit && (tUrl || /\b(?:RJ|BJ|VJ)\d{6,8}\b/i.test(rawTarget + ' ' + tKey))) {
+          const codeM = (tUrl + ' ' + rawTarget + ' ' + tKey).match(/\b((?:RJ|BJ|VJ)\d{6,8})\b/i);
+          const code = codeM ? codeM[1].toUpperCase() : '';
+          const synthUrl = tUrl || (code ? `https://www.dlsite.com/maniax/work/=/product_id/${code}.html` : '');
+          const synthId = liveIdHint || (code ? 'dlsite-' + code : 'live-jump-' + Date.now());
+          liveHit = {
+            id: synthId,
+            code,
+            title: cleanTitle || code || 'Tin Game',
+            gameTitle: cleanTitle || code || 'Tin Game',
+            url: synthUrl,
+            cover: lg.targetCover || '',
+            source: lg.targetSource || (code ? 'DLsite R18' : 'Tin Game'),
+            catKey: lg.targetCatKey || (code ? 'dlsite_18' : 'f95_new'),
+            badge: code || lg.targetSource || 'Tin Game',
+            isNsfw: Boolean(lg.targetIsNsfw || code || /f95zone|dlsite/i.test(synthUrl))
+          };
+          rememberCustomLiveNewsItem(liveHit);
+        }
+
+        // 3c. Fallback for older logs that only saved the Japanese/English title: live-search DLsite/F95Zone!
+        if (!liveHit && cleanTitle && (location.protocol === 'http:' || location.protocol === 'https:')) {
+          showToast('🔍 Đang tìm bài viết có bình luận...');
+          try {
+            const qClean = cleanTitle.replace(/[✅🔥⭐★✨🎮]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+            const sr = await fetch(`/api/game-news?search=1&q=${encodeURIComponent(qClean)}&source=all&limit=6`);
+            if (sr && sr.ok) {
+              const sd = await sr.json();
+              const found = Array.isArray(sd && sd.items) && sd.items[0] ? sd.items[0] : null;
+              if (found) {
+                if (liveIdHint) found.id = liveIdHint;
+                rememberCustomLiveNewsItem(found);
+                liveHit = found;
+              }
+            }
+          } catch (_) {}
+        }
+
+        if (liveHit) {
+          if (liveHit.isNsfw && !state.nsfwMode) {
+            state.nsfwMode = true;
+            syncNsfwModeUi();
+          }
+          rememberCustomLiveNewsItem(liveHit);
+          openLiveNewsItem(liveHit.id, { scrollToComments: act === 'comment' });
           return;
         }
       }
@@ -3780,12 +4075,18 @@
       return first.replace(/\*\*|\*|`|>/g, '').replace(/\n/g, ' ').trim();
     }
 
-    function showToast(msg) {
+    function showToast(msg, onClick) {
       const toast = document.getElementById('toast');
-      document.getElementById('toastMsg').textContent = msg;
+      const msgEl = document.getElementById('toastMsg');
+      msgEl.textContent = msg + (typeof onClick === 'function' ? ' · Bấm để xem →' : '');
+      toast.onclick = typeof onClick === 'function' ? () => {
+        toast.classList.add('hidden'); toast.classList.remove('flex');
+        onClick();
+      } : null;
+      toast.classList.toggle('cursor-pointer', typeof onClick === 'function');
       toast.classList.remove('hidden'); toast.classList.add('flex');
       clearTimeout(toast._t);
-      toast._t = setTimeout(() => { toast.classList.add('hidden'); toast.classList.remove('flex'); }, 2600);
+      toast._t = setTimeout(() => { toast.classList.add('hidden'); toast.classList.remove('flex'); toast.onclick = null; }, typeof onClick === 'function' ? 5200 : 2600);
     }
 
     function applyUiTheme() {
@@ -5584,60 +5885,71 @@
           ${is18 ? `
             <div class="bg-surface border border-rose-500/35 rounded-2xl p-4 sm:p-5 space-y-3.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded-md bg-rose-600 text-[10px] font-black text-white uppercase">F95ZONE LIVE</span>
-                  <h2 class="text-sm sm:text-base font-black text-white">Tìm kiếm game F95Zone trực tiếp ngay tại web</h2>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-rose-600 text-[10px] font-black text-white uppercase">F95ZONE · DLSITE R18</span>
+                  <h2 class="text-sm sm:text-base font-black text-white">Tìm kiếm game trực tiếp (Tên game, mã RJ/BJ/VJ, tiếng Nhật, Dev/Studio)</h2>
                 </div>
-                ${state.f95NewsSearchDone || state.f95NewsSearchQuery ? `<button type="button" id="clearF95NewsSearchBtn" class="px-2.5 py-1 rounded-lg bg-surface-2 hover:bg-rose-500/20 border border-subtle text-[11px] font-bold text-rose-300 transition">✕ Xóa tìm kiếm</button>` : ''}
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${[
+                    { k: 'all', l: 'Tất cả' },
+                    { k: 'f95', l: 'F95Zone' },
+                    { k: 'dlsite', l: 'DLsite R18' }
+                  ].map((sOpt) => `<button type="button" data-news-search-src="${sOpt.k}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${(state.newsLiveSearchSource || 'all') === sOpt.k ? 'bg-rose-500/25 border-rose-400/70 text-rose-200' : 'bg-surface-2 border-subtle text-slate-400 hover:text-white'}">${sOpt.l}</button>`).join('')}
+                  ${state.f95NewsSearchDone || state.f95NewsSearchQuery ? `<button type="button" id="clearF95NewsSearchBtn" class="px-2.5 py-1 rounded-lg bg-surface-2 hover:bg-rose-500/20 border border-subtle text-[11px] font-bold text-rose-300 transition">✕ Xóa</button>` : ''}
+                </div>
               </div>
               <form id="f95NewsSearchForm" class="flex flex-col sm:flex-row gap-2.5">
-                <div class="relative flex-1">
+                <div class="relative flex-1" id="newsLiveSearchWrap">
                   <i data-lucide="search" class="w-4 h-4 text-rose-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                  <input id="f95NewsSearchInput" type="text" value="${escapeHtml(state.f95NewsSearchQuery || '')}" placeholder="Nhập tên game, tên Dev, hoặc dán thẳng link thread F95Zone (VD: Eternum, Half-Demon Shinobi, Caribdis...)"
+                  <input id="f95NewsSearchInput" type="text" autocomplete="off" value="${escapeHtml(state.f95NewsSearchQuery || '')}" placeholder="Gõ tên game, mã RJ (VD: RJ01778408), tên tiếng Nhật, tên Studio/Dev (TigerGateProject, Caribdis...) hoặc dán link..."
                     class="w-full bg-surface-2 border border-rose-400/35 focus:border-rose-400 focus:outline-none rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-400" />
+                  <div id="newsLiveSuggestDropdown" class="hidden absolute left-0 right-0 top-full mt-2 z-40 bg-[#111520] border border-rose-400/45 rounded-2xl shadow-2xl overflow-hidden max-h-96 overflow-y-auto divide-y divide-white/5"></div>
                 </div>
                 <button type="submit" ${state.f95NewsSearching ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 shrink-0 transition disabled:opacity-60">
                   <i data-lucide="${state.f95NewsSearching ? 'loader-2' : 'search'}" class="w-4 h-4 ${state.f95NewsSearching ? 'animate-spin' : ''}"></i>
-                  <span>${state.f95NewsSearching ? 'Đang tìm...' : 'Tìm trên F95Zone'}</span>
+                  <span>${state.f95NewsSearching ? 'Đang tìm...' : 'Tìm ngay'}</span>
                 </button>
               </form>
               ${state.f95NewsSearching ? `
-                <div class="py-6 text-center text-xs text-rose-200 font-semibold">Đang quét kho F95Zone Live cho "${escapeHtml(state.f95NewsSearchQuery)}"...</div>
+                <div class="py-6 text-center text-xs text-rose-200 font-semibold">Đang quét kho F95Zone &amp; DLsite R18 cho "${escapeHtml(state.f95NewsSearchQuery)}"...</div>
               ` : state.f95NewsSearchDone ? `
                 ${(state.f95NewsSearchResults || []).length ? `
                   <div class="space-y-3 pt-1">
-                    <div class="text-xs font-bold text-emerald-300">Tìm thấy ${state.f95NewsSearchResults.length} game trên F95Zone Live — bấm vào thẻ để xem đầy đủ thông tin, ảnh &amp; link tải ngay tại web:</div>
+                    <div class="text-xs font-bold text-emerald-300">Tìm thấy ${state.f95NewsSearchResults.length} game trực tiếp — bấm vào thẻ để xem đầy đủ thông tin, ảnh &amp; link tải ngay tại web:</div>
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      ${state.f95NewsSearchResults.map((art) => `
-                        <article class="tiem-card overflow-hidden flex flex-col group relative border border-rose-500/25">
+                      ${state.f95NewsSearchResults.map((art) => {
+                        const isDl = String(art.source || '').toLowerCase().includes('dlsite') || art.catKey === 'dlsite_18';
+                        return `
+                        <article class="tiem-card overflow-hidden flex flex-col group relative border ${isDl ? 'border-pink-500/30' : 'border-rose-500/25'}">
                           <div data-open-live-news="${escapeHtml(art.id)}" class="aspect-video bg-surface-2 relative overflow-hidden block cursor-pointer">
-                            ${art.cover ? `<img src="${toFastSrc(art.cover)}" alt="${escapeHtml(art.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="card-img w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty flex items-center justify-center text-muted text-xs">F95Zone</div>`}
+                            ${art.cover ? `<img src="${toFastSrc(art.cover)}" alt="${escapeHtml(art.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="card-img w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty flex items-center justify-center text-muted text-xs">${isDl ? 'DLsite R18' : 'F95Zone'}</div>`}
                             <div class="absolute top-2 left-2 flex flex-wrap items-center gap-1">
-                              <span class="px-2 py-0.5 rounded bg-rose-600/90 text-[10px] font-extrabold text-white">F95Zone</span>
+                              <span class="px-2 py-0.5 rounded ${isDl ? 'bg-pink-600/90' : 'bg-rose-600/90'} text-[10px] font-extrabold text-white">${isDl ? 'DLsite R18' : 'F95Zone'}</span>
+                              ${art.code ? `<span class="px-2 py-0.5 rounded bg-amber-500/90 text-[10px] font-mono font-black text-slate-950">${escapeHtml(art.code)}</span>` : ''}
                               ${art.engine ? `<span class="px-2 py-0.5 rounded bg-sky-600/90 text-[10px] font-extrabold text-white">${escapeHtml(art.engine)}</span>` : ''}
                               ${f95StatusBadgeHtml(art.f95Status)}
                             </div>
-                            ${art.badge ? `<span class="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 border border-white/15 text-[10px] font-bold text-amber-300">${escapeHtml(art.badge)}</span>` : ''}
+                            ${art.badge && art.badge !== art.code ? `<span class="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 border border-white/15 text-[10px] font-bold text-amber-300">${escapeHtml(art.badge)}</span>` : ''}
                           </div>
                           <div class="p-3.5 flex flex-col flex-1 justify-between gap-2.5">
                             <div class="space-y-1 cursor-pointer" data-open-live-news="${escapeHtml(art.id)}">
-                              <div class="text-[11px] text-violet-300 font-semibold">${escapeHtml(art.date || 'F95Zone Live')}</div>
+                              <div class="text-[11px] text-violet-300 font-semibold">${escapeHtml(art.developer ? `${art.developer} · ${art.date || ''}` : (art.date || art.source || ''))}</div>
                               <h3 class="text-sm font-extrabold text-white line-clamp-2 group-hover:text-amber-300 transition-colors">${escapeHtml(art.title)}</h3>
                               <p class="text-[11.5px] text-slate-300/80 line-clamp-2 leading-relaxed">${escapeHtml(art.excerpt || '')}</p>
                             </div>
                             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#1e232e]">
                               <div class="flex items-center gap-2">
                                 <button type="button" data-open-live-news="${escapeHtml(art.id)}" class="text-xs font-extrabold text-amber-300 hover:text-amber-200 inline-flex items-center gap-1"><span>Đọc &amp; Tải</span><i data-lucide="arrow-right" class="w-3 h-3"></i></button>
-                                ${art.url ? `<a href="${escapeHtml(art.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-sky-500/20 border border-subtle text-[10.5px] font-bold text-sky-300 transition"><span>Nguồn${art.version ? ` (${escapeHtml(art.version)})` : ''}</span><i data-lucide="external-link" class="w-3 h-3"></i></a>` : ''}
+                                ${art.url ? `<a href="${escapeHtml(art.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-sky-500/20 border border-subtle text-[10.5px] font-bold text-sky-300 transition"><span>Nguồn${art.version ? ` (${escapeHtml(art.version)})` : (art.code ? ` (${escapeHtml(art.code)})` : '')}</span><i data-lucide="external-link" class="w-3 h-3"></i></a>` : ''}
                               </div>
-                              <button type="button" data-quick-vote-title="${escapeHtml(art.gameTitle || art.title)}" data-quick-vote-nsfw="1" data-quick-vote-url="${escapeHtml(art.url || '')}" data-quick-vote-src="F95Zone Live" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[10.5px] font-extrabold transition">+ Vote</button>
+                              <button type="button" data-quick-vote-title="${escapeHtml(art.gameTitle || art.title)}" data-quick-vote-nsfw="1" data-quick-vote-url="${escapeHtml(art.url || '')}" data-quick-vote-src="${escapeHtml(art.source || 'F95Zone Live')}" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[10.5px] font-extrabold transition">+ Vote</button>
                             </div>
                           </div>
                         </article>
-                      `).join('')}
+                      `; }).join('')}
                     </div>
                   </div>
-                ` : `<div class="py-5 text-center text-xs text-slate-400">Không tìm thấy game nào khớp "${escapeHtml(state.f95NewsSearchQuery)}" trên F95Zone — bạn có thể thử từ khóa ngắn hơn hoặc dán thẳng link thread F95Zone!</div>`}
+                ` : `<div class="py-5 text-center text-xs text-slate-400">Không tìm thấy game nào khớp "${escapeHtml(state.f95NewsSearchQuery)}" — thử tìm theo mã RJ (VD: RJ01778408), tên tiếng Nhật, tên Dev/Studio hoặc dán link trực tiếp!</div>`}
               ` : ''}
             </div>
           ` : ''}
@@ -5685,9 +5997,33 @@
               <div class="text-base font-bold text-white">Chưa có tin ở mục này</div>
               <p class="text-xs text-muted">Bấm nút "Làm mới tin" ở góc trên để tải lại nguồn trực tiếp.</p>
             </div>
-          ` : `
+          ` : (() => {
+            const perPage = NEWS_PER_PAGE;
+            const totalItems = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
+            const curPage = Math.max(1, Math.min(state.newsPage || 1, totalPages));
+            const startIdx = (curPage - 1) * perPage;
+            const pageSlice = filtered.slice(startIdx, startIdx + perPage);
+            const canLoadMoreServer = activeCat !== 'robin' && !!state.liveNewsHasMore[modeKey];
+            const buildPageNums = () => {
+              const set = new Set([1, totalPages, curPage - 1, curPage, curPage + 1, curPage + 2]);
+              const nums = [...set].filter((p) => p >= 1 && p <= totalPages).sort((a, b) => a - b);
+              const out = [];
+              let last = 0;
+              for (const n of nums) {
+                if (last && n - last > 1) out.push('...');
+                out.push(n);
+                last = n;
+              }
+              return out;
+            };
+            const pageNums = buildPageNums();
+            return `
+            <div id="newsGridSection" class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+              <span>Trang <strong class="text-white">${curPage}</strong> / <strong class="text-white">${totalPages}${canLoadMoreServer ? '+' : ''}</strong> · Hiển thị ${startIdx + 1}–${Math.min(startIdx + pageSlice.length, totalItems)} / ${totalItems}${canLoadMoreServer ? '+' : ''} tin (${perPage} game/trang)</span>
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              ${filtered.slice(0, state.liveNewsLimit || 18).map((art) => art.isRobin ? `
+              ${pageSlice.map((art) => art.isRobin ? `
                 <article class="tiem-card overflow-hidden flex flex-col cursor-pointer group relative" data-open-article="${art.id}">
                   ${canEdit ? `<button type="button" data-edit-news="${art.id}" class="absolute top-3 right-3 z-20 px-2.5 py-1 rounded-lg bg-accent text-xs font-bold flex items-center gap-1 shadow"><i data-lucide="pencil" class="w-3 h-3"></i> Sửa</button>` : ''}
                   <div class="aspect-video bg-surface-2 relative overflow-hidden">
@@ -5724,19 +6060,22 @@
                   </div>
                 </article>`).join('')}
             </div>
-            ${activeCat !== 'robin' ? `
-              <div class="pt-4 flex flex-col items-center gap-2">
-                ${(state.liveNewsLimit < filtered.length || state.liveNewsHasMore[modeKey]) ? `
-                  <button type="button" data-load-more-news ${state.liveNewsLoadingMore ? 'disabled' : ''} class="px-6 py-3 rounded-2xl bg-surface hover:bg-surface-2 border border-amber-400/40 hover:border-amber-400 text-xs sm:text-sm font-extrabold text-amber-300 inline-flex items-center gap-2 shadow-lg transition disabled:opacity-60">
-                    <i data-lucide="${state.liveNewsLoadingMore ? 'loader-2' : 'chevrons-down'}" class="w-4 h-4 ${state.liveNewsLoadingMore ? 'animate-spin' : ''}"></i>
-                    <span>${state.liveNewsLoadingMore ? 'Đang tải thêm bài viết cũ hơn...' : 'Xem thêm bài viết cũ hơn'}</span>
-                  </button>
-                  <span class="text-[11px] text-muted">Đang hiển thị ${Math.min(state.liveNewsLimit || 18, filtered.length)} / ${filtered.length}+ bài viết · Bấm để xem thêm</span>
-                ` : `
-                  <div class="px-4 py-2 rounded-xl bg-surface border border-subtle text-xs text-muted">Đã hiển thị tất cả ${filtered.length} bài viết hiện có</div>
-                `}
+            <div class="pt-5 flex flex-col items-center gap-2.5">
+              <div class="flex flex-wrap items-center justify-center gap-1.5">
+                <button type="button" data-news-page="${curPage - 1}" ${curPage <= 1 || state.liveNewsLoadingMore ? 'disabled' : ''} class="px-3 py-2 rounded-xl bg-surface hover:bg-surface-2 border border-subtle text-xs font-bold text-slate-200 disabled:opacity-40 transition">← Trước</button>
+                ${pageNums.map((p) => p === '...'
+                  ? `<span class="px-2 py-1 text-xs text-slate-500">…</span>`
+                  : `<button type="button" data-news-page="${p}" ${state.liveNewsLoadingMore ? 'disabled' : ''} class="min-w-[36px] px-3 py-2 rounded-xl text-xs font-extrabold border transition ${p === curPage ? 'chip-active shadow' : 'bg-surface hover:bg-surface-2 border-subtle text-slate-300 hover:text-white'}">${p}</button>`
+                ).join('')}
+                ${canLoadMoreServer ? `
+                  <button type="button" data-news-page="${totalPages + 1}" ${state.liveNewsLoadingMore ? 'disabled' : ''} class="px-3 py-2 rounded-xl bg-surface hover:bg-surface-2 border border-amber-400/40 text-xs font-extrabold text-amber-300 transition disabled:opacity-50">${state.liveNewsLoadingMore ? 'Đang tải...' : `${totalPages + 1} +`}</button>
+                ` : ''}
+                <button type="button" data-news-page="${curPage + 1}" ${(!canLoadMoreServer && curPage >= totalPages) || state.liveNewsLoadingMore ? 'disabled' : ''} class="px-3 py-2 rounded-xl bg-surface hover:bg-surface-2 border border-subtle text-xs font-bold text-slate-200 disabled:opacity-40 transition">Tiếp →</button>
               </div>
-            ` : ''}`}
+              <span class="text-[11px] text-muted">${state.liveNewsLoadingMore ? 'Đang tải thêm tin cho trang tiếp theo...' : `Trang ${curPage} / ${totalPages}${canLoadMoreServer ? '+' : ''} · ${perPage} game mỗi trang`}</span>
+            </div>
+            `;
+          })()}
         </div>
       `;
     }
@@ -7216,8 +7555,25 @@
       const mobNav = document.getElementById('mobileMenuDrawer'); if (mobNav) mobNav.classList.add('hidden');
       const vsDd = document.getElementById('voteSuggestDropdown'); if (vsDd) vsDd.classList.add('hidden');
       const gsDd = document.getElementById('globalSearchDropdown'); if (gsDd) gsDd.classList.add('hidden');
+      const returningToNews = (view === 'news' && (prev === 'live_article' || prev === 'article') && (state.newsSavedScrollY || 0) > 0);
       render();
-      window.scrollTo(0, 0);
+      if (returningToNews) {
+        const y = state.newsSavedScrollY || 0;
+        window.scrollTo({ top: y, behavior: 'instant' });
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: y, behavior: 'instant' });
+          if (state.newsLastOpenedId) {
+            const card = document.querySelector(`[data-open-live-news="${CSS.escape(state.newsLastOpenedId)}"]`)?.closest('article')
+              || document.querySelector(`[data-open-article="${CSS.escape(state.newsLastOpenedId)}"]`);
+            if (card) {
+              card.classList.add('ring-2', 'ring-amber-400/70');
+              setTimeout(() => card.classList.remove('ring-2', 'ring-amber-400/70'), 1800);
+            }
+          }
+        });
+      } else {
+        window.scrollTo(0, 0);
+      }
     }
 
     let _lastRenderedView = null;
@@ -7604,7 +7960,32 @@
       if (le) { state.libEngine = le.getAttribute('data-lib-engine'); render(); return; }
 
       const nc = e.target.closest('[data-news-cat]');
-      if (nc) { state.newsCat = nc.getAttribute('data-news-cat'); state.liveNewsLimit = 18; render(); return; }
+      if (nc) { state.newsCat = nc.getAttribute('data-news-cat'); state.newsPage = 1; state.newsSavedScrollY = 0; state.liveNewsLimit = 30; render(); return; }
+
+      const npBtn = e.target.closest('[data-news-page]');
+      if (npBtn && !npBtn.disabled) { goToNewsPage(Number(npBtn.getAttribute('data-news-page')) || 1); return; }
+
+      const nsSrc = e.target.closest('[data-news-search-src]');
+      if (nsSrc) {
+        state.newsLiveSearchSource = nsSrc.getAttribute('data-news-search-src') || 'all';
+        render();
+        const inp = document.getElementById('f95NewsSearchInput');
+        if (inp && inp.value.trim()) scheduleNewsLiveSuggest(inp.value);
+        return;
+      }
+
+      const logJump = e.target.closest('[data-admin-log-jump]');
+      if (logJump) {
+        const idx = Number(logJump.getAttribute('data-admin-log-jump'));
+        const list = window._adminLogsFilteredList || [];
+        if (list[idx]) navigateFromAdminLog(list[idx]);
+        return;
+      }
+
+      if (!e.target.closest('#newsLiveSearchWrap')) {
+        const ndd = document.getElementById('newsLiveSuggestDropdown');
+        if (ndd && !ndd.classList.contains('hidden')) ndd.classList.add('hidden');
+      }
 
       const revNsfw = e.target.closest('[data-reveal-nsfw]');
       if (revNsfw) {
@@ -8286,7 +8667,13 @@
       }
 
       const artEl = e.target.closest('[data-open-article]');
-      if (artEl) { state.selectedArticleId = artEl.getAttribute('data-open-article'); navigate('article'); return; }
+      if (artEl) {
+        const aid = artEl.getAttribute('data-open-article');
+        if (state.view === 'news') { state.newsSavedScrollY = window.scrollY || 0; state.newsLastOpenedId = aid; }
+        state.selectedArticleId = aid;
+        navigate('article');
+        return;
+      }
 
       if (e.target.closest('[data-scroll-comments]')) {
         const sec = document.getElementById('communityCommentsSection');
@@ -10233,7 +10620,7 @@
         const id = 'rep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
         const all = loadAllComments();
         if (!Array.isArray(all[key])) all[key] = [];
-        const newReply = { id, parentId, replyTo, targetTitle: resolveCommentTargetLabel(key), author, avatar, content, rating: 0, time: timeStr, likes: 0 };
+        const newReply = Object.assign({ id, parentId, replyTo, targetTitle: resolveCommentTargetLabel(key), author, avatar, content, rating: 0, time: timeStr, likes: 0 }, resolveCommentTargetMeta(key));
         all[key].unshift(newReply);
         saveAllComments(all);
         addOwnedCommentId(id);
@@ -10273,7 +10660,7 @@
         const tr = getCat('translation'), st = getCat('story'), vi = getCat('visuals'), au = getCat('audio');
         if (tr || st || vi || au) categories = { translation: tr, story: st, visuals: vi, audio: au };
       }
-      all[key].unshift({ id, targetTitle: resolveCommentTargetLabel(key), author, avatar, content, rating, categories, time: timeStr, likes: 0 });
+      all[key].unshift(Object.assign({ id, targetTitle: resolveCommentTargetLabel(key), author, avatar, content, rating, categories, time: timeStr, likes: 0 }, resolveCommentTargetMeta(key)));
       saveAllComments(all);
       addOwnedCommentId(id);
       if (!state.commentPages) state.commentPages = {};
@@ -10281,6 +10668,21 @@
       render();
       pushCloudAction({ action: 'add_comment', key, comment: all[key][0] });
       showToast('Đã gửi bình luận!');
+    });
+
+    document.addEventListener('input', (e) => {
+      if (e.target && e.target.id === 'f95NewsSearchInput') {
+        scheduleNewsLiveSuggest(e.target.value);
+      }
+    });
+    document.addEventListener('focusin', (e) => {
+      if (e.target && e.target.id === 'f95NewsSearchInput' && e.target.value.trim()) {
+        if ((state.newsLiveSuggestItems || []).length) {
+          renderNewsLiveSuggestDropdown(e.target.value, state.newsLiveSuggestItems, false);
+        } else {
+          scheduleNewsLiveSuggest(e.target.value);
+        }
+      }
     });
 
     (function initFloatingScrollTopBtn() {
