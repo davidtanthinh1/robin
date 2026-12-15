@@ -239,9 +239,12 @@ export async function onRequestGet({ request, env }) {
     }
     f95SlugTitle = f95SlugTitle.replace(/\b\w/g, (c) => c.toUpperCase());
   }
-  const q = f95ThreadId ? (f95SlugTitle || f95ThreadId) : rawQ;
+  const dlsiteCodeMatch = rawQ.match(/\b((?:RJ|BJ|VJ)\d{5,8})\b/i);
+  const dlsiteCode = dlsiteCodeMatch ? dlsiteCodeMatch[1].toUpperCase() : '';
+  const q = f95ThreadId ? (f95SlugTitle || f95ThreadId) : (dlsiteCode || rawQ);
   const f95Only = url.searchParams.get('f95only') === '1' || Boolean(f95ThreadId);
-  const preferF95 = f95Only || url.searchParams.get('nsfw') === '1';
+  const isNsfwReq = f95Only || url.searchParams.get('nsfw') === '1';
+  const preferF95 = f95Only || isNsfwReq;
   if (q.length < 2) return Response.json({ items: [], f95Only });
 
   const headers = {
@@ -299,11 +302,16 @@ export async function onRequestGet({ request, env }) {
   // Merge thong minh: giu lai appId tu Steam nhung bo sung Metascore + nam phat hanh tu Metacritic
   const byKey = new Map();
   const addItem = (it) => {
-    const devMatch = Boolean(it && (it.matchedByDev || (it.developer && String(it.developer).toLowerCase().includes(q.toLowerCase()))));
-    if (!it || !isBaseGame(it.title, devMatch)) return;
-    const cleaned = cleanTitle(it.title);
-    if (!isBaseGame(cleaned, devMatch)) return;
-    const k = cleaned.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!it) return;
+    if (!isNsfwReq && it.isNsfw) return;
+    const isDlItem = Boolean(it.code || String(it.source || '').toLowerCase().includes('dlsite'));
+    const devMatch = Boolean(isDlItem || it.matchedByDev || (it.developer && String(it.developer).toLowerCase().includes(q.toLowerCase())));
+    if (!isDlItem && !isBaseGame(it.title, devMatch)) return;
+    const cleaned = isDlItem ? decodeEntities(it.title || '').trim() : cleanTitle(it.title);
+    if (!cleaned || (!isDlItem && !isBaseGame(cleaned, devMatch))) return;
+    const k = it.code
+      ? ('dl_' + String(it.code).toLowerCase())
+      : (cleaned.toLowerCase().replace(/[^a-z0-9]/g, '') || cleaned.toLowerCase().replace(/\s+/g, '').slice(0, 60));
     if (!k) return;
     const proxiedThumb = toProxy(it.thumb || '');
     const proxiedScreens = Array.isArray(it.screenshots) ? it.screenshots.map(toProxy).filter(Boolean) : [];
@@ -463,10 +471,214 @@ export async function onRequestGet({ request, env }) {
   } // end if (!f95Only) for Metacritic/Steam/VNDB
 
   const f95Items = [];
+  const dlsiteItems = [];
+  const buildDlsiteCover = (code) => {
+    const m = String(code || '').toUpperCase().match(/^(RJ|BJ|VJ)(\d{5,8})$/);
+    if (!m) return '';
+    const prefix = m[1];
+    const numStr = m[2];
+    const num = parseInt(numStr, 10);
+    const groupNum = Math.ceil(num / 1000) * 1000;
+    const padLen = numStr.length >= 8 ? 8 : 6;
+    const folder = `${prefix}${String(groupNum).padStart(padLen, '0')}`;
+    const cat = prefix === 'BJ' ? 'books' : (prefix === 'VJ' ? 'professional' : 'doujin');
+    return `https://img.dlsite.jp/modpub/images2/work/${cat}/${folder}/${prefix}${numStr}_img_main.jpg`;
+  };
+  const detectDlsiteEngine = (txt) => {
+    const low = String(txt || '').toLowerCase();
+    if (/rpg\s*maker|rpgm|rpgツクール|ツクール/.test(low)) return 'RPGM';
+    if (/wolf\s*rpg|ウディタ/.test(low)) return 'Wolf RPG';
+    if (/unity/.test(low)) return 'Unity';
+    if (/unreal|ue4|ue5/.test(low)) return 'Unreal Engine';
+    if (/ren'?py/.test(low)) return "Ren'Py";
+    if (/html5|browser/.test(low)) return 'HTML';
+    return 'Others';
+  };
+
+  // 3a. DLsite R18 Live Search (ma RJ/BJ/VJ, ten Nhat, Circle/Dev — chi chay trong che do 18+)
+  if (isNsfwReq && (dlsiteCode || !f95Only)) {
+    tasks.push((async () => {
+      try {
+        if (dlsiteCode) {
+          let work = null;
+          try {
+            const ctrl = new AbortController();
+            const tm = setTimeout(() => ctrl.abort(), 4500);
+            const r = await fetch(`https://www.dlsite.com/maniax/api/=/product.json?workno=${encodeURIComponent(dlsiteCode)}&locale=en_US`, {
+              headers: { ...headers, 'Accept-Language': 'en-US,en;q=0.9,ja;q=0.8' },
+              signal: ctrl.signal
+            });
+            clearTimeout(tm);
+            if (r.ok) {
+              const arr = await r.json().catch(() => null);
+              if (Array.isArray(arr) && arr[0]) work = arr[0];
+              else if (arr && arr.workno) work = arr;
+            }
+          } catch (_) {}
+
+          const storeUrl = `https://www.dlsite.com/maniax/work/=/product_id/${dlsiteCode}.html`;
+          if (work) {
+            const rawCover = (work.image_main && work.image_main.url) ? work.image_main.url : buildDlsiteCover(dlsiteCode);
+            const coverUrl = rawCover.startsWith('//') ? 'https:' + rawCover : rawCover;
+            const screens = [];
+            if (coverUrl) screens.push(toProxy(coverUrl));
+            if (Array.isArray(work.image_samples)) {
+              for (const sc of work.image_samples) {
+                const su = (sc && sc.url) ? (sc.url.startsWith('//') ? 'https:' + sc.url : sc.url) : '';
+                if (su) {
+                  const px = toProxy(su);
+                  if (!screens.includes(px)) screens.push(px);
+                }
+                if (screens.length >= 15) break;
+              }
+            }
+            const genreNames = Array.isArray(work.genres)
+              ? work.genres.map((g) => (g && (g.name || g.name_base)) || '').filter(Boolean).slice(0, 14)
+              : [];
+            const genreStr = genreNames.length ? [...genreNames, '18+'].join(' · ') : 'Doujin · 18+';
+            const devName = String(work.maker_name || work.maker_name_en || '').trim();
+            const regDate = String(work.regist_date || '').trim();
+            const ym = regDate.match(/\b(19[89]\d|20\d{2})\b/);
+            const relFormatted = regDate ? regDate.slice(0, 10).split('-').reverse().join('/') : '';
+            const ratingVal = Number(work.rate_average_2dp) || 0;
+            const dlCnt = Number(work.dl_count) || 0;
+            const rateCnt = Number(work.rate_count) || 0;
+            const statParts = [];
+            if (dlCnt > 0) statParts.push(`${dlCnt.toLocaleString('en-US')} lượt bán`);
+            if (rateCnt > 0) statParts.push(`${rateCnt.toLocaleString('en-US')} đánh giá`);
+            const priceVal = Number(work.price) || 0;
+            const workTitle = decodeEntities(work.work_name || dlsiteCode).trim();
+            const summaryTxt = decodeEntities(String(work.intro_s || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+            dlsiteItems.push({
+              title: workTitle,
+              code: dlsiteCode,
+              appId: '',
+              thumb: coverUrl ? toProxy(coverUrl) : '',
+              screenshots: screens,
+              series: devName,
+              developer: devName,
+              engine: detectDlsiteEngine(`${work.work_type_string || ''} ${genreStr} ${summaryTxt}`),
+              genre: genreStr,
+              meta: 0,
+              communityRating: ratingVal > 0 ? Math.round(ratingVal * 10) / 10 : 0,
+              steamReview: statParts.length ? `${statParts.join(' · ')} DLsite` : `DLsite ${dlsiteCode}`,
+              year: ym ? ym[1] : '',
+              releaseDate: relFormatted,
+              price: priceVal > 0 ? `¥${priceVal.toLocaleString('en-US')}` : '',
+              languages: 'Nhật',
+              platforms: 'Windows',
+              summary: summaryTxt.slice(0, 260),
+              isNsfw: true,
+              storeUrl,
+              source: 'DLsite R18',
+              matchedByDev: true
+            });
+          } else {
+            try {
+              const ctrl2 = new AbortController();
+              const tm2 = setTimeout(() => ctrl2.abort(), 4500);
+              const hr = await fetch(storeUrl, {
+                headers: { 'User-Agent': headers['User-Agent'], 'Accept': 'text/html', 'Cookie': 'adultchecked=1; locale=en-us' },
+                signal: ctrl2.signal
+              });
+              clearTimeout(tm2);
+              const html = hr.ok ? await hr.text() : '';
+              const ogTitleM = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+                || html.match(/<title[^>]*>([^<]+)<\/title>/i);
+              const ogImgM = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
+              const makerM = html.match(/class=["']maker_name["'][^>]*>[\s\S]*?<a[^>]*>([^<]+)<\/a>/i);
+              const rawT = ogTitleM ? decodeEntities(ogTitleM[1]).replace(/\s*\|\s*DLsite.*$/i, '').trim() : dlsiteCode;
+              const cov = ogImgM ? decodeEntities(ogImgM[1]) : buildDlsiteCover(dlsiteCode);
+              const covFull = cov.startsWith('//') ? 'https:' + cov : cov;
+              const devName = makerM ? decodeEntities(makerM[1]).trim() : '';
+              dlsiteItems.push({
+                title: rawT || dlsiteCode,
+                code: dlsiteCode,
+                appId: '',
+                thumb: covFull ? toProxy(covFull) : '',
+                screenshots: covFull ? [toProxy(covFull)] : [],
+                series: devName,
+                developer: devName,
+                engine: 'Others',
+                genre: 'Doujin · 18+',
+                meta: 0,
+                communityRating: 0,
+                steamReview: `DLsite ${dlsiteCode}`,
+                year: '',
+                isNsfw: true,
+                storeUrl,
+                source: 'DLsite R18',
+                matchedByDev: true
+              });
+            } catch (_) {
+              const cov = buildDlsiteCover(dlsiteCode);
+              dlsiteItems.push({
+                title: dlsiteCode,
+                code: dlsiteCode,
+                appId: '',
+                thumb: cov ? toProxy(cov) : '',
+                screenshots: cov ? [toProxy(cov)] : [],
+                series: '',
+                developer: '',
+                engine: 'Others',
+                genre: 'Doujin · 18+',
+                meta: 0,
+                communityRating: 0,
+                steamReview: `DLsite ${dlsiteCode}`,
+                year: '',
+                isNsfw: true,
+                storeUrl,
+                source: 'DLsite R18',
+                matchedByDev: true
+              });
+            }
+          }
+        } else {
+          const ctrl = new AbortController();
+          const tm = setTimeout(() => ctrl.abort(), 3200);
+          const sr = await fetch(`https://www.dlsite.com/suggest/?term=${encodeURIComponent(q)}&site=adult-jp&time=${Date.now()}`, {
+            headers,
+            signal: ctrl.signal
+          });
+          clearTimeout(tm);
+          if (sr.ok) {
+            const sd = await sr.json().catch(() => null);
+            const works = (sd && Array.isArray(sd.work)) ? sd.work.slice(0, 10) : [];
+            for (const w of works) {
+              const wCode = String(w.workno || '').toUpperCase();
+              if (!wCode) continue;
+              const cov = buildDlsiteCover(wCode);
+              const devName = decodeEntities(w.maker_name || '').trim();
+              dlsiteItems.push({
+                title: decodeEntities(w.work_name || wCode).trim(),
+                code: wCode,
+                appId: '',
+                thumb: cov ? toProxy(cov) : '',
+                screenshots: cov ? [toProxy(cov)] : [],
+                series: devName,
+                developer: devName,
+                engine: 'Others',
+                genre: 'Doujin · 18+',
+                meta: 0,
+                communityRating: 0,
+                steamReview: `DLsite ${wCode}`,
+                year: '',
+                isNsfw: true,
+                storeUrl: `https://www.dlsite.com/maniax/work/=/product_id/${wCode}.html`,
+                source: 'DLsite R18',
+                matchedByDev: true
+              });
+            }
+          }
+        }
+      } catch (_) {}
+    })());
+  }
+
   let f95Diag = { status: (env && env.F95_COOKIE) ? 'ok' : 'no_cookie', httpStatus: 0, message: '' };
 
-  // 3b. F95Zone Live API (chay voi F95_COOKIE hoac khi bat che do chi tim F95Zone / dan link F95Zone)
-  if (true) {
+  // 3b. F95Zone Live API (chi chay khi che do 18+ bat!)
+  if (isNsfwReq && !dlsiteCode) {
     tasks.push((async () => {
       try {
         const mapF95Engine = (prefixes, prefixMap) => resolveF95Prefixes(prefixes, prefixMap, 'Others').engine;
@@ -914,8 +1126,8 @@ export async function onRequestGet({ request, env }) {
 
   } // end if (!f95Only) for RAWG/CheapShark/SteamDev/VNDBDev
 
-  // 8. Tim theo ten Creator / Dev tren F95Zone (VD: go "Caribdis" ra tron bo Eternum, Once in a Lifetime...)
-  if ((env && env.F95_COOKIE) || f95Only) {
+  // 8. Tim theo ten Creator / Dev tren F95Zone (chi chay khi che do 18+ bat!)
+  if (isNsfwReq && !dlsiteCode && ((env && env.F95_COOKIE) || f95Only)) {
     tasks.push((async () => {
       try {
         const rawC8 = (env && env.F95_COOKIE) ? String(env.F95_COOKIE).trim() : '';
@@ -986,8 +1198,10 @@ export async function onRequestGet({ request, env }) {
 
   await Promise.allSettled(tasks);
 
-  // Merge: Steam truoc de lay appId -> Metacritic bo sung game console/co dien/Metascore -> VNDB -> RAWG -> CheapShark
-  const mergeLists = f95Only ? [f95Items] : [f95Items, steamItems, metaItems, vndbItems, rawgItems, csItems];
+  // Merge: DLsite (khi co ma RJ / 18+) -> F95Zone (chi 18+) -> Steam -> Metacritic -> VNDB -> RAWG -> CheapShark
+  const mergeLists = dlsiteCode
+    ? [dlsiteItems, f95Items, vndbItems, steamItems]
+    : (f95Only ? [f95Items] : (isNsfwReq ? [f95Items, dlsiteItems, steamItems, metaItems, vndbItems, rawgItems, csItems] : [steamItems, metaItems, vndbItems, rawgItems, csItems]));
   for (const list of mergeLists) {
     for (const it of list) addItem(it);
   }
@@ -1008,6 +1222,11 @@ export async function onRequestGet({ request, env }) {
   const qNorm = q.toLowerCase().trim();
   const qSingNorm = qSingular.toLowerCase().trim();
   results.sort((a, b) => {
+    if (dlsiteCode) {
+      const aCodeHit = String(a.code || '').toUpperCase() === dlsiteCode ? 1 : 0;
+      const bCodeHit = String(b.code || '').toUpperCase() === dlsiteCode ? 1 : 0;
+      if (bCodeHit !== aCodeHit) return bCodeHit - aCodeHit;
+    }
     const an = a.title.toLowerCase();
     const bn = b.title.toLowerCase();
     const aExact = (an === qNorm || an === qSingNorm) ? 1 : 0;

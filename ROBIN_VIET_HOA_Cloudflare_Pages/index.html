@@ -1496,6 +1496,18 @@
         hdr.classList.toggle('border-rose-500/45', !!state.nsfwMode);
         hdr.classList.toggle('border-subtle', !state.nsfwMode);
       }
+      if (!state.nsfwMode) {
+        state.voteNsfwFilter = 'all';
+        if (state.proposeSelected && isVoteItemNsfw(state.proposeSelected)) {
+          state.proposeSelected = null;
+          state.proposeInput = '';
+          state.proposeNsfw = false;
+          state.proposeSelectedMods = [];
+        } else if (state.proposeInput && /\b(?:rj|bj|vj)\d{5,8}\b|f95zone\.to|dlsite\.com|ryuugames\.com/i.test(state.proposeInput)) {
+          state.proposeInput = '';
+          state.proposeNsfw = false;
+        }
+      }
     }
 
     function imgFallbackToProxy(imgEl) {
@@ -1753,7 +1765,7 @@
                 <button type="button" data-toggle-news-bookmark="${escapeHtml(it.id)}" title="${isNewsBookmarked(it.id) ? 'Đã lưu trong Thư viện' : 'Lưu vào Thư viện'}" class="w-7 h-7 rounded-lg flex items-center justify-center border transition-all ${isNewsBookmarked(it.id) ? 'bg-indigo-500 border-indigo-400 text-white shadow' : 'bg-white/[0.04] border-white/15 text-slate-300 hover:bg-indigo-500/20 hover:text-white'}">
                   <i data-lucide="${isNewsBookmarked(it.id) ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i>
                 </button>
-                <button type="button" data-quick-vote-title="${escapeHtml(it.gameTitle || it.title)}" data-quick-vote-nsfw="1" data-quick-vote-url="${escapeHtml(it.url || '')}" data-quick-vote-src="${escapeHtml(it.source || 'DLsite R18')}" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-[10px] font-extrabold shrink-0">+ Đề xuất dịch</button>
+                <button type="button" data-quick-vote-title="${escapeHtml(it.gameTitle || it.title)}" data-quick-vote-code="${escapeHtml(it.code || '')}" data-quick-vote-nsfw="1" data-quick-vote-url="${escapeHtml(it.url || '')}" data-quick-vote-src="${escapeHtml(it.source || 'DLsite R18')}" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-[10px] font-extrabold shrink-0">+ Đề xuất dịch</button>
               </div>
             </div>
           `;
@@ -2761,7 +2773,8 @@
       if (it.isNsfw === false) return false;
       const eng = String(it.engine || '').toLowerCase();
       const srcStr = String(it.source || '').toLowerCase();
-      return eng.includes('ren') || srcStr.includes('f95') || srcStr.includes('vndb');
+      const codeBlob = `${it.code || ''} ${it.title || ''} ${it.storeUrl || ''}`;
+      return eng.includes('ren') || srcStr.includes('f95') || srcStr.includes('vndb') || srcStr.includes('dlsite') || srcStr.includes('ryuu') || /\b(?:rj|bj|vj)\d{5,8}\b/i.test(codeBlob);
     }
 
     function formatInlineMd(s) {
@@ -5195,7 +5208,7 @@
                           <button type="button" data-toggle-news-fav="${escapeHtml(n.id)}" title="Yêu thích" class="p-1 rounded hover:bg-surface-2 ${meta.fav ? 'text-pink-500' : 'hover:text-pink-400'}">
                             <i data-lucide="heart" class="w-3.5 h-3.5 ${meta.fav ? 'fill-current' : ''}"></i>
                           </button>
-                          <button type="button" data-quick-vote-title="${escapeHtml(n.gameTitle || n.title)}" data-quick-vote-nsfw="${n.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(n.url || '')}" data-quick-vote-src="${escapeHtml(n.source || '')}" data-quick-vote-appid="${escapeHtml(n.appId || '')}" title="Đề xuất Việt hóa" class="px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[10px] font-extrabold">+ Đề xuất dịch</button>
+                          <button type="button" data-quick-vote-title="${escapeHtml(n.gameTitle || n.title)}" data-quick-vote-code="${escapeHtml(n.code || '')}" data-quick-vote-nsfw="${n.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(n.url || '')}" data-quick-vote-src="${escapeHtml(n.source || '')}" data-quick-vote-appid="${escapeHtml(n.appId || '')}" title="Đề xuất Việt hóa" class="px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[10px] font-extrabold">+ Đề xuất dịch</button>
                           <div class="flex items-center gap-1">
                             ${n.url ? `<a href="${escapeHtml(n.url)}" target="_blank" rel="noopener noreferrer" title="Mở trang gốc" class="p-1 rounded hover:bg-surface-2 hover:text-sky-300"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>` : ''}
                             <button type="button" data-remove-lib-news="${escapeHtml(n.id)}" title="Gỡ khỏi thư viện" class="p-1 rounded hover:bg-surface-2 hover:text-rose-400">
@@ -6110,7 +6123,7 @@
                                 <button type="button" data-open-live-news="${escapeHtml(art.id)}" class="text-xs font-extrabold text-amber-300 hover:text-amber-200 inline-flex items-center gap-1"><span>Đọc &amp; Tải</span><i data-lucide="arrow-right" class="w-3 h-3"></i></button>
                                 ${art.url ? `<a href="${escapeHtml(art.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-sky-500/20 border border-subtle text-[10.5px] font-bold text-sky-300 transition"><span>Nguồn${art.version ? ` (${escapeHtml(art.version)})` : (art.code ? ` (${escapeHtml(art.code)})` : '')}</span><i data-lucide="external-link" class="w-3 h-3"></i></a>` : ''}
                               </div>
-                              <button type="button" data-quick-vote-title="${escapeHtml(art.gameTitle || art.title)}" data-quick-vote-nsfw="1" data-quick-vote-url="${escapeHtml(art.url || '')}" data-quick-vote-src="${escapeHtml(art.source || 'F95Zone Live')}" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[10.5px] font-extrabold transition">+ Đề xuất dịch</button>
+                              <button type="button" data-quick-vote-title="${escapeHtml(art.gameTitle || art.title)}" data-quick-vote-code="${escapeHtml(art.code || '')}" data-quick-vote-nsfw="1" data-quick-vote-url="${escapeHtml(art.url || '')}" data-quick-vote-src="${escapeHtml(art.source || 'F95Zone Live')}" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[10.5px] font-extrabold transition">+ Đề xuất dịch</button>
                             </div>
                           </div>
                         </article>
@@ -6149,7 +6162,7 @@
                       <div class="flex flex-wrap items-center gap-2">
                         <button type="button" data-open-live-news="${escapeHtml(tr.id)}" class="text-[10px] font-bold text-amber-300 hover:underline">Đọc ngay →</button>
                         ${tr.url ? `<a href="${escapeHtml(tr.url)}" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-sky-300 hover:underline">🔗 Nguồn${tr.version ? ` (${escapeHtml(tr.version)})` : ''} ↗</a>` : ''}
-                        ${(tr.gameTitle || tr.title) ? `<button type="button" data-quick-vote-title="${escapeHtml(tr.gameTitle || tr.title)}" data-quick-vote-nsfw="${tr.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(tr.url || '')}" data-quick-vote-src="${escapeHtml(tr.source || tr.catKey || '')}" data-quick-vote-appid="${escapeHtml(tr.appId || '')}" class="text-[10px] font-bold text-emerald-300 hover:underline">+ Đề xuất dịch</button>` : ''}
+                        ${(tr.gameTitle || tr.title) ? `<button type="button" data-quick-vote-title="${escapeHtml(tr.gameTitle || tr.title)}" data-quick-vote-code="${escapeHtml(tr.code || '')}" data-quick-vote-nsfw="${tr.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(tr.url || '')}" data-quick-vote-src="${escapeHtml(tr.source || tr.catKey || '')}" data-quick-vote-appid="${escapeHtml(tr.appId || '')}" class="text-[10px] font-bold text-emerald-300 hover:underline">+ Đề xuất dịch</button>` : ''}
                         <button type="button" data-toggle-news-bookmark="${escapeHtml(tr.id)}" title="${isNewsBookmarked(tr.id) ? 'Đã lưu trong Thư viện' : 'Lưu vào Thư viện'}" class="text-[10px] font-bold ${isNewsBookmarked(tr.id) ? 'text-indigo-300' : 'text-slate-300 hover:text-indigo-300'} hover:underline">${isNewsBookmarked(tr.id) ? '✓ Đã lưu' : '🔖 Lưu'}</button>
                       </div>
                     </div>
@@ -6238,7 +6251,7 @@
                         <button type="button" data-open-live-news="${escapeHtml(art.id)}" class="text-xs font-extrabold text-amber-300 hover:text-amber-200 inline-flex items-center gap-1"><span>Đọc tại web</span><i data-lucide="arrow-right" class="w-3 h-3"></i></button>
                         ${art.url ? `<a href="${escapeHtml(art.url)}" target="_blank" rel="noopener noreferrer" title="Trích dẫn link gốc" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-sky-500/20 border border-subtle text-[10.5px] font-bold text-sky-300 transition"><span>Nguồn gốc${art.version ? ` (${escapeHtml(art.version)})` : ''}</span><i data-lucide="external-link" class="w-3 h-3"></i></a>` : ''}
                       </div>
-                      ${(art.gameTitle || art.title) ? `<button type="button" data-quick-vote-title="${escapeHtml(art.gameTitle || art.title)}" data-quick-vote-nsfw="${art.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(art.url || '')}" data-quick-vote-src="${escapeHtml(art.source || art.catKey || '')}" data-quick-vote-appid="${escapeHtml(art.appId || '')}" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold transition">+ Đề xuất dịch</button>` : ''}
+                      ${(art.gameTitle || art.title) ? `<button type="button" data-quick-vote-title="${escapeHtml(art.gameTitle || art.title)}" data-quick-vote-code="${escapeHtml(art.code || '')}" data-quick-vote-nsfw="${art.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(art.url || '')}" data-quick-vote-src="${escapeHtml(art.source || art.catKey || '')}" data-quick-vote-appid="${escapeHtml(art.appId || '')}" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold transition">+ Đề xuất dịch</button>` : ''}
                     </div>
                   </div>
                 </article>`; }).join('')}
@@ -6300,7 +6313,7 @@
                     <i data-lucide="${isNewsBookmarked(item.id) ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i> <span>${isNewsBookmarked(item.id) ? 'Đã lưu Thư viện' : 'Lưu Thư viện'}</span>
                   </button>
                   ${(item.gameTitle || item.title) ? `
-                    <button type="button" data-quick-vote-title="${escapeHtml(item.gameTitle || item.title)}" data-quick-vote-nsfw="${item.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(item.url || '')}" data-quick-vote-src="${escapeHtml(item.source || item.catKey || '')}" data-quick-vote-appid="${escapeHtml(item.appId || '')}" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
+                    <button type="button" data-quick-vote-title="${escapeHtml(item.gameTitle || item.title)}" data-quick-vote-code="${escapeHtml(item.code || '')}" data-quick-vote-nsfw="${item.isNsfw ? '1' : '0'}" data-quick-vote-url="${escapeHtml(item.url || '')}" data-quick-vote-src="${escapeHtml(item.source || item.catKey || '')}" data-quick-vote-appid="${escapeHtml(item.appId || '')}" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
                       <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> <span>+ Đề xuất dịch</span>
                     </button>` : ''}
                   <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-surface-2 hover:bg-slate-800 border border-strong text-xs font-bold text-sky-300 flex items-center gap-1.5">
@@ -6860,7 +6873,7 @@
         done: { label: 'Đã hoàn tất', cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-400/30' }
       };
 
-      const sel = state.proposeSelected;
+      const sel = (state.proposeSelected && (!state.nsfwMode && isVoteItemNsfw(state.proposeSelected))) ? null : state.proposeSelected;
       const sched = getVoteScheduleStatus();
       startVoteCountdownTicker();
       const cdParts = fmtCountdownParts(sched.remainingMs);
@@ -7016,14 +7029,14 @@
                   <span>🔞 Chỉ tìm F95Zone</span>
                   <span class="gsl-switch ${state.f95OnlySearch ? 'on' : ''}"></span>
                 </button>` : ''}
-                <span class="text-[11px] text-muted">${state.nsfwMode && state.f95OnlySearch ? 'Đang chỉ tìm nguồn F95Zone Live' : 'Gợi ý thông minh theo tên game &amp; series (VD: gõ "pe", "fi", "tr", "re", "st"...)'}</span>
+                <span class="text-[11px] text-muted">${state.nsfwMode ? (state.f95OnlySearch ? 'Đang chỉ tìm nguồn F95Zone Live' : 'Hỗ trợ tìm F95Zone, DLsite R18 (mã RJ/BJ/VJ), VNDB &amp; tên Nhật') : 'Gợi ý thông minh theo tên game &amp; series (VD: gõ "pe", "fi", "tr", "re", "st"...)'}</span>
               </div>
             </div>
 
             <div class="relative">
               <i data-lucide="search" class="w-4 h-4 text-accent absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
               <input id="proposeGameName" type="text" autocomplete="off" required value="${escapeHtml(sel ? sel.title : (state.proposeInput || ''))}"
-                placeholder="Gõ tên game, series hoặc tên Dev / Studio (Capcom, Atlus, Caribdis, Falcom, Persona...)"
+                placeholder="${state.nsfwMode ? 'Gõ tên game, mã RJ/BJ/VJ (VD: RJ01780304), tên tiếng Nhật, Dev/Studio hoặc dán link F95Zone / DLsite...' : 'Gõ tên game, series hoặc tên Dev / Studio (Capcom, Atlus, Falcom, Persona...)'}"
                 class="w-full bg-surface-2 border border-strong focus:border-amber-400 focus:outline-none rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder:text-slate-500" />
               <div id="voteSuggestDropdown" class="hidden absolute left-0 right-0 top-full mt-2 z-40 bg-[#111520] border border-amber-400/40 rounded-2xl shadow-2xl overflow-hidden max-h-80 overflow-y-auto divide-y divide-white/5"></div>
             </div>
@@ -7034,6 +7047,7 @@
                   <div class="space-y-1 min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="text-sm font-black text-white">${escapeHtml(sel.title)}</span>
+                      ${sel.code ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-mono font-black text-amber-300">${escapeHtml(sel.code)}</span>` : ''}
                       ${upcomingBadgeHtml(sel)}${f95StatusBadgeHtml(sel.f95Status)}
                       ${sel.series ? `<span class="px-2 py-0.5 rounded bg-white/5 border border-subtle text-[10px] font-semibold text-slate-300">Series: ${escapeHtml(sel.series)}</span>` : ''}
                       ${metaBadgeHtml(sel.meta, sel.communityRating, sel.source)}
@@ -8710,14 +8724,22 @@
           .replace(/(?:\s*\[[^\]]+\])+\s*$/g, '')
           .replace(/\s*\((?:v?\d[^)]*|pc|ps5|xbox|switch)\)\s*$/i, '')
           .trim() || rawTitle;
-        const is18Flag = qvBtn.getAttribute('data-quick-vote-nsfw') === '1' || state.nsfwMode;
         const srcVal = qvBtn.getAttribute('data-quick-vote-src') || '';
         const urlVal = qvBtn.getAttribute('data-quick-vote-url') || '';
         const appIdVal = qvBtn.getAttribute('data-quick-vote-appid') || '';
+        const rawCodeAttr = (qvBtn.getAttribute('data-quick-vote-code') || '').trim().toUpperCase();
+        const codeMatch = rawCodeAttr.match(/^(?:RJ|BJ|VJ)\d{5,8}$/i)
+          || rawTitle.match(/\b((?:RJ|BJ|VJ)\d{5,8})\b/i)
+          || urlVal.match(/\b((?:RJ|BJ|VJ)\d{5,8})\b/i);
+        const codeVal = codeMatch ? (codeMatch[1] || codeMatch[0]).toUpperCase() : '';
+        const isDlOrRyuu = /dlsite|ryuu/i.test(srcVal + ' ' + urlVal);
+        const is18Flag = qvBtn.getAttribute('data-quick-vote-nsfw') === '1' || state.nsfwMode || isDlOrRyuu || Boolean(codeVal);
+        const proposeQuery = (codeVal && isDlOrRyuu) ? codeVal : gTitle;
         const targetUrl = new URL(window.location.href);
         targetUrl.search = '';
         targetUrl.searchParams.set('view', 'vote');
-        if (gTitle) targetUrl.searchParams.set('propose', gTitle);
+        if (proposeQuery) targetUrl.searchParams.set('propose', proposeQuery);
+        if (codeVal) targetUrl.searchParams.set('code', codeVal);
         if (is18Flag) targetUrl.searchParams.set('nsfw', '1');
         if (srcVal) targetUrl.searchParams.set('src', srcVal);
         if (urlVal) targetUrl.searchParams.set('url', urlVal);
@@ -9708,14 +9730,17 @@
         const hay = `${normText(item.title)} ${normText(item.series)} ${normText(item.developer || '')} ${normText(inferSuggestDev(item))} ${normText(item.genre)} ${normText(item.source || '')}`;
         return hay.includes(q) || (qSing && qSing.length >= 3 && hay.includes(qSing));
       };
-      const localMatches = f95Only ? [] : VOTE_GAME_CATALOG.filter(matchLocal).slice(0, 14);
+      const allowItemMode = (it) => state.nsfwMode ? true : !isVoteItemNsfw(it);
+      const localMatches = f95Only ? [] : VOTE_GAME_CATALOG.filter((it) => allowItemMode(it) && matchLocal(it)).slice(0, 14);
 
-      const seen = new Set(localMatches.map((x) => normText(x.title)));
+      const seen = new Set(localMatches.map((x) => x.code ? ('code:' + x.code.toLowerCase()) : normText(x.title)));
       const merged = [...localMatches];
       liveItems.forEach((it) => {
+        if (!allowItemMode(it)) return;
         if (f95Only && !String(it.source || '').toLowerCase().includes('f95')) return;
-        if (!seen.has(normText(it.title))) {
-          seen.add(normText(it.title));
+        const k = it.code ? ('code:' + String(it.code).toLowerCase()) : normText(it.title);
+        if (k && !seen.has(k)) {
+          seen.add(k);
           merged.push(it);
         }
       });
@@ -9726,8 +9751,10 @@
           <span class="text-muted">Tra nhanh nguồn ngoài:</span>
           <div class="flex flex-wrap items-center gap-2">
             <a href="https://store.steampowered.com/search/?term=${encodeURIComponent(rawQuery)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-surface border border-subtle hover:border-sky-400 text-sky-300 font-bold">Steam ↗</a>
-            <a href="https://itch.io/games/tag-renpy?q=${encodeURIComponent(rawQuery)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-surface border border-subtle hover:border-rose-400 text-rose-300 font-bold">Itch.io (Ren'Py) ↗</a>
-            <a href="https://f95zone.to/sam/latest_alpha/#/cat=games/search=${encodeURIComponent(rawQuery)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-surface border border-subtle hover:border-amber-400 text-amber-300 font-bold">F95Zone ↗</a>
+            ${state.nsfwMode ? `
+              <a href="https://www.dlsite.com/maniax/fsr/=/keyword/${encodeURIComponent(rawQuery)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-surface border border-subtle hover:border-pink-400 text-pink-300 font-bold">DLsite R18 ↗</a>
+              <a href="https://f95zone.to/sam/latest_alpha/#/cat=games/search=${encodeURIComponent(rawQuery)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-surface border border-subtle hover:border-amber-400 text-amber-300 font-bold">F95Zone ↗</a>
+            ` : ''}
           </div>
         </div>
       `;
@@ -9743,6 +9770,7 @@
           <div class="min-w-0 flex-1 space-y-0.5">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-xs sm:text-sm font-extrabold text-white">${escapeHtml(item.title)}</span>
+              ${item.code ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-mono font-black text-amber-300">${escapeHtml(item.code)}</span>` : ''}
               ${item.year ? `<span class="text-[10px] text-muted">(${item.year})</span>` : ''}
               ${upcomingBadgeHtml(item)}
               ${item.developer ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-[10px] text-sky-200 font-semibold">🏢 ${escapeHtml(item.developer)}</span>` : ''}
@@ -9929,6 +9957,11 @@
           return;
         }
         const sel = state.proposeSelected && state.proposeSelected.title.toLowerCase() === title.toLowerCase() ? state.proposeSelected : null;
+        const looks18Proposal = Boolean((sel && isVoteItemNsfw(sel)) || /\b(?:rj|bj|vj)\d{5,8}\b|f95zone\.to|dlsite\.com|ryuugames\.com/i.test(title));
+        if (!state.nsfwMode && looks18Proposal) {
+          showToast('Game 18+ / DLsite (mã RJ) chỉ được đề xuất trong Chế độ 18+ — hãy bật nút 🔞 Chế độ 18+ ở góc trên trước nhé!');
+          return;
+        }
         if (!state.currentUser || !state.currentUser.name) {
           openUserProfileModal('Đặt tên & chọn ảnh đại diện để đề xuất game mới nhé!', () => {
             const pf = document.getElementById('proposeVoteForm');
@@ -9940,6 +9973,7 @@
         const newVoteItem = {
           id: newId,
           title,
+          code: (sel && sel.code) || '',
           series: sel ? sel.series : '',
           engine: state.proposeEngine || (sel ? sel.engine : 'Khác'),
           genre,
@@ -11336,6 +11370,7 @@
           render();
           if (IS_CLOUD_HOSTED) {
             const qs = (picked.appId ? `appId=${encodeURIComponent(picked.appId)}&` : '')
+              + (picked.code ? `code=${encodeURIComponent(picked.code)}&` : '')
               + `title=${encodeURIComponent(picked.title)}`
               + `&engine=${encodeURIComponent(picked.engine || '')}`
               + `&source=${encodeURIComponent(picked.source || '')}`
@@ -11366,6 +11401,13 @@
                   if (d.meta && !state.proposeSelected.meta) state.proposeSelected.meta = d.meta;
                   if (d.steamReview) state.proposeSelected.steamReview = d.steamReview;
                   if (d.communityRating && !state.proposeSelected.meta && !state.proposeSelected.communityRating) state.proposeSelected.communityRating = d.communityRating;
+                  if (d.code && !state.proposeSelected.code) state.proposeSelected.code = d.code;
+                  if (d.title && /^(?:RJ|BJ|VJ)\d{5,8}$/i.test(String(state.proposeSelected.title || '').trim())) {
+                    state.proposeSelected.title = d.title;
+                    state.proposeInput = d.title;
+                    const inpEl = document.getElementById('proposeGameName');
+                    if (inpEl) inpEl.value = d.title;
+                  }
                   if (d.summary) state.proposeSelected.summary = d.summary;
                   if (d.developer) state.proposeSelected.developer = d.developer;
                   if (d.releaseDate) state.proposeSelected.releaseDate = d.releaseDate;
@@ -11409,18 +11451,28 @@
     }
 
     async function autoSearchAndPickPropose(pTitle, meta = {}) {
-      if (!pTitle) return;
-      state.proposeInput = pTitle;
-      const is18 = !!meta.nsfw || state.nsfwMode;
+      if (!pTitle && !meta.code) return;
       const pUrl = String(meta.url || '').trim();
       const pSrc = String(meta.src || '').trim();
       const pAppId = String(meta.appId || '').trim();
+      const rawCode = String(meta.code || '').trim().toUpperCase();
+      const codeM = rawCode.match(/^(?:RJ|BJ|VJ)\d{5,8}$/i)
+        || String(pTitle || '').match(/\b((?:RJ|BJ|VJ)\d{5,8})\b/i)
+        || pUrl.match(/\b((?:RJ|BJ|VJ)\d{5,8})\b/i);
+      const pCode = codeM ? (codeM[1] || codeM[0]).toUpperCase() : '';
+      const is18 = !!meta.nsfw || state.nsfwMode || Boolean(pCode) || /f95|dlsite|ryuu/i.test(pSrc + ' ' + pUrl);
+      if (is18 && !state.nsfwMode) {
+        state.nsfwMode = true;
+        if (typeof syncNsfwModeUi === 'function') syncNsfwModeUi();
+      }
+      const searchQuery = pCode || pTitle;
+      state.proposeInput = searchQuery;
       const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
 
       let liveItems = [];
       if (isHttp) {
         try {
-          const r = await fetch(`/api/search-games?q=${encodeURIComponent(pTitle)}`);
+          const r = await fetch(`/api/search-games?q=${encodeURIComponent(searchQuery)}${is18 ? '&nsfw=1' : ''}`);
           if (r && r.ok) {
             const d = await r.json();
             if (Array.isArray(d && d.items)) liveItems = d.items;
@@ -11430,7 +11482,7 @@
 
       if (state.view !== 'vote') return;
       // Hien dropdown ket qua ngay lap tuc
-      renderVoteDropdown(pTitle, liveItems);
+      renderVoteDropdown(searchQuery, liveItems);
 
       // Chi tu dong chon khi KHOP CHINH XAC (AppID / URL / ten game trung >= 75% tu) — TUYET DOI KHONG nhay sang game khac!
       const qNorm = normText(pTitle);
@@ -11449,7 +11501,10 @@
 
       const pool = [...liveItems, ...VOTE_GAME_CATALOG];
       let best = null;
-      if (pAppId) {
+      if (pCode) {
+        best = pool.find((x) => String(x.code || '').toUpperCase() === pCode) || null;
+      }
+      if (!best && pAppId) {
         best = pool.find((x) => String(x.appId || '') === pAppId) || null;
       }
       if (!best && pUrl) {
@@ -11471,22 +11526,26 @@
           isNsfw: is18 || isVoteItemNsfw(best)
         });
         selectProposeItem(merged);
-      } else if (pAppId || /f95zone\.to|vndb\.org|dlsite\.com|itch\.io|steampowered\.com/i.test(pUrl)) {
-        const srcGuess = /f95zone/i.test(pUrl) ? 'F95Zone'
+      } else if (pCode || pAppId || /f95zone\.to|vndb\.org|dlsite\.com|ryuugames\.com|itch\.io|steampowered\.com/i.test(pUrl)) {
+        const srcGuess = pCode ? 'DLsite R18'
+          : /f95zone/i.test(pUrl) ? 'F95Zone'
           : /vndb/i.test(pUrl) ? 'VNDB'
           : /dlsite/i.test(pUrl) ? 'DLsite R18'
+          : /ryuugames/i.test(pUrl) ? 'RyuuGames'
           : /itch\.io/i.test(pUrl) ? 'Itch.io'
           : (pAppId || /steampowered/i.test(pUrl)) ? 'Steam'
           : (pSrc || (is18 ? 'F95Zone' : 'Steam'));
+        const dlFallbackUrl = pCode ? `https://www.dlsite.com/maniax/work/=/product_id/${pCode}.html` : pUrl;
         selectProposeItem({
-          title: pTitle,
+          title: pTitle || pCode,
+          code: pCode,
           series: '',
-          engine: /unreal|ue5/i.test(pSrc + ' ' + pTitle) ? 'UE5' : (/unity/i.test(pSrc + ' ' + pTitle) ? 'Unity' : (/rpgm|rpg maker/i.test(pSrc + ' ' + pTitle) ? 'RPG Maker' : (/f95zone|vndb|itch/i.test(srcGuess) ? "Ren'Py" : 'PC'))),
-          genre: is18 ? 'Visual Novel · 18+' : 'PC Game',
+          engine: pCode ? 'Others' : (/unreal|ue5/i.test(pSrc + ' ' + pTitle) ? 'UE5' : (/unity/i.test(pSrc + ' ' + pTitle) ? 'Unity' : (/rpgm|rpg maker/i.test(pSrc + ' ' + pTitle) ? 'RPG Maker' : (/f95zone|vndb|itch/i.test(srcGuess) ? "Ren'Py" : 'PC')))),
+          genre: pCode ? 'Doujin · 18+' : (is18 ? 'Visual Novel · 18+' : 'PC Game'),
           meta: 0,
           source: srcGuess,
           appId: pAppId,
-          storeUrl: pUrl,
+          storeUrl: dlFallbackUrl,
           isNsfw: is18
         });
       }
@@ -11510,9 +11569,11 @@
           }
           render();
           clearDeepLinkQueryParams();
-          if (pTitle) {
-            autoSearchAndPickPropose(pTitle, {
-              nsfw: is18Link,
+          const pCodeParam = (sp.get('code') || '').trim();
+          if (pTitle || pCodeParam) {
+            autoSearchAndPickPropose(pTitle || pCodeParam, {
+              nsfw: is18Link || Boolean(pCodeParam),
+              code: pCodeParam,
               src: sp.get('src') || '',
               url: sp.get('url') || '',
               appId: sp.get('appid') || ''

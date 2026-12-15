@@ -1061,6 +1061,13 @@ export async function onRequestGet({ request, env, waitUntil }) {
   const engine = (url.searchParams.get('engine') || '').trim().toLowerCase();
   const source = (url.searchParams.get('source') || '').trim().toLowerCase();
   const reqStoreUrl = (url.searchParams.get('storeUrl') || '').trim();
+  const reqCode = (url.searchParams.get('code') || '').trim().toUpperCase();
+  const dlsiteCode = (
+    (reqCode.match(/^(?:RJ|BJ|VJ)\d{5,8}$/i) || [])[0]
+    || (reqStoreUrl.match(/\b((?:RJ|BJ|VJ)\d{5,8})\b/i) || [])[1]
+    || (title.match(/\b((?:RJ|BJ|VJ)\d{5,8})\b/i) || [])[1]
+    || ''
+  ).toUpperCase();
 
   const headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
@@ -1526,6 +1533,174 @@ export async function onRequestGet({ request, env, waitUntil }) {
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
+  }
+
+  if (dlsiteCode) {
+    const buildDlCover = (code) => {
+      const m = String(code || '').toUpperCase().match(/^(RJ|BJ|VJ)(\d{5,8})$/);
+      if (!m) return '';
+      const prefix = m[1], numStr = m[2], num = parseInt(numStr, 10);
+      const groupNum = Math.ceil(num / 1000) * 1000;
+      const folder = `${prefix}${String(groupNum).padStart(numStr.length >= 8 ? 8 : 6, '0')}`;
+      const cat = prefix === 'BJ' ? 'books' : (prefix === 'VJ' ? 'professional' : 'doujin');
+      return `https://img.dlsite.jp/modpub/images2/work/${cat}/${folder}/${prefix}${numStr}_img_main.jpg`;
+    };
+    const dlStoreUrl = `https://www.dlsite.com/maniax/work/=/product_id/${dlsiteCode}.html`;
+    let dlTitle = '';
+    try {
+      let work = null;
+      const ctrl = new AbortController();
+      const tm = setTimeout(() => ctrl.abort(), 5000);
+      const r = await fetch(`https://www.dlsite.com/maniax/api/=/product.json?workno=${encodeURIComponent(dlsiteCode)}&locale=en_US`, {
+        headers: { ...headers, 'Accept-Language': 'en-US,en;q=0.9,ja;q=0.8' },
+        signal: ctrl.signal
+      });
+      clearTimeout(tm);
+      if (r.ok) {
+        const arr = await r.json().catch(() => null);
+        if (Array.isArray(arr) && arr[0]) work = arr[0];
+        else if (arr && arr.workno) work = arr;
+      }
+      isNsfw = true;
+      storeUrl = dlStoreUrl;
+      addDevLink(dlStoreUrl, 'DLsite Store');
+      if (reqStoreUrl && /ryuugames\.com/i.test(reqStoreUrl)) addDevLink(reqStoreUrl, 'RyuuGames');
+      const seenDl = new Set();
+      const pushDlImg = (u) => {
+        if (!u || typeof u !== 'string') return;
+        const full = u.startsWith('//') ? 'https:' + u : u;
+        const px = toProxy(full);
+        if (!px || seenDl.has(px)) return;
+        seenDl.add(px);
+        screenshots.push(px);
+      };
+      if (work) {
+        addSrc('DLsite R18');
+        dlTitle = stripHtml(work.work_name || '').trim();
+        const mainRaw = (work.image_main && work.image_main.url) ? work.image_main.url : buildDlCover(dlsiteCode);
+        if (mainRaw) {
+          pushDlImg(mainRaw);
+          coverUrl = screenshots[0] || '';
+        }
+        if (Array.isArray(work.image_samples)) {
+          for (const sc of work.image_samples) {
+            if (sc && sc.url) pushDlImg(sc.url);
+            if (screenshots.length >= 15) break;
+          }
+        }
+        developer = String(work.maker_name || work.maker_name_en || '').trim();
+        const regDate = String(work.regist_date || '').trim();
+        if (regDate) releaseDate = regDate.slice(0, 10).split('-').reverse().join('/');
+        if (Number(work.price) > 0) price = `¥${Number(work.price).toLocaleString('en-US')}`;
+        const ratingVal = Number(work.rate_average_2dp) || 0;
+        if (ratingVal > 0) communityRating = Math.round(ratingVal * 10) / 10;
+        const dlCnt = Number(work.dl_count) || 0;
+        const rateCnt = Number(work.rate_count) || 0;
+        const sp = [];
+        if (dlCnt > 0) sp.push(`${fmtCompactNum(dlCnt)} lượt bán`);
+        if (rateCnt > 0) sp.push(`${fmtCompactNum(rateCnt)} đánh giá`);
+        steamReview = sp.length ? `${sp.join(' · ')} DLsite` : `DLsite ${dlsiteCode}`;
+        const gList = Array.isArray(work.genres)
+          ? work.genres.map((g) => (g && (g.name || g.name_base)) || '').filter(Boolean).slice(0, 18)
+          : [];
+        genre = gList.length ? [...gList, '18+'].join(' · ') : 'Doujin · 18+';
+        const introClean = stripHtml(work.intro_s || '');
+        if (introClean) {
+          fullSummary = introClean;
+          summary = truncate(introClean, 260);
+        }
+        const fSize = Number(work.file_size || work.contents_size || 0);
+        if (fSize > 0) {
+          storageSize = fSize >= 1073741824 ? `${(fSize / 1073741824).toFixed(2)} GB` : `${Math.round(fSize / 1048576)} MB`;
+        }
+        const blob = `${work.work_type_string || ''} ${genre} ${introClean}`.toLowerCase();
+        detectedEngine = /rpg\s*maker|rpgm|ツクール/.test(blob) ? 'RPGM'
+          : /wolf\s*rpg|ウディタ/.test(blob) ? 'Wolf RPG'
+          : /unity/.test(blob) ? 'Unity'
+          : /unreal|ue4|ue5/.test(blob) ? 'Unreal Engine'
+          : /ren'?py/.test(blob) ? "Ren'Py"
+          : /html5|browser/.test(blob) ? 'HTML'
+          : 'Others';
+        const langs = ['Nhật'];
+        if (work.translation_info && work.translation_info.is_translation_agree) langs.push('Hỗ trợ dịch');
+        if (/english|eng/i.test(dlTitle + ' ' + JSON.stringify(work.options || ''))) langs.push('Anh');
+        languages = langs.join(', ');
+        platforms = 'Windows';
+      } else {
+        // Fallback: HTML product page
+        const hr = await fetch(dlStoreUrl, {
+          headers: { 'User-Agent': headers['User-Agent'], 'Accept': 'text/html', 'Cookie': 'adultchecked=1; locale=en-us' }
+        });
+        const html = hr.ok ? await hr.text() : '';
+        addSrc('DLsite R18');
+        const ogT = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
+        if (ogT) dlTitle = stripHtml(ogT[1]).replace(/\s*\|\s*DLsite.*$/i, '').trim();
+        const ogI = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
+        pushDlImg(ogI ? ogI[1] : buildDlCover(dlsiteCode));
+        for (const sm of html.matchAll(/(?:data-src|src)=["']((?:https?:)?\/\/img\.dlsite\.jp\/modpub\/images2\/work\/[^"']+_img_smp\d+\.(?:jpg|jpeg|png|webp))["']/gi)) {
+          pushDlImg(sm[1]);
+          if (screenshots.length >= 15) break;
+        }
+        coverUrl = screenshots[0] || '';
+        const mk = html.match(/class=["']maker_name["'][^>]*>[\s\S]*?<a[^>]*>([^<]+)<\/a>/i);
+        if (mk) developer = stripHtml(mk[1]);
+        const ogD = html.match(/<meta[^>]+(?:name|property)=["'](?:og:description|description)["'][^>]+content=["']([^"']+)["']/i);
+        if (ogD) {
+          fullSummary = stripHtml(ogD[1]);
+          summary = truncate(fullSummary, 260);
+        }
+        const tagMatches = [...html.matchAll(/class=["']main_genre["'][^>]*>([\s\S]*?)<\/div>/gi)];
+        const tagSet = new Set();
+        for (const tm2 of tagMatches) {
+          for (const a of tm2[1].matchAll(/<a[^>]*>([^<]{2,35})<\/a>/gi)) {
+            tagSet.add(stripHtml(a[1]));
+          }
+        }
+        genre = tagSet.size ? [...[...tagSet].slice(0, 16), '18+'].join(' · ') : 'Doujin · 18+';
+        steamReview = `DLsite ${dlsiteCode}`;
+        languages = 'Nhật';
+        platforms = 'Windows';
+        detectedEngine = 'Others';
+      }
+    } catch (_) {
+      const fbCov = buildDlCover(dlsiteCode);
+      if (fbCov) { screenshots.push(toProxy(fbCov)); coverUrl = screenshots[0]; }
+      isNsfw = true;
+      storeUrl = dlStoreUrl;
+      addDevLink(dlStoreUrl, 'DLsite Store');
+      addSrc('DLsite R18');
+    }
+    return sendCachedJson({
+      appId: '',
+      code: dlsiteCode,
+      title: dlTitle || title || dlsiteCode,
+      screenshots: screenshots.slice(0, 15),
+      meta: 0,
+      genre,
+      engine: detectedEngine || 'Others',
+      f95Status: '',
+      isNsfw: true,
+      steamReview,
+      steamPct: 0,
+      communityRating,
+      summary,
+      fullSummary: fullSummary || summary,
+      developer,
+      releaseDate,
+      languages,
+      price,
+      platforms,
+      storeUrl,
+      gameVersion: '',
+      storageSize,
+      playtime: '',
+      playtimeSource: '',
+      trailerUrl: '',
+      coverUrl,
+      devLinks: devLinks.slice(0, 8),
+      mods: buildVoteEngineModTips(dlTitle || title, detectedEngine || 'Others', genre, true),
+      dataSources
+    });
   }
 
   try {
