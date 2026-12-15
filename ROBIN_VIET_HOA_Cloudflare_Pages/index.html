@@ -1523,7 +1523,7 @@
       if (!force && state.liveNewsLoaded[mode]) return;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       // Doc cache nhanh 5 phut tu sessionStorage de hien tuc thi 0ms
-      const ssKey = 'robin_live_news_v5_' + mode;
+      const ssKey = 'robin_live_news_v6_' + mode;
       if (!force) {
         try {
           const raw = sessionStorage.getItem(ssKey);
@@ -1544,7 +1544,7 @@
       state.liveNewsLoading = true;
       if (state.view === 'news') render();
       try {
-        const r = await fetch(`/api/game-news?mode=${encodeURIComponent(mode)}${force ? '&t=' + Date.now() : ''}`);
+        const r = await fetch(`/api/game-news?_v=6&mode=${encodeURIComponent(mode)}${force ? '&t=' + Date.now() : ''}`);
         if (r && r.ok) {
           const d = await r.json();
           const list = Array.isArray(d && d.items) ? d.items : [];
@@ -1577,7 +1577,7 @@
       state.liveNewsLoadingMore = true;
       if (state.view === 'news') render();
       try {
-        const r = await fetch(`/api/game-news?mode=${encodeURIComponent(mode)}&page=${nextPage}`);
+        const r = await fetch(`/api/game-news?_v=6&mode=${encodeURIComponent(mode)}&page=${nextPage}`);
         if (r && r.ok) {
           const d = await r.json();
           const incoming = Array.isArray(d && d.items) ? d.items : [];
@@ -1889,7 +1889,7 @@
           tries++;
           const srvPage = (state.liveNewsPage[mode] || 1) + 1;
           try {
-            const r = await fetch(`/api/game-news?mode=${encodeURIComponent(mode)}&page=${srvPage}`);
+            const r = await fetch(`/api/game-news?_v=6&mode=${encodeURIComponent(mode)}&page=${srvPage}`);
             if (!r || !r.ok) { state.liveNewsHasMore[mode] = false; break; }
             const d = await r.json();
             const incoming = Array.isArray(d && d.items) ? d.items : [];
@@ -8258,7 +8258,7 @@
             let srcLabel = '';
             if (f95Url) {
               srcLabel = 'F95Zone';
-              const r = await fetch(`/api/game-news?detail=1&url=${encodeURIComponent(f95Url)}&_v=5`);
+              const r = await fetch(`/api/game-news?detail=1&_v=6&url=${encodeURIComponent(f95Url)}&_v=5`);
               if (r && r.ok) {
                 const d = await r.json();
                 versions = Array.isArray(d.f95ChangelogVersions) ? d.f95ChangelogVersions : [];

@@ -207,8 +207,30 @@ function parseVietgameCardsFromHtml(html, defaultCatLabel) {
 
 // Sanitize & format HTML cho che do doc bai truc tiep ngay tren web ROBIN
 function sanitizeReaderHtml(rawHtml, baseUrl) {
-  let h = String(rawHtml || '');
-  // Xoa script, style, ads, form, nav, aside quang cao
+  const rawStr = String(rawHtml || '');
+  // Quet truoc cac URL mirror tai game an trong script/data-attr/base64 (truoc khi xoa <script>)
+  const MIRROR_HOST_RE = /https?:\/\/(?:www\.)?(?:mega\.nz|mediafire\.com|buzzheavier\.com|pixeldrain\.com|datanodes\.to|vikingfile\.com|gofile\.io|workupload\.com|1fichier\.com|drive\.google\.com|modsfire\.com|katfile\.com|rapidgator\.net|qiwi\.gg|akirabox\.com|ranoz\.gg|krakenfiles\.com|mixdrop\.[a-z]+|ouo\.io|ouo\.press|shrinkme\.[a-z]+|ryuucloud\.[a-z]+|filecrypt\.[a-z]+|uploadhaven\.com|send\.cm|ddownload\.com|terabox\.com|bowfile\.com|anonfiles\.com)[^"'\s<>\)\]]*/gi;
+  const extractedMirrors = [];
+  const seenMirror = new Set();
+  const pushMirror = (u) => {
+    const clean = decodeEntities(String(u || '')).replace(/[\\"'\s]+$/g, '').trim();
+    if (!clean || seenMirror.has(clean)) return;
+    seenMirror.add(clean);
+    extractedMirrors.push(clean);
+  };
+  for (const mm of rawStr.matchAll(MIRROR_HOST_RE)) pushMirror(mm[0]);
+  // Giai ma URL dang base64 (aHR0cHM6Ly8...) neu trang goc ma hoa link tai
+  for (const bm of rawStr.matchAll(/\b(aHR0cHM6Ly[A-Za-z0-9+/_-]{10,220}={0,2})\b/g)) {
+    try {
+      const dec = atob(bm[1].replace(/-/g, '+').replace(/_/g, '/'));
+      if (/^https?:\/\//i.test(dec)) {
+        for (const mm2 of dec.matchAll(MIRROR_HOST_RE)) pushMirror(mm2[0]);
+      }
+    } catch (_) {}
+  }
+
+  let h = rawStr;
+  // Xoa script, style, ads, nav, aside quang cao (giu lai nut tai trong form neu co action=https://)
   h = h
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<style[\s\S]*?<\/style>/gi, '')
@@ -217,14 +239,35 @@ function sanitizeReaderHtml(rawHtml, baseUrl) {
     .replace(/<aside[^>]*class="[^"]*ad-slot[^"]*"[^>]*>[\s\S]*?<\/aside>/gi, '')
     .replace(/<section[^>]*class="[^"]*author-card[^"]*"[^>]*>[\s\S]*?<\/section>/gi, '')
     .replace(/<ins[^>]*class="[^"]*adsbygoogle[^"]*"[^>]*>[\s\S]*?<\/ins>/gi, '')
+    .replace(/<form\b[^>]*action=["'](https?:\/\/[^"']+)["'][^>]*>([\s\S]*?)<\/form>/gi, (_, actUrl, inner) => {
+      const lbl = stripHtml(inner).trim();
+      if (!lbl || lbl.length > 60) return '';
+      return `<a href="${decodeEntities(actUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 m-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-300 font-bold text-xs">${lbl}</a>`;
+    })
     .replace(/<form[\s\S]*?<\/form>/gi, '');
 
   const collectedImages = [];
+  const BTN_LINK_CLS = 'inline-flex items-center gap-1 px-2.5 py-1 m-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-300 font-bold text-xs no-underline';
 
-  // Chuyen nut onclick="window.open('https://...')" thanh link <a> bam duoc truoc khi xoa event handler
-  h = h.replace(/<button\b[^>]*onclick=["'][^"']*window\.open\(\s*['"](https?:\/\/[^'"]+)['"][^)]*\)[^"']*["'][^>]*>([\s\S]*?)<\/button>/gi,
-    (_, u, label) => `<a href="${u.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold text-xs">${label}</a>`
-  );
+  // Chuyen bat ky the <a|button|span|div> nao co onclick/data-href/data-url/data-link chua URL thanh link <a> bam duoc
+  h = h.replace(/<(a|button|span|div)\b([^>]*)>([\s\S]*?)<\/\1>/gi, (full, tag, attrs, inner) => {
+    const lowTag = tag.toLowerCase();
+    // Neu la <a> da co href="https://..." hop le thi giu nguyen cho buoc xu ly <a> ben duoi
+    if (lowTag === 'a' && /\bhref\s*=\s*(?:"https?:\/\/|'https?:\/\/|https?:\/\/)/i.test(attrs)) return full;
+    const dataM = attrs.match(/\b(?:data-href|data-url|data-link|data-target-url|data-download)\s*=\s*(?:"(https?:\/\/[^"]+)"|'(https?:\/\/[^']+)')/i);
+    const onclickM = attrs.match(/\bonclick\s*=\s*(?:"[^"]*(https?:\/\/[^"'\s\)]+)[^"]*"|'[^']*(https?:\/\/[^"'\s\)]+)[^']*')/i);
+    const b64M = attrs.match(/\b(?:data-href|data-url|data-link|data-b64|onclick)\s*=\s*["'][^"']*\b(aHR0cHM6Ly[A-Za-z0-9+/_-]{10,220}={0,2})/i);
+    let targetU = (dataM && (dataM[1] || dataM[2])) || (onclickM && (onclickM[1] || onclickM[2])) || '';
+    if (!targetU && b64M) {
+      try {
+        const dec = atob(b64M[1].replace(/-/g, '+').replace(/_/g, '/'));
+        if (/^https?:\/\//i.test(dec)) targetU = dec;
+      } catch (_) {}
+    }
+    if (!targetU) return full;
+    const cleanU = decodeEntities(targetU).replace(/"/g, '&quot;');
+    return `<a href="${cleanU}" target="_blank" rel="noopener noreferrer" class="${BTN_LINK_CLS}">${inner}</a>`;
+  });
 
   // Chuan hoa anh qua /api/img-proxy
   h = h.replace(/<img\b[^>]*>/gi, (tag) => {
@@ -282,15 +325,17 @@ function sanitizeReaderHtml(rawHtml, baseUrl) {
     return '';
   });
 
-  // Lam sach link (ho tro ca nhay don & nhay kep, mo tab moi, xoa javascript:)
-  h = h.replace(/<a\b[^>]*href=(?:"([^"]*)"|'([^']*)')[^>]*>/gi, (_, h1, h2) => {
-    let href = decodeEntities(h1 !== undefined ? h1 : (h2 || '')).trim();
+  // Lam sach link (ho tro nhay don, nhay kep, khong nhay, mo tab moi; tao nut pill gon cho link tai mirror)
+  h = h.replace(/<a\b([^>]*)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))([^>]*)>/gi, (_, pre, h1, h2, h3) => {
+    let href = decodeEntities(h1 !== undefined ? h1 : (h2 !== undefined ? h2 : (h3 || ''))).trim();
     if (!href || /^javascript:/i.test(href) || href === '#') return '<span>';
     if (href.startsWith('//')) href = 'https:' + href;
     else if (href.startsWith('/')) {
       try { href = new URL(href, baseUrl).href; } catch (_) {}
     }
-    return `<a href="${href.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer">`;
+    const isMirrorLink = /(?:mega\.nz|mediafire|buzzheavier|pixeldrain|datanodes|vikingfile|gofile|workupload|1fichier|drive\.google|modsfire|katfile|rapidgator|qiwi\.gg|akirabox|ranoz|krakenfiles|mixdrop|ouo\.|shrinkme|ryuucloud|filecrypt|uploadhaven|terabox|bowfile)/i.test(href);
+    const clsAttr = isMirrorLink ? ` class="${BTN_LINK_CLS}"` : '';
+    return `<a href="${href.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer"${clsAttr}>`;
   });
 
   // Xoa event handlers inline & data-astro-* cho gon
@@ -309,6 +354,37 @@ function sanitizeReaderHtml(rawHtml, baseUrl) {
       return `<a href="${cleanU.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:underline break-all">${cleanU}</a>${tail}`;
     });
   }).join('');
+
+  // Neu trang goc (VD: RyuuGames) co danh sach mirror dang chu (Mediafire, MegaNZ, PixelDrain...) ma bi mat link:
+  // 1) Gan lai link mirror da quet duoc tu script/data-attr; 2) Neu trang khoa link bang JS/ad-gate thi chen nut mo trang goc tai nhanh
+  const hasMirrorText = /\b(?:Mediafire|MegaNZ|Buzzheavier|PixelDrain|Datanodes|VikingFile|Gofile|Workupload)\b/i.test(h);
+  if (hasMirrorText && extractedMirrors.length) {
+    const mirrorPairs = [
+      ['Mediafire', /mediafire\.com/i],
+      ['MegaNZ', /mega\.nz/i],
+      ['Buzzheavier', /buzzheavier\.com/i],
+      ['PixelDrain', /pixeldrain\.com/i],
+      ['Datanodes', /datanodes\.to/i],
+      ['VikingFile', /vikingfile\.com/i],
+      ['Gofile', /gofile\.io/i],
+      ['Workupload', /workupload\.com/i]
+    ];
+    const usedInHtml = new Set([...h.matchAll(/href="(https?:\/\/[^"]+)"/gi)].map((m) => m[1]));
+    const unattached = extractedMirrors.filter((u) => !usedInHtml.has(u));
+    if (unattached.length) {
+      const pills = unattached.slice(0, 12).map((u) => {
+        const hit = mirrorPairs.find(([, re]) => re.test(u));
+        const lbl = hit ? hit[0] : (u.replace(/^https?:\/\/(?:www\.)?/i, '').split('/')[0] || 'Download');
+        return `<a href="${u.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="${BTN_LINK_CLS}">⬇ ${lbl} ↗</a>`;
+      }).join(' ');
+      h += `<div class="mt-4 p-3.5 rounded-xl bg-sky-500/10 border border-sky-400/30"><div class="text-xs font-extrabold text-sky-300 mb-2">📦 Link tải trích xuất trực tiếp:</div><div class="flex flex-wrap gap-1">${pills}</div></div>`;
+    }
+  } else if (hasMirrorText && baseUrl && /ryuugames\.com/i.test(baseUrl)) {
+    const linkedMirrorCount = (h.match(/<a\b[^>]+href="https?:\/\/(?:www\.)?(?:mega\.nz|mediafire|buzzheavier|pixeldrain|datanodes|vikingfile|gofile|ouo\.|shrinkme)/gi) || []).length;
+    if (linkedMirrorCount === 0) {
+      h += `<div class="mt-4 p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/35 flex flex-wrap items-center justify-between gap-3"><span class="text-xs text-amber-200 font-semibold">🔒 Các nút mirror SERVER 1/2/3 trên RyuuGames được bảo vệ bởi nút bấm JS tại trang gốc.</span><a href="${baseUrl.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs no-underline">Mở trang RyuuGames để lấy link tải ↗</a></div>`;
+    }
+  }
 
   return { html: h.trim(), images: collectedImages };
 }
@@ -999,9 +1075,10 @@ async function handleDetailRequest(url, env) {
       const rawOgImg = ogImgM ? decodeEntities(ogImgM[1]) : '';
       // Khong lay logo mac dinh cua dien dan (vd logo F95Zone) de de len anh game that
       const isGenericLogo = !rawOgImg || /\/assets\/logo|f95.*logo|site-logo|default[-_]?og|favicon/i.test(rawOgImg);
+      const detailCodeM = (String(ogTitleM ? ogTitleM[1] : '') + ' ' + targetUrl).match(/\b((?:RJ|BJ|VJ)\d{5,8})\b/i);
       const safeCover = !isGenericLogo
         ? toProxy(rawOgImg.startsWith('//') ? 'https:' + rawOgImg : rawOgImg)
-        : (allShots[0] || '');
+        : (allShots[0] || (detailCodeM ? buildDlsiteCoverFromCode(detailCodeM[1]) : ''));
       return Response.json({
         kind: 'game_catalog',
         sourceLabel: parsedHost.replace(/^www\./, ''),
@@ -1122,8 +1199,10 @@ function parseRyuuGamesWpPosts(posts) {
       cover = toProxy(p.yoast_head_json.og_image[0].url);
     }
     if (!cover) {
-      const im = contentHtml.match(/(?:data-lazy-src|data-src|data-img-url|src)=["'](https?:\/\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^"'\s<>]*)?)["']/i);
-      if (im && !/logo|avatar|favicon/i.test(im[1])) cover = toProxy(decodeEntities(im[1]));
+      const im = contentHtml.match(/(?:data-lazy-src|data-orig-src|data-src|data-img-url|src)=["'](https?:\/\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^"'\s<>]*)?)["']/i)
+        || contentHtml.match(/(https?:\/\/(?:www\.)?ryuugames\.com\/wp-content\/uploads\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp))/i)
+        || contentHtml.match(/(https?:\/\/i\d\.wp\.com\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp))/i);
+      if (im && !/logo|avatar|favicon|vip|patreon/i.test(im[1])) cover = toProxy(decodeEntities(im[1]));
     }
     if (!cover && code) cover = buildDlsiteCoverFromCode(code);
     const devM = plain.match(new RegExp('Developer\\s*[:：]\\s*([^\\n\\r]{1,80}?)' + STOP_LBL, 'i'));
@@ -2100,7 +2179,7 @@ export async function onRequestGet({ request, env }) {
     // 5. RyuuGames (WP REST API + RSS trang 1 + HTML fallback, ho tro phan trang page >= 1)
     tasks.push((async () => {
       try {
-        const wr = await fetchWithTimeout(`https://www.ryuugames.com/wp-json/wp/v2/posts?per_page=24&page=${page}&_fields=id,date,link,title,excerpt,content,jetpack_featured_media_url,yoast_head_json,_links&_embed=wp:featuredmedia`, {
+        const wr = await fetchWithTimeout(`https://www.ryuugames.com/wp-json/wp/v2/posts?per_page=24&page=${page}&_embed=wp:featuredmedia`, {
           headers: { 'User-Agent': UA, 'Accept': 'application/json' }
         }, 5500).catch(() => null);
         if (wr && wr.ok) {

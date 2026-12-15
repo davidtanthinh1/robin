@@ -20,7 +20,17 @@ const ALLOWED_HOSTS = [
   'imgur.com',
   'postimg.cc',
   'catbox.moe',
-  'ytimg.com'
+  'ytimg.com',
+  'blogspot.com',
+  'googleusercontent.com',
+  'ibb.co',
+  'imgbb.com',
+  'discordapp.com',
+  'discordapp.net',
+  'pixhost.to',
+  'imgbox.com',
+  'imagebam.com',
+  'imgchest.com'
 ];
 
 function isAllowedHost(hostname) {
