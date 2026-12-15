@@ -143,7 +143,10 @@ export async function onRequestPost({ request, env }) {
       const text = String(body.content || '').trim().slice(0, 600);
       if (!text) return Response.json({ error: 'empty_message' }, { status: 400 });
       const author = String((user && user.name) || body.author || 'Game thủ').trim().slice(0, 40) || 'Game thủ';
-      const avatar = String((user && user.avatar) || body.avatar || 'preset:pepe').slice(0, 300);
+      const rawAv = String((user && user.avatar) || body.avatar || 'preset:pepe').trim();
+      const avatar = rawAv.startsWith('data:image/')
+        ? (rawAv.length <= 120000 ? rawAv : 'preset:pepe')
+        : rawAv.slice(0, 300);
       const replyTo = (body.replyTo && typeof body.replyTo === 'object' && body.replyTo.id) ? {
         id: String(body.replyTo.id).slice(0, 60),
         author: String(body.replyTo.author || '').slice(0, 40),
