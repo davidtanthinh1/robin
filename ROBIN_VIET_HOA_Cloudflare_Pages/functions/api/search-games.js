@@ -23,7 +23,8 @@ const decodeEntities = (s) => String(s || '')
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const q = (url.searchParams.get('q') || '').trim();
-  if (q.length < 2) return Response.json({ items: [] });
+  const f95Only = url.searchParams.get('f95only') === '1';
+  if (q.length < 2) return Response.json({ items: [], f95Only });
 
   const headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
@@ -120,6 +121,7 @@ export async function onRequestGet({ request, env }) {
 
   const tasks = [];
 
+  if (!f95Only) {
   // 1. Metacritic Full Search (du Bloodborne, tron bo GTA 1-6, PS/Xbox/Switch/PC, Metascore that!)
   tasks.push((async () => {
     try {
@@ -240,10 +242,12 @@ export async function onRequestGet({ request, env }) {
     } catch (_) {}
   })());
 
+  } // end if (!f95Only) for Metacritic/Steam/VNDB
+
   const f95Items = [];
 
-  // 3b. F95Zone Live API (kich hoat tu dong khi ban them bien bi mat F95_COOKIE trong Cloudflare Settings -> Variables and Secrets)
-  if (env && env.F95_COOKIE) {
+  // 3b. F95Zone Live API (chay voi F95_COOKIE hoac khi bat che do chi tim F95Zone)
+  if ((env && env.F95_COOKIE) || f95Only) {
     tasks.push((async () => {
       try {
         const F95_PREFIX_MAP = {
@@ -277,15 +281,18 @@ export async function onRequestGet({ request, env }) {
           if (u.startsWith('//')) return 'https:' + u;
           return 'https://attachments.f95zone.to' + (u.startsWith('/') ? u : '/' + u);
         };
+        const f95Headers = {
+          ...headers,
+          'Referer': 'https://f95zone.to/sam/latest_alpha/'
+        };
+        if (env && env.F95_COOKIE) {
+          const rawC = String(env.F95_COOKIE).trim();
+          f95Headers['Cookie'] = rawC.includes('=') ? rawC : `xf_user=${rawC}`;
+        }
+        const f95Rows = f95Only ? 30 : 12;
         const r = await fetch(
-          `https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&search=${encodeURIComponent(q)}&rows=12&sort=likes`,
-          {
-            headers: {
-              ...headers,
-              'Referer': 'https://f95zone.to/sam/latest_alpha/',
-              'Cookie': String(env.F95_COOKIE).trim()
-            }
-          }
+          `https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&search=${encodeURIComponent(q)}&rows=${f95Rows}&sort=likes`,
+          { headers: f95Headers }
         );
         if (!r.ok) return;
         const d = await r.json();
@@ -330,6 +337,7 @@ export async function onRequestGet({ request, env }) {
     })());
   }
 
+  if (!f95Only) {
   // 4. RAWG.io (neu co RAWG_API_KEY)
   if (env && env.RAWG_API_KEY) {
     tasks.push((async () => {
@@ -521,11 +529,14 @@ export async function onRequestGet({ request, env }) {
     } catch (_) {}
   })());
 
+  } // end if (!f95Only) for RAWG/CheapShark/SteamDev/VNDBDev
+
   // 8. Tim theo ten Creator / Dev tren F95Zone (VD: go "Caribdis" ra tron bo Eternum, Once in a Lifetime...)
-  if (env && env.F95_COOKIE) {
+  if ((env && env.F95_COOKIE) || f95Only) {
     tasks.push((async () => {
       try {
-        const cookieVal = String(env.F95_COOKIE).includes('=') ? String(env.F95_COOKIE).trim() : `xf_user=${String(env.F95_COOKIE).trim()}`;
+        const rawC8 = (env && env.F95_COOKIE) ? String(env.F95_COOKIE).trim() : '';
+        const cookieVal = rawC8 ? (rawC8.includes('=') ? rawC8 : `xf_user=${rawC8}`) : '';
         const normF95 = (u) => {
           if (!u || typeof u !== 'string') return '';
           if (u.startsWith('http://') || u.startsWith('https://')) return u.replace(/https?:\/\/preview\.f95zone\.to\//i, 'https://attachments.f95zone.to/').replace('/thumb/', '/');
@@ -538,7 +549,7 @@ export async function onRequestGet({ request, env }) {
             headers: {
               ...headers,
               'Referer': 'https://f95zone.to/sam/latest_alpha/',
-              'Cookie': cookieVal
+              ...(cookieVal ? { 'Cookie': cookieVal } : {})
             }
           }
         );
@@ -592,7 +603,8 @@ export async function onRequestGet({ request, env }) {
   await Promise.allSettled(tasks);
 
   // Merge: Steam truoc de lay appId -> Metacritic bo sung game console/co dien/Metascore -> VNDB -> RAWG -> CheapShark
-  for (const list of [f95Items, steamItems, metaItems, vndbItems, rawgItems, csItems]) {
+  const mergeLists = f95Only ? [f95Items] : [f95Items, steamItems, metaItems, vndbItems, rawgItems, csItems];
+  for (const list of mergeLists) {
     for (const it of list) addItem(it);
   }
 
@@ -652,7 +664,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   return Response.json(
-    { items: topItems },
+    { items: topItems, f95Only, f95CookieConfigured: !!(env && env.F95_COOKIE) },
     {
       headers: {
         'Cache-Control': 'no-store'

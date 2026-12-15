@@ -708,8 +708,14 @@
         <!-- AUTO-FILL FROM 7 SOURCES (SAME AS VOTE GAME) -->
         <div id="editorAutoFillBox" class="bg-gradient-to-r from-amber-500/10 via-surface-2 to-emerald-500/10 border border-amber-400/35 rounded-xl p-4 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <label for="editorAutoSearch" class="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">✨ Tự Động Điền Thông Tin Game (7 Nguồn Live)</label>
-            <span id="editorAutoStatus" class="text-[11px] text-emerald-400 font-semibold hidden"></span>
+            <label for="editorAutoSearch" id="editorAutoFillLabel" class="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">✨ Tự Động Điền Thông Tin Game (7 Nguồn Live)</label>
+            <div class="flex items-center gap-2">
+              <button type="button" id="editorF95OnlyToggle" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors">
+                <span>🔞 Chỉ tìm F95Zone</span>
+                <span id="editorF95OnlySwitch" class="gsl-switch"></span>
+              </button>
+              <span id="editorAutoStatus" class="text-[11px] text-emerald-400 font-semibold hidden"></span>
+            </div>
           </div>
           <div class="relative">
             <input id="editorAutoSearch" type="text" autocomplete="off"
@@ -1911,7 +1917,7 @@
 
     const state = {
       view: 'home', prevView: 'home', selectedGameId: '', selectedArticleId: '', heroIndex: 0, heroAutoPlay: true, heroBatch: [], heroBatchSig: '',
-      lang: 'vi', editMode: false, nsfwMode: (() => { try { return localStorage.getItem('robin_nsfw_mode') === '1'; } catch (_) { return false; } })(), nsfwBlurEnabled: (() => { try { return localStorage.getItem('robin_nsfw_blur') !== '0'; } catch (_) { return true; } })(), nsfwTagFilterEnabled: (() => { try { return localStorage.getItem('robin_nsfw_tag_filter') !== '0'; } catch (_) { return true; } })(), searchQuery: '',
+      lang: 'vi', editMode: false, nsfwMode: (() => { try { return localStorage.getItem('robin_nsfw_mode') === '1'; } catch (_) { return false; } })(), nsfwBlurEnabled: (() => { try { return localStorage.getItem('robin_nsfw_blur') !== '0'; } catch (_) { return true; } })(), nsfwTagFilterEnabled: (() => { try { return localStorage.getItem('robin_nsfw_tag_filter') !== '0'; } catch (_) { return true; } })(), f95OnlySearch: (() => { try { return localStorage.getItem('robin_f95_only_search') === '1'; } catch (_) { return false; } })(), searchQuery: '',
       homeGenre: 'ALL', homeSort: 'newest', homePage: 1, pageSize: 12,
       libGenres: [], libEngine: 'ALL', libSort: 'newest', newsCat: 'all', voteEngineFilter: 'ALL', voteStatusFilter: 'all', voteNsfwFilter: 'all', voteSchedule: null, voteSchedPanelOpen: false, proposeEngine: 'UE5', proposeSelected: null, proposeInput: '', proposeNsfw: false, nsfwRevealed: {}, voteOpenDetail: {}, voteOpenMods: {},
       detailTab: 'overview', detailMediaIdx: 0, detailShowVideo: false,
@@ -6001,7 +6007,14 @@
               <h2 class="text-sm sm:text-base font-black text-white flex items-center gap-2">
                 <i data-lucide="sparkles" class="w-4 h-4 text-accent"></i> Đề Xuất Game Mới
               </h2>
-              <span class="text-[11px] text-muted">Gợi ý thông minh theo tên game &amp; series (VD: gõ "pe", "fi", "tr", "re", "st"...)</span>
+              <div class="flex items-center gap-2">
+                ${state.nsfwMode ? `
+                <button type="button" data-toggle-f95-only class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors ${state.f95OnlySearch ? 'bg-rose-500/20 border-rose-400/60 text-rose-200' : 'bg-surface-2 border-subtle text-muted hover:text-white'}">
+                  <span>🔞 Chỉ tìm F95Zone</span>
+                  <span class="gsl-switch ${state.f95OnlySearch ? 'on' : ''}"></span>
+                </button>` : ''}
+                <span class="text-[11px] text-muted">${state.nsfwMode && state.f95OnlySearch ? 'Đang chỉ tìm nguồn F95Zone Live' : 'Gợi ý thông minh theo tên game &amp; series (VD: gõ "pe", "fi", "tr", "re", "st"...)'}</span>
+              </div>
             </div>
 
             <div class="relative">
@@ -6455,7 +6468,8 @@
       if (document.getElementById('editLinkMegaUp')) document.getElementById('editLinkMegaUp').value = (game.links && game.links.megaup) || '';
       document.getElementById('editFeatured').checked = !!game.featured;
       const _nsfwCb = document.getElementById('editIsNsfw');
-      if (_nsfwCb) _nsfwCb.checked = isGameNsfw(game);
+      if (_nsfwCb) _nsfwCb.checked = isNew ? Boolean(state.nsfwMode) : isGameNsfw(game);
+      if (typeof syncEditorF95ToggleUi === 'function') syncEditorF95ToggleUi();
       const _showViewsCb = document.getElementById('editShowViews');
       const _showDlsCb = document.getElementById('editShowDownloads');
       if (_showViewsCb) _showViewsCb.checked = !game.hideViews;
@@ -6806,6 +6820,21 @@
         try { localStorage.setItem('robin_nsfw_blur', state.nsfwBlurEnabled ? '1' : '0'); } catch (_) {}
         showToast(state.nsfwBlurEnabled ? '🔞 Đã bật bộ lọc che mờ ảnh 18+' : '👁️ Đã tắt che mờ — hiện rõ ảnh 18+');
         render(); return;
+      }
+      if (e.target.closest('#editorF95OnlyToggle') || e.target.closest('[data-toggle-f95-only]')) {
+        state.f95OnlySearch = !state.f95OnlySearch;
+        try { localStorage.setItem('robin_f95_only_search', state.f95OnlySearch ? '1' : '0'); } catch (_) {}
+        syncEditorF95ToggleUi();
+        showToast(state.f95OnlySearch ? '🔞 Đã bật chế độ chỉ tìm nguồn F95Zone' : '🌐 Đã bật tìm đa nguồn (7 nguồn Live)');
+        if (e.target.closest('#editorF95OnlyToggle')) {
+          const edInp = document.getElementById('editorAutoSearch');
+          if (edInp && edInp.value.trim().length >= 2) edInp.dispatchEvent(new Event('input', { bubbles: true }));
+        } else {
+          render();
+          const vInp = document.getElementById('proposeGameName');
+          if (vInp && vInp.value.trim().length >= 2) vInp.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        return;
       }
       if (e.target.closest('[data-toggle-nsfw-tag-filter]')) {
         state.nsfwTagFilterEnabled = !state.nsfwTagFilterEnabled;
@@ -7868,12 +7897,43 @@
       if (featInp && featureList.length) featInp.value = featureList.join(', ');
     }
 
-    function renderEditorAutoDropdown(rawQuery, liveItems = []) {
+    function isF95OnlyActive() {
+      return Boolean(state.nsfwMode && state.f95OnlySearch);
+    }
+    function syncEditorF95ToggleUi() {
+      const btn = document.getElementById('editorF95OnlyToggle');
+      const sw = document.getElementById('editorF95OnlySwitch');
+      const lbl = document.getElementById('editorAutoFillLabel');
+      const inp = document.getElementById('editorAutoSearch');
+      if (btn) {
+        if (state.nsfwMode) {
+          btn.classList.remove('hidden');
+          btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors '
+            + (state.f95OnlySearch ? 'bg-rose-500/20 border-rose-400/60 text-rose-200' : 'bg-surface border-subtle text-muted hover:text-white');
+        } else {
+          btn.classList.add('hidden');
+        }
+      }
+      if (sw) sw.classList.toggle('on', Boolean(state.f95OnlySearch));
+      if (lbl) {
+        lbl.textContent = isF95OnlyActive()
+          ? '🔞 Tự Động Điền Thông Tin Game (Chỉ Nguồn F95Zone)'
+          : '✨ Tự Động Điền Thông Tin Game (7 Nguồn Live)';
+      }
+      if (inp) {
+        inp.placeholder = isF95OnlyActive()
+          ? 'Gõ tên game hoặc Creator trên F95Zone để tự điền ảnh, phiên bản, thể loại 18+...'
+          : 'Gõ tên game (Steam, F95Zone, VNDB, Metacritic...) rồi chọn để tự điền ảnh, trailer, dung lượng, thể loại...';
+      }
+    }
+
+    function renderEditorAutoDropdown(rawQuery, liveItems = [], opts = {}) {
       const dd = document.getElementById('editorAutoDropdown');
       if (!dd) return;
+      const f95Only = isF95OnlyActive();
       const q = normText(rawQuery);
       const qSing = normText(String(rawQuery || '').replace(/\b([a-z]{4,})s\b/gi, '$1'));
-      const localMatches = VOTE_GAME_CATALOG
+      const localMatches = f95Only ? [] : VOTE_GAME_CATALOG
         .filter((item) => {
           const hay = `${normText(item.title)} ${normText(item.series)} ${normText(item.developer || '')} ${normText(inferSuggestDev(item))} ${normText(item.genre)} ${normText(item.source || '')}`;
           return hay.includes(q) || (qSing && qSing.length >= 3 && hay.includes(qSing));
@@ -7882,6 +7942,7 @@
       const seen = new Set(localMatches.map((x) => normText(x.title)));
       const merged = [...localMatches];
       liveItems.forEach((it) => {
+        if (f95Only && !String(it.source || '').toLowerCase().includes('f95')) return;
         if (!seen.has(normText(it.title))) {
           seen.add(normText(it.title));
           merged.push(it);
@@ -7889,7 +7950,14 @@
       });
       _editorAutoList = sortSuggestListNewest(merged, rawQuery).slice(0, 40);
       if (!_editorAutoList.length) {
-        dd.innerHTML = `<div class="px-4 py-3 text-xs text-muted">Không thấy gợi ý khớp — bạn vẫn có thể tự nhập tay ở các ô bên dưới.</div>`;
+        const emptyMsg = opts.loading
+          ? (f95Only ? '🔍 Đang tìm kiếm trực tiếp trên F95Zone...' : '🔍 Đang tìm kiếm dữ liệu live...')
+          : (f95Only
+              ? (opts.f95CookieConfigured === false
+                  ? 'Không thấy kết quả F95Zone — hãy thêm biến môi trường F95_COOKIE trong Cloudflare Pages (hoặc tắt "Chỉ tìm F95Zone" để tìm thêm nguồn khác).'
+                  : 'Không thấy game khớp trên F95Zone — thử gõ ngắn hơn hoặc tên Creator.')
+              : 'Không thấy gợi ý khớp — bạn vẫn có thể tự nhập tay ở các ô bên dưới.');
+        dd.innerHTML = `<div class="px-4 py-3 text-xs text-muted">${emptyMsg}</div>`;
         dd.classList.remove('hidden');
         return;
       }
@@ -7922,24 +7990,27 @@
       state.proposeInput = e.target.value;
       const raw = e.target.value.trim();
       if (raw.length < 1) { dd.classList.add('hidden'); dd.innerHTML = ''; return; }
-      renderEditorAutoDropdown(raw, []);
+      const f95OnlyNow = isF95OnlyActive();
+      renderEditorAutoDropdown(raw, [], { loading: raw.length >= 2 });
       clearTimeout(_editorAutoTimer);
       if (raw.length >= 2) {
         _editorAutoTimer = setTimeout(async () => {
           const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
           try {
             if (isHttp) {
-              const apiRes = await fetch(`/api/search-games?q=${encodeURIComponent(raw)}`);
+              const apiRes = await fetch(`/api/search-games?q=${encodeURIComponent(raw)}${f95OnlyNow ? '&f95only=1' : ''}`);
               if (apiRes.ok) {
                 const apiData = await apiRes.json();
                 const curInp = document.getElementById('editorAutoSearch');
                 if (!curInp || curInp.value.trim() !== raw) return;
-                if (Array.isArray(apiData.items) && apiData.items.length) {
-                  renderEditorAutoDropdown(raw, apiData.items);
+                const items = Array.isArray(apiData.items) ? apiData.items : [];
+                if (items.length || f95OnlyNow) {
+                  renderEditorAutoDropdown(raw, items, { f95CookieConfigured: apiData.f95CookieConfigured });
                   return;
                 }
               }
             }
+            if (f95OnlyNow) return;
             const csRes = await fetch(`https://www.cheapshark.com/api/1.0/games?title=${encodeURIComponent(raw)}&limit=12`);
             if (!csRes.ok) return;
             const csData = await csRes.json();
@@ -8280,17 +8351,19 @@
     function renderVoteDropdown(rawQuery, liveItems = []) {
       const dd = document.getElementById('voteSuggestDropdown');
       if (!dd) return;
+      const f95Only = isF95OnlyActive();
       const q = normText(rawQuery);
       const qSing = normText(String(rawQuery || '').replace(/\b([a-z]{4,})s\b/gi, '$1'));
       const matchLocal = (item) => {
         const hay = `${normText(item.title)} ${normText(item.series)} ${normText(item.developer || '')} ${normText(inferSuggestDev(item))} ${normText(item.genre)} ${normText(item.source || '')}`;
         return hay.includes(q) || (qSing && qSing.length >= 3 && hay.includes(qSing));
       };
-      const localMatches = VOTE_GAME_CATALOG.filter(matchLocal).slice(0, 14);
+      const localMatches = f95Only ? [] : VOTE_GAME_CATALOG.filter(matchLocal).slice(0, 14);
 
       const seen = new Set(localMatches.map((x) => normText(x.title)));
       const merged = [...localMatches];
       liveItems.forEach((it) => {
+        if (f95Only && !String(it.source || '').toLowerCase().includes('f95')) return;
         if (!seen.has(normText(it.title))) {
           seen.add(normText(it.title));
           merged.push(it);
@@ -8345,6 +8418,7 @@
       if (!dd) return;
       const raw = e.target.value.trim();
       if (raw.length < 1) { dd.classList.add('hidden'); dd.innerHTML = ''; return; }
+      const f95OnlyNow = isF95OnlyActive();
       renderVoteDropdown(raw, []);
       clearTimeout(_steamSearchTimer);
       if (raw.length >= 2) {
@@ -8352,17 +8426,19 @@
           const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
           try {
             if (isHttp) {
-              const apiRes = await fetch(`/api/search-games?q=${encodeURIComponent(raw)}`);
+              const apiRes = await fetch(`/api/search-games?q=${encodeURIComponent(raw)}${f95OnlyNow ? '&f95only=1' : ''}`);
               if (apiRes.ok) {
                 const apiData = await apiRes.json();
                 const curInp = document.getElementById('proposeGameName');
                 if (!curInp || curInp.value.trim() !== raw) return;
-                if (Array.isArray(apiData.items) && apiData.items.length) {
-                  renderVoteDropdown(raw, apiData.items);
+                const items = Array.isArray(apiData.items) ? apiData.items : [];
+                if (items.length || f95OnlyNow) {
+                  renderVoteDropdown(raw, items);
                   return;
                 }
               }
             }
+            if (f95OnlyNow) return;
             // Fallback CORS-friendly CheapShark API (chay duoc ngay ca khi mo file:// tren may tinh!)
             const csRes = await fetch(`https://www.cheapshark.com/api/1.0/games?title=${encodeURIComponent(raw)}&limit=18`);
             if (!csRes.ok) return;
