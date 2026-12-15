@@ -42,10 +42,11 @@ export async function onRequestGet({ request, env }) {
     return jsonResp({ mode: 'cloud', updatedAt: null, games: null, news: null, ui: null });
   }
 
-  const [gamesRaw, newsRaw, uiRaw] = await Promise.all([
+  const [gamesRaw, newsRaw, uiRaw, annRaw] = await Promise.all([
     env.ROBIN_KV.get('site_games', 'json').catch(() => null),
     env.ROBIN_KV.get('site_news', 'json').catch(() => null),
-    env.ROBIN_KV.get('site_ui', 'json').catch(() => null)
+    env.ROBIN_KV.get('site_ui', 'json').catch(() => null),
+    env.ROBIN_KV.get('site_announcements', 'json').catch(() => null)
   ]);
 
   return jsonResp({
@@ -53,7 +54,8 @@ export async function onRequestGet({ request, env }) {
     updatedAt: meta.updatedAt,
     games: Array.isArray(gamesRaw) ? gamesRaw : null,
     news: Array.isArray(newsRaw) ? newsRaw : null,
-    ui: (uiRaw && typeof uiRaw === 'object') ? uiRaw : null
+    ui: (uiRaw && typeof uiRaw === 'object') ? uiRaw : null,
+    announcements: Array.isArray(annRaw) ? annRaw : []
   });
 }
 
@@ -113,13 +115,68 @@ export async function onRequestPost({ request, env }) {
     };
 
     // Chi ghi KV nhung muc thuc su thay doi (tiet kiem 50-75% luot ghi Free Tier)
-    const [prevGames, prevNews, prevUi] = await Promise.all([
+    const [prevGames, prevNews, prevUi, prevAnnRaw] = await Promise.all([
       env.ROBIN_KV.get('site_games').catch(() => null),
       env.ROBIN_KV.get('site_news').catch(() => null),
-      env.ROBIN_KV.get('site_ui').catch(() => null)
+      env.ROBIN_KV.get('site_ui').catch(() => null),
+      env.ROBIN_KV.get('site_announcements', 'json').catch(() => null)
     ]);
     const writes = [];
-    if (prevGames !== gamesJson) writes.push(env.ROBIN_KV.put('site_games', gamesJson));
+    if (prevGames !== gamesJson) {
+      writes.push(env.ROBIN_KV.put('site_games', gamesJson));
+      // Tu dong tao thong bao toan site khi Admin dang game moi hoac cap nhat phien ban moi
+      try {
+        const oldList = prevGames ? JSON.parse(prevGames) : null;
+        if (Array.isArray(oldList) && oldList.length > 0) {
+          const oldById = new Map(oldList.filter((x) => x && x.id).map((x) => [x.id, x]));
+          const newAnns = [];
+          const detectNsfw = (g) => Boolean(
+            g && (g.isNsfw || g.nsfw || (Array.isArray(g.genres) && g.genres.some((t) => /18\+|nsfw|adult/i.test(String(t)))))
+          );
+          games.forEach((g) => {
+            if (!g || !g.id || !g.title) return;
+            const prev = oldById.get(g.id);
+            const safeCover = (g.cover && typeof g.cover === 'string' && g.cover.length <= 600) ? g.cover : '';
+            if (!prev) {
+              newAnns.push({
+                id: `ann_new_${g.id}_${Date.now()}`,
+                kind: 'new_game',
+                gameId: g.id,
+                title: String(g.title).slice(0, 140),
+                version: String(g.version || 'v1.0').slice(0, 40),
+                cover: safeCover,
+                engine: String(g.engine || '').slice(0, 40),
+                isNsfw: detectNsfw(g),
+                note: String(g.updateNote || 'Bản Việt hóa mới vừa lên kệ tại ROBIN!').slice(0, 140),
+                createdAt: updatedAt
+              });
+            } else {
+              const oldVer = String(prev.version || '').trim();
+              const newVer = String(g.version || '').trim();
+              if (newVer && oldVer && newVer !== oldVer) {
+                newAnns.push({
+                  id: `ann_upd_${g.id}_${newVer.replace(/[^a-zA-Z0-9._-]/g, '')}_${Date.now()}`,
+                  kind: 'update_game',
+                  gameId: g.id,
+                  title: String(g.title).slice(0, 140),
+                  version: newVer.slice(0, 40),
+                  cover: safeCover,
+                  engine: String(g.engine || '').slice(0, 40),
+                  isNsfw: detectNsfw(g),
+                  note: String(g.updateNote || `Đã cập nhật bản Việt hóa ${newVer}`).slice(0, 140),
+                  createdAt: updatedAt
+                });
+              }
+            }
+          });
+          if (newAnns.length > 0) {
+            const existing = Array.isArray(prevAnnRaw) ? prevAnnRaw : [];
+            const merged = [...newAnns, ...existing].slice(0, 30);
+            writes.push(env.ROBIN_KV.put('site_announcements', JSON.stringify(merged)));
+          }
+        }
+      } catch (_) {}
+    }
     if (prevNews !== newsJson) writes.push(env.ROBIN_KV.put('site_news', newsJson));
     if (prevUi !== uiJson) writes.push(env.ROBIN_KV.put('site_ui', uiJson));
     if (writes.length > 0) {

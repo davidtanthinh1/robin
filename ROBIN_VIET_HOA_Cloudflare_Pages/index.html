@@ -2418,6 +2418,7 @@
       chatLoading: false,
       chatReplyTo: null,
       chatSending: false,
+      siteAnnouncements: [],
       browseViewMode: 'grid', browseHideSaved: false, browseHasVideoOnly: false, browseStatuses: [], browseEngines: [],
       myLibTab: 'all', myLibSearch: '',
       myLib: {},
@@ -2740,17 +2741,27 @@
         const isUpdate = Boolean(_lastRuntimeUpdatedAt && d.updatedAt !== _lastRuntimeUpdatedAt);
         _lastRuntimeUpdatedAt = d.updatedAt;
         _isApplyingCloudData = true;
+        const prevTopAnnId = (state.siteAnnouncements && state.siteAnnouncements[0]) ? state.siteAnnouncements[0].id : '';
         if (Array.isArray(d.games)) state.games = d.games;
         if (Array.isArray(d.news)) state.news = d.news;
+        if (Array.isArray(d.announcements)) state.siteAnnouncements = d.announcements;
         if (d.ui && typeof d.ui === 'object') {
           state.ui = Object.assign(createDefaultUi(), d.ui);
           applyUiTheme();
         }
         _isApplyingCloudData = false;
         updateChrome();
+        updateInboxUI();
         render();
         if (isUpdate && IS_LOCKED_PUBLIC) {
-          showToast('✨ ROBIN vừa cập nhật nội dung mới!');
+          const newest = (state.siteAnnouncements || []).find((a) => a && Boolean(a.isNsfw) === Boolean(state.nsfwMode));
+          if (newest && newest.id !== prevTopAnnId) {
+            showToast(newest.kind === 'new_game'
+              ? `🎮 ROBIN vừa đăng game mới: ${newest.title}!`
+              : `🚀 ROBIN vừa cập nhật ${newest.title} (${newest.version})!`);
+          } else {
+            showToast('✨ ROBIN vừa cập nhật nội dung mới!');
+          }
         }
       } catch (_) {
         _isApplyingCloudData = false;
@@ -3527,6 +3538,29 @@
       const readSet = new Set(getInboxReadIds());
       const out = [];
 
+      // 0. New Game / Version Update announcements from ROBIN (filtered strictly by current SFW / 18+ mode)
+      (state.siteAnnouncements || []).forEach((a) => {
+        if (!a || !a.id || !a.gameId) return;
+        if (Boolean(a.isNsfw) !== Boolean(state.nsfwMode)) return;
+        const gLive = (state.games || []).find((g) => g && g.id === a.gameId);
+        const isNew = a.kind === 'new_game';
+        out.push({
+          id: a.id,
+          kind: isNew ? 'new_game' : 'update_game',
+          gameId: a.gameId,
+          version: a.version || (gLive && gLive.version) || 'v1.0',
+          cover: (gLive && gLive.cover) || a.cover || '',
+          key: `game_ann:${a.gameId}`,
+          author: 'ROBIN VIỆT HÓA',
+          content: a.note || (isNew ? 'Bản Việt hóa mới vừa lên kệ tại ROBIN!' : `Đã cập nhật phiên bản ${a.version || ''}`),
+          time: a.createdAt ? fmtRelativeTimeVi(a.createdAt) : 'Mới',
+          sortTime: a.createdAt || '',
+          replyTo: '',
+          targetTitle: a.title || (gLive && gLive.title) || 'Game Việt hóa mới',
+          unread: !readSet.has(a.id)
+        });
+      });
+
       // 1. Vote Game status updates (Đang Việt hóa / Đã hoàn tất) for games the user voted or proposed
       const votedSet = new Set(Array.isArray(state.votedIds) ? state.votedIds : []);
       (state.votes || []).forEach((v) => {
@@ -3915,6 +3949,28 @@
         return;
       }
       box.innerHTML = replies.map((r) => {
+        if (r.kind === 'new_game' || r.kind === 'update_game') {
+          const isNew = r.kind === 'new_game';
+          return `
+        <button type="button" data-open-inbox-item="${escapeHtml(r.id)}" data-inbox-key="${escapeHtml(r.key)}"
+          class="w-full text-left p-3.5 hover:bg-[#1b1f27] transition-colors flex items-start gap-3 ${r.unread ? (isNew ? 'bg-amber-500/[0.09]' : 'bg-violet-500/[0.09]') : ''}">
+          <span class="w-11 h-9 rounded-lg overflow-hidden border ${isNew ? 'border-amber-400/50 bg-amber-500/20 text-amber-300' : 'border-violet-400/50 bg-violet-500/20 text-violet-300'} flex items-center justify-center shrink-0 mt-0.5 text-sm font-black">
+            ${r.cover ? `<img src="${toFastSrc(r.cover)}" alt="" class="w-full h-full object-cover" />` : (isNew ? '🎮' : '🚀')}
+          </span>
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 text-[10.5px] font-black ${isNew ? 'text-amber-300' : 'text-violet-300'}">
+                <span>${isNew ? '🎮 GAME VIỆT HÓA MỚI' : '🚀 CẬP NHẬT BẢN DỊCH'}</span>
+                ${r.version ? `<span class="px-1.5 py-0.2 rounded bg-white/10 text-[9.5px] text-white">${escapeHtml(r.version)}</span>` : ''}
+              </span>
+              ${r.unread ? '<span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>' : ''}
+            </div>
+            <div class="text-xs font-extrabold text-white truncate">${escapeHtml(r.targetTitle)}</div>
+            <p class="text-[11.5px] text-slate-300 line-clamp-2 leading-snug">${escapeHtml(r.content)}</p>
+            <div class="text-[10px] text-muted">${escapeHtml(r.time)}</div>
+          </div>
+        </button>`;
+        }
         if (r.kind === 'vote_status') {
           const isDone = r.voteStatus === 'done';
           return `
@@ -9826,7 +9882,19 @@
         const dd = document.getElementById('inboxDropdown');
         if (dd) dd.classList.add('hidden');
         updateInboxUI();
-        if (rkey.startsWith('vote:')) {
+        if (rkey.startsWith('game_ann:')) {
+          const gid = rkey.slice(9);
+          const gObj = (state.games || []).find((g) => g && g.id === gid);
+          if (gObj) {
+            if (isGameNsfw(gObj) !== !!state.nsfwMode) { state.nsfwMode = isGameNsfw(gObj); syncNsfwModeUi(); }
+            state.selectedGameId = gObj.id;
+            state.detailTab = 'overview';
+            navigate('detail');
+          } else {
+            navigate('library');
+          }
+          return;
+        } else if (rkey.startsWith('vote:')) {
           const vid = rkey.slice(5);
           const vObj = (state.votes || []).find((x) => x && x.id === vid);
           if (vObj && vObj.status === 'done') {
