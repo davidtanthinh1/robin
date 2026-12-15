@@ -3561,32 +3561,37 @@
         });
       });
 
-      // 1. Vote Game status updates (Đang Việt hóa / Đã hoàn tất) for games the user voted or proposed
+      // 1. Vote Game status updates (Đang Việt hóa / Đã hoàn tất) — notify ALL users (filtered by SFW / 18+ mode)
       const votedSet = new Set(Array.isArray(state.votedIds) ? state.votedIds : []);
       (state.votes || []).forEach((v) => {
         if (!v || !v.id) return;
         const st = v.status || 'voting';
         if (st !== 'inprogress' && st !== 'done') return;
+        if (Boolean(isVoteItemNsfw(v)) !== Boolean(state.nsfwMode)) return;
         const isProposer = !!(v.proposedBy && (
           (myUid && v.proposedBy.id && String(v.proposedBy.id) === myUid) ||
           (myName && v.proposedBy.name && String(v.proposedBy.name).trim().toLowerCase() === myName)
         ));
         const isVoter = votedSet.has(v.id);
-        if (!isVoter && !isProposer) return;
         const notifId = `vote_st:${v.id}:${st}`;
         const isDone = st === 'done';
+        const contentText = (isVoter || isProposer)
+          ? (isDone
+              ? `Game bạn ${isProposer ? 'đề xuất' : 'bình chọn'} đã hoàn tất Việt hóa! Bấm để xem ngay.`
+              : `ROBIN đã chốt dịch & đang tiến hành Việt hóa game bạn ${isProposer ? 'đề xuất' : 'bình chọn'}!`)
+          : (isDone
+              ? 'ROBIN đã hoàn tất bản Việt hóa cho tựa game này! Bấm để xem ngay.'
+              : 'ROBIN vừa chốt dịch & đang tiến hành Việt hóa tựa game này!');
         out.push({
           id: notifId,
           kind: 'vote_status',
           voteStatus: st,
           voteId: v.id,
-          isNsfw: !!v.isNsfw,
+          isNsfw: !!isVoteItemNsfw(v),
           cover: v.cover || '',
           key: `vote:${v.id}`,
           author: 'ROBIN VIỆT HÓA',
-          content: isDone
-            ? `Game bạn ${isProposer ? 'đề xuất' : 'bình chọn'} đã hoàn tất Việt hóa! Bấm để xem ngay.`
-            : `ROBIN đã chốt dịch & đang tiến hành Việt hóa game bạn ${isProposer ? 'đề xuất' : 'bình chọn'}!`,
+          content: contentText,
           time: v.statusUpdatedAt ? fmtRelativeTimeVi(v.statusUpdatedAt) : (isDone ? 'Đã hoàn tất' : 'Đang Việt hóa'),
           sortTime: v.statusUpdatedAt || '2026-01-01T00:00:00.000Z',
           replyTo: '',
