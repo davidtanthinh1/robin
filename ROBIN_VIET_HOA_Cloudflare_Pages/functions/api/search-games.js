@@ -331,15 +331,23 @@ export async function onRequestGet({ request, env }) {
             });
             if (tr.ok) {
               const htmlTxt = await tr.text();
-              const ogTitleM = htmlTxt.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+              const ogTitleM = htmlTxt.match(/<meta[^>]+property=["']og:title["'][^>]+content="([^"]+)"/i)
+                || htmlTxt.match(/<meta[^>]+property=["']og:title["'][^>]+content='([^']+)'/i)
                 || htmlTxt.match(/<title>([^<]+)<\/title>/i);
-              const ogImgM = htmlTxt.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
+              const ogImgM = htmlTxt.match(/<meta[^>]+property=["']og:image["'][^>]+content="([^"]+)"/i)
+                || htmlTxt.match(/<meta[^>]+property=["']og:image["'][^>]+content='([^']+)'/i);
               const rawTitle = decodeEntities(ogTitleM ? ogTitleM[1] : f95SlugTitle).replace(/\s*\|\s*F95zone.*$/i, '').trim();
-              const engMatches = Array.from(rawTitle.matchAll(/\[([^\]]+)\]/g)).map((m) => m[1]);
-              const cleanT = rawTitle.replace(/^\s*(?:\[[^\]]+\]\s*)+/, '').replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || f95SlugTitle || `F95Zone #${f95ThreadId}`;
+              const F95_LEAD_PREFIX_RE = /^(?:vn|visual\s*novel|unity|ren'?py|rpgm|rpg\s*maker|unreal\s*engine|ue4|ue5|html5?|webgl|godot|wolf\s*rpg|flash|qsp|java|rag[s]?|tads|twine|gamemaker|others?|completed|abandoned|on\s*hold|onhold|siterip|collection|mods?|translations?|assets?|animations?|comics?|3dcg|2dcg)$/i;
+              const prefixTokens = Array.from(rawTitle.matchAll(/\[([^\]]+)\]/g)).map((m) => m[1]);
+              let strippedTitle = rawTitle.replace(/^\s*(?:\[[^\]]+\]\s*)+/, '').replace(/(?:\s*\[[^\]]+\])+\s*$/g, '').trim();
+              const leadParts = strippedTitle.split(/\s+-\s+/);
+              while (leadParts.length > 1 && F95_LEAD_PREFIX_RE.test(leadParts[0].trim())) {
+                prefixTokens.unshift(leadParts.shift().trim());
+              }
+              const cleanT = leadParts.join(' - ').trim() || f95SlugTitle || `F95Zone #${f95ThreadId}`;
               const verM = rawTitle.match(/\[((?:v|ver|ep|ch|ch\.|build|demo|final|completed)[^\]]*)\]/i);
               const devM = rawTitle.match(/\[([^\]]+)\]\s*$/);
-              const detectedEng = engMatches.length ? mapF95Engine(engMatches) : "Ren'Py";
+              const detectedEng = prefixTokens.length ? mapF95Engine(prefixTokens) : "Ren'Py";
               const screens = [];
               if (ogImgM && ogImgM[1]) screens.push(normF95Img(ogImgM[1]));
               const imgRe = /https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"'\s<>)]+\.(?:jpg|jpeg|png|webp)/gi;
