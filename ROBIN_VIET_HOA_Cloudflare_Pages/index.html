@@ -1511,7 +1511,7 @@
       if (!force && state.liveNewsLoaded[mode]) return;
       if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
       // Doc cache nhanh 5 phut tu sessionStorage de hien tuc thi 0ms
-      const ssKey = 'robin_live_news_v4_' + mode;
+      const ssKey = 'robin_live_news_v5_' + mode;
       if (!force) {
         try {
           const raw = sessionStorage.getItem(ssKey);
@@ -1724,20 +1724,23 @@
       }
       dd.innerHTML = `
         <div class="px-3.5 py-2 bg-white/[0.03] border-b border-white/10 flex items-center justify-between text-[10.5px] font-bold text-slate-300">
-          <span>Gợi ý trực tiếp (${items.length} kết quả · F95Zone &amp; DLsite R18)</span>
+          <span>Gợi ý trực tiếp (${items.length} kết quả · F95Zone, DLsite R18 &amp; RyuuGames)</span>
           <span class="text-amber-300">Bấm vào game để mở ngay</span>
         </div>
         ${items.slice(0, 14).map((it) => {
           const isDl = String(it.source || '').toLowerCase().includes('dlsite') || it.catKey === 'dlsite_18';
+          const isRyuu = String(it.source || '').toLowerCase().includes('ryuu') || it.catKey === 'ryuugames_18';
+          const srcLabel = isRyuu ? 'RyuuGames' : (isDl ? 'DLsite R18' : 'F95Zone');
+          const srcBadgeCls = isRyuu ? 'bg-emerald-600/90 text-white' : (isDl ? 'bg-pink-600/90 text-white' : 'bg-rose-600/90 text-white');
           return `
             <div class="px-3 py-2.5 hover:bg-white/[0.06] transition-colors flex items-center gap-3">
               <button type="button" data-open-live-news="${escapeHtml(it.id)}" class="flex items-center gap-3 min-w-0 flex-1 text-left">
                 <div class="w-16 h-10 rounded-lg overflow-hidden bg-black/50 border border-subtle shrink-0">
-                  ${it.cover ? `<img src="${toFastSrc(it.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="w-full h-full object-cover" />` : `<div class="w-full h-full flex items-center justify-center text-[10px] text-slate-500">${isDl ? 'DLsite' : 'F95'}</div>`}
+                  ${it.cover ? `<img src="${toFastSrc(it.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="w-full h-full object-cover" />` : `<div class="w-full h-full flex items-center justify-center text-[10px] text-slate-500">${srcLabel}</div>`}
                 </div>
                 <div class="min-w-0 flex-1 space-y-0.5">
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="px-1.5 py-0.5 rounded text-[9.5px] font-black ${isDl ? 'bg-pink-600/90 text-white' : 'bg-rose-600/90 text-white'}">${isDl ? 'DLsite R18' : 'F95Zone'}</span>
+                    <span class="px-1.5 py-0.5 rounded text-[9.5px] font-black ${srcBadgeCls}">${srcLabel}</span>
                     ${it.code ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[9.5px] font-mono font-extrabold text-amber-300">${escapeHtml(it.code)}</span>` : ''}
                     ${it.version ? `<span class="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-[9.5px] font-bold text-violet-200">${escapeHtml(it.version)}</span>` : ''}
                     ${it.engine ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-[9.5px] font-bold text-sky-300">${escapeHtml(it.engine)}</span>` : ''}
@@ -5833,7 +5836,7 @@
             { k: 'dlsite_18', l: '🇯🇵 DLsite R18' },
             { k: 'steam_18', l: '🎮 Steam 18+' },
             { k: 'vndb_18', l: '📖 VNDB 18+' },
-            { k: 'itch_18', l: '🕹️ Itch.io 18+' }
+            { k: 'ryuugames_18', l: '🐉 RyuuGames' }
           ]
         : [
             { k: 'all', l: 'Tất cả' },
@@ -5868,7 +5871,7 @@
               </h1>
               <p class="text-xs sm:text-sm text-muted mt-1">
                 ${is18
-                  ? 'Tự động cập nhật liên tục game 18+ mới ra mắt & vừa update từ F95Zone, DLsite R18, Steam 18+, VNDB 18+ và Itch.io 18+.'
+                  ? 'Tự động cập nhật liên tục game 18+ mới ra mắt & vừa update từ F95Zone, DLsite R18, Steam 18+, VNDB 18+ và RyuuGames.'
                   : 'Tự động chọn lọc tin game hay & bổ ích từ Vietgame.asia (Tin Game, Đánh Giá, Giới Thiệu, Hướng Dẫn, Lịch Ra Mắt) và Steam Mới & Sắp Ra Mắt — đọc trực tiếp ngay tại web.'}
               </p>
             </div>
@@ -5886,14 +5889,15 @@
             <div class="bg-surface border border-rose-500/35 rounded-2xl p-4 sm:p-5 space-y-3.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="px-2 py-0.5 rounded-md bg-rose-600 text-[10px] font-black text-white uppercase">F95ZONE · DLSITE R18</span>
+                  <span class="px-2 py-0.5 rounded-md bg-rose-600 text-[10px] font-black text-white uppercase">F95ZONE · DLSITE · RYUUGAMES</span>
                   <h2 class="text-sm sm:text-base font-black text-white">Tìm kiếm game trực tiếp (Tên game, mã RJ/BJ/VJ, tiếng Nhật, Dev/Studio)</h2>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
                   ${[
                     { k: 'all', l: 'Tất cả' },
                     { k: 'f95', l: 'F95Zone' },
-                    { k: 'dlsite', l: 'DLsite R18' }
+                    { k: 'dlsite', l: 'DLsite R18' },
+                    { k: 'ryuu', l: '🐉 RyuuGames' }
                   ].map((sOpt) => `<button type="button" data-news-search-src="${sOpt.k}" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${(state.newsLiveSearchSource || 'all') === sOpt.k ? 'bg-rose-500/25 border-rose-400/70 text-rose-200' : 'bg-surface-2 border-subtle text-slate-400 hover:text-white'}">${sOpt.l}</button>`).join('')}
                   ${state.f95NewsSearchDone || state.f95NewsSearchQuery ? `<button type="button" id="clearF95NewsSearchBtn" class="px-2.5 py-1 rounded-lg bg-surface-2 hover:bg-rose-500/20 border border-subtle text-[11px] font-bold text-rose-300 transition">✕ Xóa</button>` : ''}
                 </div>
@@ -5919,12 +5923,16 @@
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       ${state.f95NewsSearchResults.map((art) => {
                         const isDl = String(art.source || '').toLowerCase().includes('dlsite') || art.catKey === 'dlsite_18';
+                        const isRyuu = String(art.source || '').toLowerCase().includes('ryuu') || art.catKey === 'ryuugames_18';
+                        const cardLabel = isRyuu ? 'RyuuGames' : (isDl ? 'DLsite R18' : 'F95Zone');
+                        const cardBorder = isRyuu ? 'border-emerald-500/30' : (isDl ? 'border-pink-500/30' : 'border-rose-500/25');
+                        const cardBadge = isRyuu ? 'bg-emerald-600/90' : (isDl ? 'bg-pink-600/90' : 'bg-rose-600/90');
                         return `
-                        <article class="tiem-card overflow-hidden flex flex-col group relative border ${isDl ? 'border-pink-500/30' : 'border-rose-500/25'}">
+                        <article class="tiem-card overflow-hidden flex flex-col group relative border ${cardBorder}">
                           <div data-open-live-news="${escapeHtml(art.id)}" class="aspect-video bg-surface-2 relative overflow-hidden block cursor-pointer">
-                            ${art.cover ? `<img src="${toFastSrc(art.cover)}" alt="${escapeHtml(art.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="card-img w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty flex items-center justify-center text-muted text-xs">${isDl ? 'DLsite R18' : 'F95Zone'}</div>`}
+                            ${art.cover ? `<img src="${toFastSrc(art.cover)}" alt="${escapeHtml(art.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="card-img w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty flex items-center justify-center text-muted text-xs">${cardLabel}</div>`}
                             <div class="absolute top-2 left-2 flex flex-wrap items-center gap-1">
-                              <span class="px-2 py-0.5 rounded ${isDl ? 'bg-pink-600/90' : 'bg-rose-600/90'} text-[10px] font-extrabold text-white">${isDl ? 'DLsite R18' : 'F95Zone'}</span>
+                              <span class="px-2 py-0.5 rounded ${cardBadge} text-[10px] font-extrabold text-white">${cardLabel}</span>
                               ${art.code ? `<span class="px-2 py-0.5 rounded bg-amber-500/90 text-[10px] font-mono font-black text-slate-950">${escapeHtml(art.code)}</span>` : ''}
                               ${art.engine ? `<span class="px-2 py-0.5 rounded bg-sky-600/90 text-[10px] font-extrabold text-white">${escapeHtml(art.engine)}</span>` : ''}
                               ${f95StatusBadgeHtml(art.f95Status)}

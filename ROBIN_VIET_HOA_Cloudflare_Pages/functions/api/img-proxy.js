@@ -15,6 +15,11 @@ const ALLOWED_HOSTS = [
   'vietgame.asia',
   'dlsite.jp',
   'dlsite.com',
+  'ryuugames.com',
+  'wp.com',
+  'imgur.com',
+  'postimg.cc',
+  'catbox.moe',
   'ytimg.com'
 ];
 
@@ -61,6 +66,8 @@ export async function onRequestGet({ request }) {
     fetchHeaders['Referer'] = 'https://vietgame.asia/';
   } else if (parsed.hostname.endsWith('dlsite.jp') || parsed.hostname.endsWith('dlsite.com')) {
     fetchHeaders['Referer'] = 'https://www.dlsite.com/';
+  } else if (parsed.hostname.endsWith('ryuugames.com')) {
+    fetchHeaders['Referer'] = 'https://www.ryuugames.com/';
   }
 
   // Tao danh sach mirror & fallback kich thuoc anh neu la Steam CDN

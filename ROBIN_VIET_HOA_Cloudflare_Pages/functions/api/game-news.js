@@ -8,7 +8,7 @@
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
 
-const NEED_PROXY_RE = /(f95zone\.to|dlsite\.jp|dlsite\.com|vndb\.org|steamstatic\.com|steampowered\.com|steamusercontent\.com|akamaihd\.net)/i;
+const NEED_PROXY_RE = /(f95zone\.to|dlsite\.jp|dlsite\.com|ryuugames\.com|vndb\.org|steamstatic\.com|steampowered\.com|steamusercontent\.com|akamaihd\.net)/i;
 
 const toProxy = (u, forceProxy = false) => {
   if (!u || typeof u !== 'string') return '';
@@ -898,6 +898,50 @@ async function handleDetailRequest(url, env) {
           .filter(Boolean).slice(0, 20);
         const priceM = html.match(/<strong[^>]+class="[^"]*price[^"]*"[^>]*>([\s\S]*?)<\/strong>/i);
         if (priceM) priceStr = stripHtml(priceM[1]);
+      } else if (parsedHost.includes('ryuugames.com')) {
+        const cleanRyuuBody = (raw) => String(raw || '')
+          .replace(/<div[^>]+class="[^"]*(?:td-post-sharing|td-a-rec|code-block|sharedaddy|related-posts|td_block_related_posts|yarpp|jp-relatedposts|wp-block-adv)[^"]*"[^>]*>[\s\S]*?<\/div>/gi, '')
+          .replace(/<ins[^>]*>[\s\S]*?<\/ins>/gi, '');
+        const bodyM = html.match(/<div[^>]+class="[^"]*(?:td-post-content|entry-content)[^"]*"[^>]*>([\s\S]*?)(?:<footer|<div[^>]+class="[^"]*(?:td-post-source-tags|td-post-sharing-bottom|td_block_related_posts|comments-area))/i)
+          || html.match(/<div[^>]+class="[^"]*(?:td-post-content|entry-content)[^"]*"[^>]*>([\s\S]*?)<\/article>/i)
+          || html.match(/<article[^>]*>([\s\S]*?)<\/article>/i);
+        if (bodyM) bodyRaw = cleanRyuuBody(bodyM[1]);
+        if (!bodyRaw || bodyRaw.length < 120) {
+          try {
+            const slugM = targetUrl.match(/ryuugames\.com\/([^\/?#]+)\/?/i);
+            if (slugM && slugM[1]) {
+              const wr = await fetchWithTimeout(`https://www.ryuugames.com/wp-json/wp/v2/posts?slug=${encodeURIComponent(slugM[1])}&_embed`, {
+                headers: { 'User-Agent': UA, 'Accept': 'application/json' }
+              }, 4500);
+              if (wr && wr.ok) {
+                const posts = await wr.json().catch(() => null);
+                if (Array.isArray(posts) && posts[0] && posts[0].content && posts[0].content.rendered) {
+                  bodyRaw = cleanRyuuBody(posts[0].content.rendered);
+                }
+              }
+            }
+          } catch (_) {}
+        }
+        const plainBody = stripHtml(String(bodyRaw || html).replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, '\n'));
+        const pickField = (re) => {
+          const fm = plainBody.match(re);
+          return fm ? fm[1].trim().replace(/\s+/g, ' ').slice(0, 220) : '';
+        };
+        const rDev = pickField(/Developer\s*[:：]\s*([^\n\r]+)/i);
+        if (rDev) devName = rDev.replace(/\.$/, '').trim();
+        const shotSet = new Set();
+        const imgScope = bodyRaw || html;
+        for (const im of imgScope.matchAll(/(?:data-lazy-src|data-src|data-img-url|src)=["'](https?:\/\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^"'\s<>]*)?)["']/gi)) {
+          const u = decodeEntities(im[1]);
+          if (/logo|avatar|gravatar|favicon|banner|vip|patreon|discord-btn|150x150|100x70|218x150/i.test(u)) continue;
+          shotSet.add(toProxy(u));
+        }
+        extraShots = [...shotSet].slice(0, 25);
+        tags = [...html.matchAll(/<a[^>]+href="https?:\/\/(?:www\.)?ryuugames\.com\/(?:tag|category)\/[^"]+"[^>]*>([\s\S]*?)<\/a>/gi)]
+          .map((x) => stripHtml(x[1]).trim())
+          .filter((t) => t && t.length < 40 && !/^(home|uncategorized|vip|how to download)$/i.test(t))
+          .slice(0, 20);
+        tags = [...new Set(tags)];
       } else if (parsedHost.includes('itch.io')) {
         const itM = html.match(/<div[^>]+class="[^"]*formatted_description[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
         if (itM) bodyRaw = itM[1];
@@ -1032,6 +1076,114 @@ function parseDlsiteHtmlCards(html, fallbackStudio = '') {
   return out;
 }
 
+
+function parseRyuuGamesWpPosts(posts) {
+  const out = [];
+  if (!Array.isArray(posts)) return out;
+  for (const p of posts) {
+    if (!p || !p.link || !p.title || !p.title.rendered) continue;
+    const rawTitle = decodeEntities(stripHtml(p.title.rendered)).trim();
+    if (!rawTitle || /get vip access|unreleased games \(vip\)|how to download/i.test(rawTitle)) continue;
+    const link = String(p.link).trim();
+    const contentHtml = String((p.content && p.content.rendered) || '');
+    const excerptHtml = String((p.excerpt && p.excerpt.rendered) || '');
+    const plain = stripHtml(String(contentHtml || excerptHtml).replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, '\n'));
+    let cover = '';
+    try {
+      const embMedia = p._embedded && Array.isArray(p._embedded['wp:featuredmedia']) && p._embedded['wp:featuredmedia'][0];
+      if (embMedia && embMedia.source_url) cover = toProxy(embMedia.source_url);
+    } catch (_) {}
+    if (!cover) {
+      const im = contentHtml.match(/(?:data-lazy-src|data-src|src)=["'](https?:\/\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^"'\s<>]*)?)["']/i);
+      if (im && !/logo|avatar|favicon/i.test(im[1])) cover = toProxy(decodeEntities(im[1]));
+    }
+    const verM = rawTitle.match(/\(\s*(v[\d.]+[^)]*)\s*\)/i);
+    const codeM = (rawTitle + ' ' + plain.slice(0, 500)).match(/\b((?:RJ|BJ|VJ)\d{6,8})\b/i);
+    const devM = plain.match(/Developer\s*[:：]\s*([^\n\r]{2,80})/i);
+    const langM = plain.match(/Language\s*[:：]\s*([^\n\r]{2,80})/i);
+    const origM = plain.match(/Original Title\s*[:：]\s*([^\n\r]{2,100})/i);
+    const dev = devM ? devM[1].replace(/\.$/, '').trim() : '';
+    const ver = verM ? verM[1].trim() : '';
+    const code = codeM ? codeM[1].toUpperCase() : '';
+    const cleanGameTitle = rawTitle
+      .replace(/^\s*(?:\[(?:ENG|JP|CN|KR|Official|Itch|DLsite|Steam)\]\s*)+/gi, '')
+      .replace(/\s*\([^)]*(?:v\d|RJ\d|BJ\d|VJ\d|PC|Android|Official|Uncensored)[^)]*\)/gi, '')
+      .replace(/\s+Uncensored\s*$/i, '')
+      .trim() || rawTitle;
+    const excerptParts = [];
+    if (origM) excerptParts.push(origM[1].trim());
+    if (dev) excerptParts.push(`Dev: ${dev}`);
+    if (langM) excerptParts.push(langM[1].trim());
+    const excerpt = excerptParts.join(' · ').slice(0, 190) || stripHtml(excerptHtml).slice(0, 175) || 'Game 18+ cập nhật đầy đủ thông tin, ảnh & link tải trên RyuuGames.';
+    out.push({
+      id: 'ryuu-' + (p.id || hashId('ryuu', link)),
+      code,
+      version: ver,
+      title: rawTitle,
+      gameTitle: cleanGameTitle,
+      developer: dev,
+      url: link,
+      cover,
+      date: fmtDateVi(p.date) || 'RyuuGames',
+      ts: p.date ? (new Date(p.date).getTime() || 0) : 0,
+      excerpt,
+      source: 'RyuuGames',
+      catKey: 'ryuugames_18',
+      badge: ver || code || (/uncensored/i.test(rawTitle) ? 'Uncensored' : 'RyuuGames'),
+      isNsfw: true,
+      isGameRelease: true
+    });
+  }
+  return out;
+}
+
+function parseRyuuGamesHtmlCards(html) {
+  const out = [];
+  const seen = new Set();
+  if (!html) return out;
+  const blocks = html.split(/<div[^>]+class="[^"]*td_module_wrap[^"]*"|<article\b/i).slice(1);
+  for (const blk of blocks) {
+    if (out.length >= 28) break;
+    const linkM = blk.match(/<a[^>]+href="(https?:\/\/(?:www\.)?ryuugames\.com\/(?!category\/|tag\/|author\/|page\/|wp-)[^"?#]+\/?)"[^>]+title="([^"]{3,260})"/i)
+      || blk.match(/<h[23][^>]*>\s*<a[^>]+href="(https?:\/\/(?:www\.)?ryuugames\.com\/(?!category\/|tag\/|author\/|page\/|wp-)[^"?#]+\/?)"[^>]*>([\s\S]*?)<\/a>/i);
+    if (!linkM) continue;
+    const link = decodeEntities(linkM[1]).trim();
+    const rawTitle = decodeEntities(stripHtml(linkM[2])).trim();
+    if (!rawTitle || seen.has(link) || /get vip access|unreleased games \(vip\)|how to download/i.test(rawTitle)) continue;
+    seen.add(link);
+    const imgM = blk.match(/(?:data-img-url|data-lazy-src|data-src|src)=["'](https?:\/\/[^"'\s<>]+\.(?:jpg|jpeg|png|webp)(?:\?[^"'\s<>]*)?)["']/i);
+    const dateM = blk.match(/<time[^>]+datetime="([^"]+)"/i) || blk.match(/<time[^>]*>([\s\S]*?)<\/time>/i);
+    const verM = rawTitle.match(/\(\s*(v[\d.]+[^)]*)\s*\)/i);
+    const codeM = rawTitle.match(/\b((?:RJ|BJ|VJ)\d{6,8})\b/i);
+    const ver = verM ? verM[1].trim() : '';
+    const code = codeM ? codeM[1].toUpperCase() : '';
+    const cleanGameTitle = rawTitle
+      .replace(/^\s*(?:\[(?:ENG|JP|CN|KR|Official|Itch|DLsite|Steam)\]\s*)+/gi, '')
+      .replace(/\s*\([^)]*(?:v\d|RJ\d|BJ\d|VJ\d|PC|Android|Official|Uncensored)[^)]*\)/gi, '')
+      .replace(/\s+Uncensored\s*$/i, '')
+      .trim() || rawTitle;
+    out.push({
+      id: hashId('ryuu', link),
+      code,
+      version: ver,
+      title: rawTitle,
+      gameTitle: cleanGameTitle,
+      developer: '',
+      url: link,
+      cover: imgM ? toProxy(decodeEntities(imgM[1])) : '',
+      date: dateM ? (fmtDateVi(stripHtml(dateM[1])) || stripHtml(dateM[1])) : 'RyuuGames',
+      ts: dateM ? (new Date(stripHtml(dateM[1])).getTime() || 0) : 0,
+      excerpt: [code, ver, 'RyuuGames · Xem đầy đủ thông tin, ảnh & link tải'].filter(Boolean).join(' · '),
+      source: 'RyuuGames',
+      catKey: 'ryuugames_18',
+      badge: ver || code || (/uncensored/i.test(rawTitle) ? 'Uncensored' : 'RyuuGames'),
+      isNsfw: true,
+      isGameRelease: true
+    });
+  }
+  return out;
+}
+
 async function handleNewsLiveSearch(url, env) {
   const rawQ = String(url.searchParams.get('q') || '').trim();
   const source = String(url.searchParams.get('source') || 'all').toLowerCase();
@@ -1055,9 +1207,63 @@ async function handleNewsLiveSearch(url, env) {
     results.push(it);
   };
 
-  const wantDlsite = source === 'all' || source === 'dlsite' || Boolean(codeMatch);
-  const wantF95 = (source === 'all' || source === 'f95' || Boolean(f95ThreadMatch)) && !codeMatch;
+  const ryuuUrlMatch = rawQ.match(/https?:\/\/(?:www\.)?ryuugames\.com\/([^\/?#]+)\/?/i);
+  const wantDlsite = (source === 'all' || source === 'dlsite' || Boolean(codeMatch)) && !ryuuUrlMatch;
+  const wantF95 = (source === 'all' || source === 'f95' || Boolean(f95ThreadMatch)) && !codeMatch && !ryuuUrlMatch;
+  const wantRyuu = source === 'all' || source === 'ryuu' || source === 'ryuugames' || Boolean(ryuuUrlMatch) || Boolean(codeMatch);
   const tasks = [];
+
+  if (wantRyuu) {
+    tasks.push((async () => {
+      try {
+        const searchQ = ryuuUrlMatch ? decodeURIComponent(ryuuUrlMatch[1]).replace(/[-_]+/g, ' ').trim() : rawQ;
+        const wpUrl = ryuuUrlMatch
+          ? `https://www.ryuugames.com/wp-json/wp/v2/posts?slug=${encodeURIComponent(ryuuUrlMatch[1])}&_embed`
+          : `https://www.ryuugames.com/wp-json/wp/v2/posts?search=${encodeURIComponent(searchQ)}&per_page=20&_embed`;
+        const r = await fetchWithTimeout(wpUrl, {
+          headers: { 'User-Agent': UA, 'Accept': 'application/json' }
+        }, 5000);
+        if (r && r.ok) {
+          const posts = await r.json().catch(() => null);
+          const parsed = parseRyuuGamesWpPosts(posts);
+          if (parsed.length) {
+            for (const it of parsed) {
+              it._priority = ryuuUrlMatch ? 110 : 78;
+              pushItem(it);
+            }
+            return;
+          }
+        }
+        const hr = await fetchWithTimeout(`https://www.ryuugames.com/?s=${encodeURIComponent(searchQ)}`, {
+          headers: { 'User-Agent': UA, 'Accept': 'text/html' }
+        }, 5000);
+        if (hr && hr.ok) {
+          const html = await hr.text();
+          for (const it of parseRyuuGamesHtmlCards(html).slice(0, 18)) {
+            it._priority = 72;
+            pushItem(it);
+          }
+        }
+        if (ryuuUrlMatch && !results.some((x) => x.url && x.url.includes(ryuuUrlMatch[1]))) {
+          pushItem({
+            id: hashId('ryuu', rawQ),
+            title: searchQ,
+            gameTitle: searchQ,
+            url: rawQ.trim(),
+            cover: '',
+            date: 'RyuuGames',
+            excerpt: 'Bài viết trực tiếp từ RyuuGames — bấm để xem đầy đủ thông tin, ảnh & link tải.',
+            source: 'RyuuGames',
+            catKey: 'ryuugames_18',
+            badge: 'RyuuGames',
+            isNsfw: true,
+            isGameRelease: true,
+            _priority: 105
+          });
+        }
+      } catch (_) {}
+    })());
+  }
 
   if (wantDlsite) {
     if (codeMatch) {
@@ -1863,96 +2069,74 @@ export async function onRequestGet({ request, env }) {
       } catch (_) {}
     })());
 
-    // 5. Itch.io NSFW Popular (RSS trang 1 + phan trang JSON/HTML cho page >= 2)
+    // 5. RyuuGames (WP REST API + RSS trang 1 + HTML fallback, ho tro phan trang page >= 1)
     tasks.push((async () => {
       try {
+        const wr = await fetchWithTimeout(`https://www.ryuugames.com/wp-json/wp/v2/posts?per_page=24&page=${page}&_embed`, {
+          headers: { 'User-Agent': UA, 'Accept': 'application/json' }
+        }, 5500).catch(() => null);
+        if (wr && wr.ok) {
+          const posts = await wr.json().catch(() => null);
+          const parsed = parseRyuuGamesWpPosts(posts);
+          if (parsed.length) {
+            for (const it of parsed) items.push(it);
+            return;
+          }
+        }
         if (page === 1) {
-          const r = await fetchWithTimeout('https://itch.io/games/newest/nsfw.xml', {
+          const rr = await fetchWithTimeout('https://www.ryuugames.com/feed/', {
             headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
-          }, 4500);
-          if (!r || !r.ok) return;
-          const xml = await r.text();
-          const itemRe = /<item>([\s\S]*?)<\/item>/gi;
-          let m;
-          let cnt = 0;
-          while ((m = itemRe.exec(xml)) !== null && cnt < 24) {
-            const block = m[1];
-            const getTag = (tag) => {
-              const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
-              return tm ? tm[1] : '';
-            };
-            const rawTitle = stripHtml(getTag('title'));
-            const link = stripHtml(getTag('link'));
-            if (!rawTitle || !link) continue;
-            const pubDate = getTag('pubDate');
-            const descRaw = getTag('description');
-            const imgM = descRaw.match(/<img[^>]+src="([^"]+)"/i);
-            const cleanTitle = rawTitle.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || rawTitle;
-            items.push({
-              id: hashId('itch18', link),
-              title: rawTitle,
-              gameTitle: cleanTitle,
-              url: link,
-              cover: imgM ? toProxy(imgM[1]) : '',
-              date: fmtDateVi(pubDate) || 'Mới đăng',
-              ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
-              excerpt: stripHtml(descRaw).slice(0, 170) || "Game Indie / Ren'Py 18+ mới đăng chính chủ từ nhà phát triển trên Itch.io.",
-              source: 'Itch.io 18+',
-              catKey: 'itch_18',
-              badge: 'Itch.io Mới',
-              isNsfw: true,
-              isGameRelease: true
-            });
-            cnt++;
+          }, 5000).catch(() => null);
+          if (rr && rr.ok) {
+            const xml = await rr.text();
+            const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+            let m;
+            let cnt = 0;
+            while ((m = itemRe.exec(xml)) !== null && cnt < 24) {
+              const block = m[1];
+              const getTag = (tag) => {
+                const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+                return tm ? tm[1] : '';
+              };
+              const rawTitle = decodeEntities(stripHtml(getTag('title'))).trim();
+              const link = stripHtml(getTag('link')).trim();
+              if (!rawTitle || !link || /get vip access|unreleased games \(vip\)|how to download/i.test(rawTitle)) continue;
+              const pubDate = getTag('pubDate');
+              const contentRaw = getTag('content:encoded') || getTag('description');
+              const imgM = contentRaw.match(/<img[^>]+src="([^"]+)"/i);
+              const verM = rawTitle.match(/\(\s*(v[\d.]+[^)]*)\s*\)/i);
+              const codeM = rawTitle.match(/\b((?:RJ|BJ|VJ)\d{6,8})\b/i);
+              const ver = verM ? verM[1].trim() : '';
+              const code = codeM ? codeM[1].toUpperCase() : '';
+              items.push({
+                id: hashId('ryuu', link),
+                code,
+                version: ver,
+                title: rawTitle,
+                gameTitle: rawTitle.replace(/^\s*(?:\[(?:ENG|JP|CN|KR|Official)\]\s*)+/gi, '').trim() || rawTitle,
+                url: link,
+                cover: imgM ? toProxy(decodeEntities(imgM[1])) : '',
+                date: fmtDateVi(pubDate) || 'RyuuGames',
+                ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
+                excerpt: stripHtml(contentRaw).slice(0, 175) || 'Game 18+ mới cập nhật trên RyuuGames.',
+                source: 'RyuuGames',
+                catKey: 'ryuugames_18',
+                badge: ver || code || 'RyuuGames',
+                isNsfw: true,
+                isGameRelease: true
+              });
+              cnt++;
+            }
+            if (cnt > 0) return;
           }
-        } else {
-          let htmlContent = '';
-          const rj = await fetchWithTimeout(`https://itch.io/games/newest/nsfw?page=${page}&format=json`, {
-            headers: { 'User-Agent': UA, 'Accept': 'application/json' }
-          }, 4500).catch(() => null);
-          if (rj && rj.ok) {
-            const jd = await rj.json().catch(() => null);
-            if (jd && typeof jd.content === 'string') htmlContent = jd.content;
-          }
-          if (!htmlContent) {
-            const rh = await fetchWithTimeout(`https://itch.io/games/newest/nsfw?page=${page}`, {
-              headers: { 'User-Agent': UA, 'Accept': 'text/html' }
-            }, 4500).catch(() => null);
-            if (rh && rh.ok) htmlContent = await rh.text();
-          }
-          if (!htmlContent) return;
-          const cells = htmlContent.split(/<div[^>]+class="[^"]*game_cell\b/i).slice(1);
-          let cnt = 0;
-          for (const cell of cells) {
-            if (cnt >= 24) break;
-            const titleM = cell.match(/<a[^>]+class="[^"]*title[^"]*"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i)
-              || cell.match(/<a[^>]+href="(https?:\/\/[^"]+\.itch\.io\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
-            if (!titleM) continue;
-            const link = decodeEntities(titleM[1]).trim();
-            const rawTitle = stripHtml(titleM[2]).trim();
-            if (!rawTitle || !link) continue;
-            const imgM = cell.match(/data-lazy_src="(https?:\/\/[^"]+)"/i) || cell.match(/<img[^>]+src="(https?:\/\/[^"]+)"/i);
-            const txtM = cell.match(/<div class="game_text"[^>]*>([\s\S]*?)<\/div>/i);
-            const authorM = cell.match(/<div class="game_author"[^>]*>([\s\S]*?)<\/div>/i);
-            const priceM = cell.match(/<div class="price_value"[^>]*>([\s\S]*?)<\/div>/i);
-            const cleanTitle = rawTitle.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || rawTitle;
-            items.push({
-              id: hashId('itch18', link),
-              title: rawTitle,
-              gameTitle: cleanTitle,
-              url: link,
-              cover: imgM ? toProxy(decodeEntities(imgM[1])) : '',
-              date: `Trang ${page}`,
-              ts: Date.now() - (page * 100 + cnt) * 2000,
-              excerpt: (txtM ? stripHtml(txtM[1]).slice(0, 170) : '') || (authorM ? `Phát triển bởi ${stripHtml(authorM[1])} trên Itch.io 18+.` : "Game Indie / Ren'Py 18+ nổi bật trên Itch.io."),
-              source: 'Itch.io 18+',
-              catKey: 'itch_18',
-              badge: priceM ? stripHtml(priceM[1]) : 'Itch.io 18+',
-              isNsfw: true,
-              isGameRelease: true
-            });
-            cnt++;
-          }
+        }
+        const pageUrl = page > 1 ? `https://www.ryuugames.com/page/${page}/` : 'https://www.ryuugames.com/';
+        const hr = await fetchWithTimeout(pageUrl, {
+          headers: { 'User-Agent': UA, 'Accept': 'text/html' }
+        }, 5000).catch(() => null);
+        if (hr && hr.ok) {
+          const html = await hr.text();
+          for (const it of parseRyuuGamesHtmlCards(html)) items.push(it);
         }
       } catch (_) {}
     })());
@@ -2300,53 +2484,7 @@ export async function onRequestGet({ request, env }) {
           }
         } catch (_) {}
       })());
-      // 6c. Itch.io 18+ Popular
-      trendTasks.push((async () => {
-        try {
-          if (page === 1) {
-            const r = await fetchWithTimeout('https://itch.io/games/popular/nsfw.xml', {
-              headers: { 'User-Agent': UA, 'Accept': 'application/rss+xml, application/xml, text/xml' }
-            }, 4000);
-            if (!r || !r.ok) return;
-            const xml = await r.text();
-            const itemRe = /<item>([\s\S]*?)<\/item>/gi;
-            let m;
-            let ti = 0;
-            while ((m = itemRe.exec(xml)) !== null && ti < 8) {
-              const block = m[1];
-              const getTag = (tag) => {
-                const tm = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
-                return tm ? tm[1] : '';
-              };
-              const rawTitle = stripHtml(getTag('title'));
-              const link = stripHtml(getTag('link'));
-              if (!rawTitle || !link) continue;
-              const pubDate = getTag('pubDate');
-              const descRaw = getTag('description');
-              const imgM = descRaw.match(/<img[^>]+src="([^"]+)"/i);
-              const cleanTitle = rawTitle.replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || rawTitle;
-              items.push({
-                id: 'trend-' + hashId('itch18', link),
-                title: rawTitle,
-                gameTitle: cleanTitle,
-                url: link,
-                cover: imgM ? toProxy(imgM[1]) : '',
-                date: fmtDateVi(pubDate) || 'Đang phổ biến',
-                ts: pubDate ? (new Date(pubDate).getTime() || 0) : 0,
-                trendScore: 20000 - ((page - 1) * 10 + ti) * 100,
-                excerpt: `🔥 Top Phổ Biến Itch.io 18+ · ${stripHtml(descRaw).slice(0, 140)}`,
-                source: 'Itch.io Hot',
-                catKey: 'trending_18',
-                badge: '🔥 Itch Hot',
-                isNsfw: true,
-                isTrending: true,
-                isGameRelease: true
-              });
-              ti++;
-            }
-          }
-        } catch (_) {}
-      })());
+      // 6c. (Da bo Itch.io 18+ theo yeu cau, thay bang nguon RyuuGames)
       await Promise.allSettled(trendTasks);
     })());
 
