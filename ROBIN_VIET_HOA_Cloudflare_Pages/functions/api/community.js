@@ -17,6 +17,29 @@ function normChatStore(raw) {
   };
 }
 
+function hydrateChatAvatars(list, usersMap) {
+  if (!Array.isArray(list) || !usersMap || typeof usersMap !== 'object') return list;
+  const byId = new Map();
+  const byName = new Map();
+  Object.values(usersMap).forEach((u) => {
+    if (!u || !u.avatar) return;
+    if (u.id) byId.set(String(u.id), u.avatar);
+    if (u.name) byName.set(String(u.name).trim().toLowerCase(), u.avatar);
+  });
+  return list.map((m) => {
+    if (!m || typeof m !== 'object') return m;
+    const liveAv = (m.userId && byId.get(String(m.userId)))
+      || (m.author && byName.get(String(m.author).trim().toLowerCase()))
+      || '';
+    const curAv = String(m.avatar || '');
+    const isBrokenCur = curAv.startsWith('data:image/') && curAv.length <= 350;
+    if (liveAv && (isBrokenCur || !curAv || curAv !== liveAv)) {
+      return { ...m, avatar: liveAv };
+    }
+    return m;
+  });
+}
+
 export async function onRequestGet({ request, env }) {
   if (!env || !env.ROBIN_KV) {
     return Response.json({ mode: 'local' });
@@ -26,11 +49,15 @@ export async function onRequestGet({ request, env }) {
 
   if (url.searchParams.get('chat') === '1') {
     const reqRoom = CHAT_ROOMS.includes(url.searchParams.get('room')) ? url.searchParams.get('room') : 'chung';
-    const chatStore = normChatStore(await env.ROBIN_KV.get('community_chat_v1', 'json'));
+    const [chatRaw, chatUserStores] = await Promise.all([
+      env.ROBIN_KV.get('community_chat_v1', 'json'),
+      loadUserStores(env)
+    ]);
+    const chatStore = normChatStore(chatRaw);
     return Response.json({
       mode: 'cloud',
       room: reqRoom,
-      messages: chatStore[reqRoom].slice(-120),
+      messages: hydrateChatAvatars(chatStore[reqRoom].slice(-120), chatUserStores && chatUserStores.users),
       counts: {
         chung: chatStore.chung.length,
         'bao-loi': chatStore['bao-loi'].length,
@@ -86,9 +113,9 @@ export async function onRequestGet({ request, env }) {
     userModVotes,
     gameMetrics,
     chat: {
-      chung: chatStore.chung.slice(-60),
-      'bao-loi': chatStore['bao-loi'].slice(-60),
-      'khu-18': chatStore['khu-18'].slice(-60)
+      chung: hydrateChatAvatars(chatStore.chung.slice(-60), stores && stores.users),
+      'bao-loi': hydrateChatAvatars(chatStore['bao-loi'].slice(-60), stores && stores.users),
+      'khu-18': hydrateChatAvatars(chatStore['khu-18'].slice(-60), stores && stores.users)
     },
     user
   });
@@ -180,7 +207,7 @@ export async function onRequestPost({ request, env }) {
           device: ident.device, ipMasked: ident.ipMasked, ipHashShort: ident.ipHashShort
         })
       ]);
-      return Response.json({ mode: 'cloud', room, message: msg, messages: chatStore[room].slice(-120) });
+      return Response.json({ mode: 'cloud', room, message: msg, messages: hydrateChatAvatars(chatStore[room].slice(-120), stores && stores.users) });
     }
 
     if (body.action === 'chat_like' && body.id) {
@@ -189,7 +216,7 @@ export async function onRequestPost({ request, env }) {
         target.likes = (Number(target.likes) || 0) + 1;
         await env.ROBIN_KV.put('community_chat_v1', JSON.stringify(chatStore));
       }
-      return Response.json({ mode: 'cloud', room, messages: chatStore[room].slice(-120) });
+      return Response.json({ mode: 'cloud', room, messages: hydrateChatAvatars(chatStore[room].slice(-120), stores && stores.users) });
     }
 
     if (body.action === 'chat_delete' && body.id) {
@@ -199,7 +226,7 @@ export async function onRequestPost({ request, env }) {
         chatStore[room] = chatStore[room].filter((m) => m && m.id !== body.id);
         await env.ROBIN_KV.put('community_chat_v1', JSON.stringify(chatStore));
       }
-      return Response.json({ mode: 'cloud', room, messages: chatStore[room].slice(-120) });
+      return Response.json({ mode: 'cloud', room, messages: hydrateChatAvatars(chatStore[room].slice(-120), stores && stores.users) });
     }
   }
 

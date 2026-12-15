@@ -214,6 +214,7 @@
     *::-webkit-scrollbar-corner {
       background: transparent;
     }
+    .chat-inline-emote-sm .discord-emote-inline { width: 16px; height: 16px; vertical-align: -3px; }
     .robin-filter-row {
       transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     }
@@ -4987,7 +4988,7 @@
                   ${latestMsgs.length ? latestMsgs.map((m) => `
                     <div data-open-chat="${homeRoom}" class="px-4 py-3 hover:bg-[#191e26] transition-colors cursor-pointer flex items-start gap-3">
                       <div class="w-8 h-8 rounded-full bg-[#1b1f27] border border-[#2c3240] overflow-hidden shrink-0 flex items-center justify-center mt-0.5">
-                        ${renderAvatarInnerHtml(m.avatar, 'text-sm')}
+                        ${renderAvatarInnerHtml(resolveChatAvatar(m), 'text-sm')}
                       </div>
                       <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-1.5 text-[11.5px]">
@@ -8177,6 +8178,18 @@
       }
     }
 
+    function resolveChatAvatar(m) {
+      const av = String((m && m.avatar) || '').trim();
+      const u = state.currentUser;
+      if (u && u.avatar) {
+        const sameId = !!(m && m.userId && u.id && String(m.userId) === String(u.id));
+        const sameName = !!(m && m.author && u.name && String(m.author).trim().toLowerCase() === String(u.name).trim().toLowerCase());
+        if (sameId || sameName) return u.avatar;
+      }
+      if (av.startsWith('data:image/') && av.length <= 350) return 'preset:pepe';
+      return av || 'preset:pepe';
+    }
+
     function getChatMemberDirectory() {
       const map = new Map();
       const addMem = (name, avatar, isAdmin) => {
@@ -8198,7 +8211,7 @@
         const list = (state.chatMessages && Array.isArray(state.chatMessages[rk])) ? state.chatMessages[rk] : [];
         for (let i = list.length - 1; i >= 0; i--) {
           const m = list[i];
-          if (m && m.author) addMem(m.author, m.avatar, !!m.isAdmin);
+          if (m && m.author) addMem(m.author, resolveChatAvatar(m), !!m.isAdmin);
         }
       });
       (state.votes || []).forEach((v) => {
@@ -8405,7 +8418,7 @@
 
                       ${isCompact ? `<div class="w-9 shrink-0 text-[9.5px] text-slate-600 text-right opacity-0 group-hover:opacity-100 select-none pt-0.5">${m.createdAt ? escapeHtml(String(new Date(m.createdAt).toTimeString()).slice(0, 5)) : ''}</div>` : `
                       <button type="button" data-tag-user="${escapeHtml(m.author || 'Game thủ')}" title="Bấm để @Tag ${escapeHtml(m.author || 'Game thủ')}" class="w-9 h-9 rounded-full bg-[#1b1f27] border border-[#2c3240] overflow-hidden flex items-center justify-center shrink-0 hover:border-indigo-400/60 transition-colors">
-                        ${renderAvatarInnerHtml(m.avatar, 'text-lg')}
+                        ${renderAvatarInnerHtml(resolveChatAvatar(m), 'text-lg')}
                       </button>`}
 
                       <div class="min-w-0 flex-1">
@@ -8418,7 +8431,7 @@
                         ${m.replyTo && m.replyTo.author ? `
                           <div class="mt-1 mb-1 inline-flex items-center gap-1.5 max-w-full px-2.5 py-0.5 rounded-lg bg-indigo-500/[0.10] border-l-2 border-indigo-400 text-[11px] text-slate-300">
                             <span class="font-bold text-indigo-300 shrink-0">↩ ${escapeHtml(m.replyTo.author)}</span>
-                            <span class="truncate text-slate-400">${escapeHtml(m.replyTo.preview || '')}</span>
+                            <span class="truncate text-slate-400 chat-inline-emote-sm">${formatCommentWithEmotes(m.replyTo.preview || '')}</span>
                           </div>` : ''}
                         <div class="text-[13.5px] text-slate-200 leading-relaxed break-words">${formatChatContentHtml(m.content || '', memberNames)}</div>
                         ${(m.likes || 0) > 0 ? `
@@ -8443,7 +8456,7 @@
                 </div>
                 ${state.chatReplyTo ? `
                   <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-indigo-500/15 border border-indigo-400/35 text-xs text-indigo-200">
-                    <span class="truncate">↩ Đang trả lời <strong>${escapeHtml(state.chatReplyTo.author)}</strong>: ${escapeHtml(state.chatReplyTo.preview || '')}</span>
+                    <span class="truncate chat-inline-emote-sm">↩ Đang trả lời <strong>${escapeHtml(state.chatReplyTo.author)}</strong>: ${formatCommentWithEmotes(state.chatReplyTo.preview || '')}</span>
                     <button type="button" id="cancelChatReplyBtn" class="text-slate-300 hover:text-white font-bold px-1">✕</button>
                   </div>` : ''}
                 <div class="flex items-center gap-2 bg-[#0f1217] border border-[#2c3240] focus-within:border-emerald-400/60 rounded-xl px-2.5 py-1.5">
