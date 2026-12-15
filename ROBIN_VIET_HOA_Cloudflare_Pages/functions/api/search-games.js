@@ -140,6 +140,7 @@ export async function onRequestGet({ request, env }) {
 
   const tasks = [];
 
+  const qSingular = q.replace(/\b([a-z]{4,})s\b/gi, '$1').trim();
   if (!f95Only) {
   // 1. Metacritic Full Search (du Bloodborne, tron bo GTA 1-6, PS/Xbox/Switch/PC, Metascore that!)
   tasks.push((async () => {
@@ -180,7 +181,6 @@ export async function onRequestGet({ request, env }) {
   })());
 
   // 2. Steam Store Live Search (PC/Steam, ho tro ca dang so it/so nhieu VD: "tales of immortal" -> "Tale of Immortal")
-  const qSingular = q.replace(/\b([a-z]{4,})s\b/gi, '$1').trim();
   const steamQueries = [q];
   if (qSingular && qSingular.toLowerCase() !== q.toLowerCase()) steamQueries.push(qSingular);
   for (const sq of steamQueries) {
