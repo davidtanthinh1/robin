@@ -738,11 +738,23 @@ export async function onRequestGet({ request, env }) {
               const detectedEng = parsedPref.engine || 'Others';
               const detectedStatus = parsedPref.f95Status || '';
               const screens = [];
-              if (ogImgM && ogImgM[1]) screens.push(normF95Img(ogImgM[1]));
+              const isValidF95GameImg = (u) => {
+                if (!u) return false;
+                if (!/https?:\/\/(?:attachments|preview)\.f95zone\.to\//i.test(u)) return false;
+                if (/\/(avatars|assets|styles|smilies|banners)\//i.test(u)) return false;
+                return true;
+              };
+              const postMatch = htmlTxt.match(/<div class="bbWrapper">([\s\S]*?)<\/div>\s*<div class="js-selectToQuoteEnd"/i)
+                || htmlTxt.match(/<article[^>]*class="[^"]*message-body[^"]*"[^>]*>([\s\S]*?)<\/article>/i);
+              const postScope = postMatch ? postMatch[1] : '';
+              if (ogImgM && ogImgM[1]) {
+                const ogNorm = normF95Img(ogImgM[1]);
+                if (isValidF95GameImg(ogNorm)) screens.push(ogNorm);
+              }
               const imgRe = /https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"'\s<>)]+\.(?:jpg|jpeg|png|webp)/gi;
-              for (const im of htmlTxt.matchAll(imgRe)) {
+              for (const im of postScope.matchAll(imgRe)) {
                 const u = normF95Img(im[0]);
-                if (u && !u.includes('/avatars/') && !screens.includes(u)) screens.push(u);
+                if (isValidF95GameImg(u) && !screens.includes(u)) screens.push(u);
                 if (screens.length >= 15) break;
               }
               const tagRe = /<a[^>]+(?:class="[^"]*tagItem[^"]*"|href="\/tags\/[^"]+")[^>]*>([\s\S]*?)<\/a>/gi;
@@ -791,7 +803,11 @@ export async function onRequestGet({ request, env }) {
         const f95Stop = new Set(['the','a','an','of','in','on','at','to','is','my','and','or','for','with','by','from','as','it','be','are','was','its']);
         const qWords = q.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
         const sigWords = qWords.filter((w) => w.length >= 3 && !f95Stop.has(w));
-        const f95QueryCandidates = [q];
+        const f95QueryCandidates = [];
+        if (f95ThreadId && f95Items[0] && f95Items[0].title) {
+          f95QueryCandidates.push(f95Items[0].title);
+        }
+        if (q && !f95QueryCandidates.includes(q)) f95QueryCandidates.push(q);
         const cleanKw = sigWords.join(' ').trim();
         if (cleanKw && cleanKw.toLowerCase() !== q.toLowerCase()) f95QueryCandidates.push(cleanKw);
         if (sigWords.length >= 2) {
@@ -869,6 +885,27 @@ export async function onRequestGet({ request, env }) {
             matchedByDev: true,
             source: 'F95Zone Live'
           });
+        }
+        if (f95ThreadId && f95Items.length && rows.length) {
+          const exactRow = rows.find((g) => g && String(g.thread_id) === String(f95ThreadId));
+          if (exactRow) {
+            const officialCover = exactRow.cover ? normF95Img(exactRow.cover) : '';
+            const officialScreens = [];
+            if (officialCover) officialScreens.push(officialCover);
+            if (Array.isArray(exactRow.screens)) {
+              for (const sc of exactRow.screens) {
+                const u = normF95Img(sc);
+                if (u && !officialScreens.includes(u)) officialScreens.push(u);
+              }
+            }
+            for (const sc of (f95Items[0].screenshots || [])) {
+              if (sc && !officialScreens.includes(sc) && officialScreens.length < 15) officialScreens.push(sc);
+            }
+            if (officialCover) {
+              f95Items[0].thumb = officialCover;
+              f95Items[0].screenshots = officialScreens;
+            }
+          }
         }
         const f95Meta = rows.length ? await getF95Meta(f95Headers) : { tagMap: new Map(), prefixMap: new Map() };
         const f95TagMap = f95Meta.tagMap;

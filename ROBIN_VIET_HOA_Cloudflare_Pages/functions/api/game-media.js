@@ -1269,6 +1269,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     const pushF95Img = (rawU) => {
       const full = normF95Img(rawU).replace(/https?:\/\/preview\.f95zone\.to\//i, 'https://attachments.f95zone.to/').replace('/thumb/', '/');
       if (!full || seenF95Img.has(full)) return;
+      if (/\/(avatars|assets|styles|smilies|banners)\//i.test(full)) return;
       seenF95Img.add(full);
       if (!coverUrl) coverUrl = toProxy(full);
       screenshots.push(toProxy(full));
@@ -1283,11 +1284,13 @@ export async function onRequestGet({ request, env, waitUntil }) {
         const cookieVal = env.F95_COOKIE.includes('=') ? env.F95_COOKIE.trim() : `xf_user=${env.F95_COOKIE.trim()}`;
         let targetUrl = (reqStoreUrl && reqStoreUrl.includes('f95zone.to/threads/')) ? reqStoreUrl : '';
 
-        // Tu dong tim thread F95Zone neu chua co storeUrl (VD: chon Eternum tu danh muc co san)
-        if (!targetUrl && title) {
+        const reqTidM = targetUrl ? targetUrl.match(/\/threads\/(?:[^/?#]+\.)?(\d+)/i) : null;
+        const reqTid = reqTidM ? String(reqTidM[1]) : '';
+        // Luon tra cuu latest_data.php de lay dung anh bia chinh thuc (best.cover) theo thread_id neu co
+        if (title) {
           try {
             const lr = await fetch(
-              `https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&search=${encodeURIComponent(title)}&rows=8&sort=likes`,
+              `https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&search=${encodeURIComponent(title)}&rows=12&sort=likes`,
               {
                 headers: {
                   'User-Agent': headers['User-Agent'],
@@ -1301,9 +1304,11 @@ export async function onRequestGet({ request, env, waitUntil }) {
               const rows = (ld && ld.msg && Array.isArray(ld.msg.data)) ? ld.msg.data : [];
               if (rows.length) {
                 const tk = normKey(title);
-                const best = rows.find((x) => normKey(x.title) === tk)
-                  || rows.find((x) => normKey(x.title).includes(tk) || tk.includes(normKey(x.title)))
-                  || rows[0];
+                const best = reqTid
+                  ? rows.find((x) => x && String(x.thread_id) === reqTid)
+                  : (rows.find((x) => normKey(x.title) === tk)
+                    || rows.find((x) => normKey(x.title).includes(tk) || tk.includes(normKey(x.title)))
+                    || rows[0]);
                 if (best) {
                   if (best.thread_id) {
                     targetUrl = `https://f95zone.to/threads/${best.thread_id}/`;
@@ -1708,7 +1713,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
       await fetchFromVndb(false);
     }
 
-    if (screenshots.length < 4 && !appId && title && !preferVndb) {
+    const isExplicitF95Thread = Boolean(reqStoreUrl && reqStoreUrl.includes('f95zone.to/threads/'));
+    if (screenshots.length < 4 && !appId && title && !preferVndb && !(isExplicitF95Thread && screenshots.length > 0)) {
       const baseTitle = title
         .replace(/\s*[:\-–—]?\s*\b(gold|ultimate|deluxe|collector'?s?|special|standard|enhanced|expanded|platinum|legendary|royal|golden|definitive|complete|goty|game\s*of\s*the\s*year|director'?s?\s*cut|anniversary|remake|hd\s*remaster|remastered|resynced|re:?boot|reload)(?:\s+(?:edition|cut|version|collection|bundle))?\b/gi, '')
         .replace(/[:\-–—\s]+$/g, '')
@@ -2146,7 +2152,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
       await fetchFromVndb(false);
     }
 
-    if (screenshots.length < 15 && env && env.RAWG_API_KEY && title) {
+    if (screenshots.length < 15 && env && env.RAWG_API_KEY && title && !(isExplicitF95Thread && screenshots.length > 0)) {
       const rr = await fetch(
         `https://api.rawg.io/api/games?key=${encodeURIComponent(env.RAWG_API_KEY)}&search=${encodeURIComponent(title)}&page_size=1`,
         { headers }
