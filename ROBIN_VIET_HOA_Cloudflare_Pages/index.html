@@ -7922,8 +7922,8 @@
       }
       if (inp) {
         inp.placeholder = isF95OnlyActive()
-          ? 'Gõ tên game hoặc Creator trên F95Zone để tự điền ảnh, phiên bản, thể loại 18+...'
-          : 'Gõ tên game (Steam, F95Zone, VNDB, Metacritic...) rồi chọn để tự điền ảnh, trailer, dung lượng, thể loại...';
+          ? 'Gõ tên game, tên Creator hoặc dán thẳng link https://f95zone.to/threads/... để tự điền!'
+          : 'Gõ tên game hoặc dán link F95Zone (Steam, F95Zone, VNDB, Metacritic...) rồi chọn để tự điền...';
       }
     }
 
@@ -7953,9 +7953,13 @@
         const emptyMsg = opts.loading
           ? (f95Only ? '🔍 Đang tìm kiếm trực tiếp trên F95Zone...' : '🔍 Đang tìm kiếm dữ liệu live...')
           : (f95Only
-              ? (opts.f95CookieConfigured === false
-                  ? 'Không thấy kết quả F95Zone — hãy thêm biến môi trường F95_COOKIE trong Cloudflare Pages (hoặc tắt "Chỉ tìm F95Zone" để tìm thêm nguồn khác).'
-                  : 'Không thấy game khớp trên F95Zone — thử gõ ngắn hơn hoặc tên Creator.')
+              ? ((opts.f95Diag && opts.f95Diag.status === 'auth_error')
+                  ? 'F95Zone yêu cầu cookie đăng nhập (F95_COOKIE bị thiếu hoặc hết hạn) — bạn có thể cập nhật F95_COOKIE trong Cloudflare Pages hoặc dán thẳng link thread F95Zone vào ô này.'
+                  : (opts.f95Diag && opts.f95Diag.status === 'blocked')
+                    ? 'F95Zone đang chặn truy vấn từ máy chủ (HTTP 403) — hãy cập nhật biến F95_COOKIE trong Cloudflare Pages hoặc dán thẳng link thread F95Zone vào ô này.'
+                    : (opts.f95CookieConfigured === false
+                        ? 'Chưa cấu hình F95_COOKIE trong Cloudflare Pages — hãy thêm F95_COOKIE để tìm kho F95Zone, hoặc dán thẳng link thread https://f95zone.to/threads/... vào đây!'
+                        : 'Không thấy game khớp trên F95Zone — thử gõ ngắn hơn, gõ tên Creator, hoặc dán thẳng link thread F95Zone vào đây.'))
               : 'Không thấy gợi ý khớp — bạn vẫn có thể tự nhập tay ở các ô bên dưới.');
         dd.innerHTML = `<div class="px-4 py-3 text-xs text-muted">${emptyMsg}</div>`;
         dd.classList.remove('hidden');
@@ -8005,7 +8009,7 @@
                 if (!curInp || curInp.value.trim() !== raw) return;
                 const items = Array.isArray(apiData.items) ? apiData.items : [];
                 if (items.length || f95OnlyNow) {
-                  renderEditorAutoDropdown(raw, items, { f95CookieConfigured: apiData.f95CookieConfigured });
+                  renderEditorAutoDropdown(raw, items, { f95CookieConfigured: apiData.f95CookieConfigured, f95Diag: apiData.f95Diag });
                   return;
                 }
               }

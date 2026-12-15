@@ -22,8 +22,27 @@ const decodeEntities = (s) => String(s || '')
 
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
-  const q = (url.searchParams.get('q') || '').trim();
-  const f95Only = url.searchParams.get('f95only') === '1';
+  const rawQ = (url.searchParams.get('q') || '').trim();
+  const f95UrlMatch = rawQ.match(/f95zone\.to\/threads\/(?:([^\/?#]+)\.)?(\d+)/i);
+  const f95ThreadId = f95UrlMatch ? f95UrlMatch[2] : '';
+  let f95SlugTitle = '';
+  let f95SlugVersion = '';
+  let f95SlugCreator = '';
+  if (f95UrlMatch && f95UrlMatch[1]) {
+    const slugParts = f95UrlMatch[1].replace(/[-_]+/g, ' ').trim();
+    const vm = slugParts.match(/\b(v\d+(?:\s+\d+){0,3}[a-z]?|ep\s*\d+|ch\s*\d+|final|completed)\b/i);
+    if (vm) {
+      f95SlugTitle = slugParts.slice(0, vm.index).trim();
+      const verRaw = vm[0].replace(/^v(\d+)\s+/i, 'v$1.').replace(/\s+(?=\d)/g, '.');
+      f95SlugVersion = verRaw;
+      f95SlugCreator = slugParts.slice(vm.index + vm[0].length).trim();
+    } else {
+      f95SlugTitle = slugParts;
+    }
+    f95SlugTitle = f95SlugTitle.replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  const q = f95ThreadId ? (f95SlugTitle || f95ThreadId) : rawQ;
+  const f95Only = url.searchParams.get('f95only') === '1' || Boolean(f95ThreadId);
   if (q.length < 2) return Response.json({ items: [], f95Only });
 
   const headers = {
@@ -245,8 +264,9 @@ export async function onRequestGet({ request, env }) {
   } // end if (!f95Only) for Metacritic/Steam/VNDB
 
   const f95Items = [];
+  let f95Diag = { status: (env && env.F95_COOKIE) ? 'ok' : 'no_cookie', httpStatus: 0, message: '' };
 
-  // 3b. F95Zone Live API (chay voi F95_COOKIE hoac khi bat che do chi tim F95Zone)
+  // 3b. F95Zone Live API (chay voi F95_COOKIE hoac khi bat che do chi tim F95Zone / dan link F95Zone)
   if ((env && env.F95_COOKIE) || f95Only) {
     tasks.push((async () => {
       try {
@@ -255,9 +275,13 @@ export async function onRequestGet({ request, env }) {
           2: 'RPG Maker',
           3: 'Unity',
           14: 'UE4',
-          1: 'Khác',
-          7: 'Khác',
-          30: 'Unity'
+          1: 'HTML / Web',
+          7: 'Flash / Ruffle',
+          30: 'Unity',
+          31: 'Wolf RPG',
+          34: 'QSP',
+          36: 'Godot',
+          37: 'UE5'
         };
         const mapF95Engine = (prefixes) => {
           const arr = Array.isArray(prefixes) ? prefixes : [prefixes];
@@ -270,8 +294,11 @@ export async function onRequestGet({ request, env }) {
             if (s.includes('unity')) return 'Unity';
             if (s.includes('ue5') || s.includes('unreal engine 5')) return 'UE5';
             if (s.includes('ue4') || s.includes('unreal engine 4')) return 'UE4';
-            if (s.includes('unreal')) return 'Unreal Engine';
-            if (s.includes('ue4')) return 'UE4';
+            if (s.includes('unreal')) return 'UE4';
+            if (s.includes('godot')) return 'Godot';
+            if (s.includes('html')) return 'HTML / Web';
+            if (s.includes('wolf')) return 'Wolf RPG';
+            if (s.includes('qsp')) return 'QSP';
           }
           return "Ren'Py";
         };
@@ -283,20 +310,124 @@ export async function onRequestGet({ request, env }) {
         };
         const f95Headers = {
           ...headers,
-          'Referer': 'https://f95zone.to/sam/latest_alpha/'
+          'Referer': 'https://f95zone.to/sam/latest_alpha/',
+          'X-Requested-With': 'XMLHttpRequest'
         };
         if (env && env.F95_COOKIE) {
           const rawC = String(env.F95_COOKIE).trim();
           f95Headers['Cookie'] = rawC.includes('=') ? rawC : `xf_user=${rawC}`;
         }
+
+        // Neu dan truc tiep link thread F95Zone -> doc truc tiep trang thread de lay anh, engine, version, dev
+        if (f95ThreadId) {
+          try {
+            const tr = await fetch(`https://f95zone.to/threads/${f95ThreadId}/`, {
+              headers: {
+                'User-Agent': headers['User-Agent'],
+                'Accept': 'text/html,application/xhtml+xml',
+                ...(f95Headers['Cookie'] ? { 'Cookie': f95Headers['Cookie'] } : {})
+              }
+            });
+            if (tr.ok) {
+              const htmlTxt = await tr.text();
+              const ogTitleM = htmlTxt.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+                || htmlTxt.match(/<title>([^<]+)<\/title>/i);
+              const ogImgM = htmlTxt.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
+              const rawTitle = decodeEntities(ogTitleM ? ogTitleM[1] : f95SlugTitle).replace(/\s*\|\s*F95zone.*$/i, '').trim();
+              const engMatches = Array.from(rawTitle.matchAll(/\[([^\]]+)\]/g)).map((m) => m[1]);
+              const cleanT = rawTitle.replace(/^\s*(?:\[[^\]]+\]\s*)+/, '').replace(/\s*\[[^\]]+\]\s*$/g, '').trim() || f95SlugTitle || `F95Zone #${f95ThreadId}`;
+              const verM = rawTitle.match(/\[((?:v|ver|ep|ch|ch\.|build|demo|final|completed)[^\]]*)\]/i);
+              const devM = rawTitle.match(/\[([^\]]+)\]\s*$/);
+              const detectedEng = engMatches.length ? mapF95Engine(engMatches) : "Ren'Py";
+              const screens = [];
+              if (ogImgM && ogImgM[1]) screens.push(normF95Img(ogImgM[1]));
+              const imgRe = /https?:\/\/(?:attachments|preview)\.f95zone\.to\/[^"'\s<>)]+\.(?:jpg|jpeg|png|webp)/gi;
+              for (const im of htmlTxt.matchAll(imgRe)) {
+                const u = normF95Img(im[0]);
+                if (u && !u.includes('/avatars/') && !screens.includes(u)) screens.push(u);
+                if (screens.length >= 15) break;
+              }
+              const tagRe = /class="tagItem"[^>]*>([^<]+)<\/a>/gi;
+              const tags = [];
+              for (const tm of htmlTxt.matchAll(tagRe)) {
+                const tg = decodeEntities(tm[1]);
+                if (tg && !tags.includes(tg)) tags.push(tg);
+                if (tags.length >= 8) break;
+              }
+              f95Items.push({
+                title: cleanT,
+                thumb: screens[0] || '',
+                screenshots: screens,
+                series: (devM && devM[1] && devM[1] !== (verM && verM[1])) ? devM[1] : f95SlugCreator,
+                developer: (devM && devM[1] && devM[1] !== (verM && verM[1])) ? devM[1] : f95SlugCreator,
+                engine: detectedEng,
+                genre: tags.slice(0, 3).join(' · ') || 'Visual Novel · 18+',
+                meta: 0,
+                communityRating: 0,
+                steamReview: `F95Zone #${f95ThreadId}`,
+                year: '',
+                isNsfw: true,
+                gameVersion: (verM && verM[1]) ? verM[1] : f95SlugVersion,
+                storeUrl: `https://f95zone.to/threads/${f95ThreadId}/`,
+                matchedByDev: true,
+                source: 'F95Zone Live'
+              });
+            }
+          } catch (_) {}
+        }
+
         const f95Rows = f95Only ? 30 : 12;
-        const r = await fetch(
-          `https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&search=${encodeURIComponent(q)}&rows=${f95Rows}&sort=likes`,
-          { headers: f95Headers }
-        );
-        if (!r.ok) return;
-        const d = await r.json();
-        const rows = (d && d.msg && Array.isArray(d.msg.data)) ? d.msg.data : [];
+        const sortModes = f95Only ? ['date', 'likes'] : ['likes'];
+        const seenThreadIds = new Set(f95Items.map((x) => String(x.storeUrl || '')));
+        const rows = [];
+        for (const sm of sortModes) {
+          try {
+            const r = await fetch(
+              `https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&search=${encodeURIComponent(q)}&page=1&rows=${f95Rows}&sort=${sm}`,
+              { headers: f95Headers }
+            );
+            f95Diag.httpStatus = r.status;
+            if (!r.ok) {
+              f95Diag.status = r.status === 403 ? 'blocked' : 'http_error';
+              continue;
+            }
+            const d = await r.json().catch(() => null);
+            if (d && d.status === 'error') {
+              f95Diag.status = 'auth_error';
+              f95Diag.message = String(d.msg || 'F95Zone yêu cầu đăng nhập (F95_COOKIE)');
+              continue;
+            }
+            const list = (d && d.msg && Array.isArray(d.msg.data)) ? d.msg.data : [];
+            for (const item of list) {
+              const tid = String(item && item.thread_id ? `https://f95zone.to/threads/${item.thread_id}/` : '');
+              if (tid && seenThreadIds.has(tid)) continue;
+              if (tid) seenThreadIds.add(tid);
+              rows.push(item);
+            }
+            if (rows.length >= f95Rows) break;
+          } catch (_) {}
+        }
+        // Fallback: neu dan link thread ma F95Zone chan fetch/cookie -> van tra ve card tu URL de chon nhanh
+        if (f95ThreadId && f95Items.length === 0 && rows.length === 0) {
+          f95Items.push({
+            title: f95SlugTitle || `F95Zone #${f95ThreadId}`,
+            thumb: '',
+            screenshots: [],
+            series: f95SlugCreator,
+            developer: f95SlugCreator,
+            engine: "Ren'Py",
+            genre: 'Visual Novel · 18+',
+            meta: 0,
+            communityRating: 0,
+            steamReview: `F95Zone #${f95ThreadId}`,
+            year: '',
+            isNsfw: true,
+            gameVersion: f95SlugVersion,
+            storeUrl: `https://f95zone.to/threads/${f95ThreadId}/`,
+            matchedByDev: true,
+            source: 'F95Zone Live'
+          });
+        }
         for (const g of rows) {
           const rating = Number(g.rating) || 0;
           const likes = Number(g.likes) || 0;
@@ -664,7 +795,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   return Response.json(
-    { items: topItems, f95Only, f95CookieConfigured: !!(env && env.F95_COOKIE) },
+    { items: topItems, f95Only, f95CookieConfigured: !!(env && env.F95_COOKIE), f95Diag },
     {
       headers: {
         'Cache-Control': 'no-store'
