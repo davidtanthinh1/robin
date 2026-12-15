@@ -717,6 +717,46 @@ async function handleDetailRequest(url, env) {
 
       let f95Info = null;
       let f95Downloads = [];
+      let f95ChangelogVersions = [];
+      const extractF95ChangelogVersions = (rawHtml, curVer, threadUpd) => {
+        const list = [];
+        const addVer = (ver, date, notes) => {
+          const v = String(ver || '').replace(/\s+/g, ' ').trim();
+          if (!v || v.length > 48) return;
+          const k = v.toLowerCase();
+          if (list.some((x) => x.version.toLowerCase() === k)) return;
+          list.push({ version: v, date: date || '', notes: (Array.isArray(notes) ? notes : []).slice(0, 6) });
+        };
+        if (curVer) addVer(curVer, threadUpd || '', ['Phiên bản mới nhất hiện tại trên F95Zone Live']);
+        if (!rawHtml) return list;
+        const plainAll = decodeEntities(
+          rawHtml
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/<\/(?:p|div|li|tr|h[1-6])>/gi, '\n')
+            .replace(/<[^>]+>/g, ' ')
+        );
+        // Find changelog zone if present, else scan whole post for version headings
+        const chIdx = plainAll.search(/\b(?:change\s*log|version\s*history|update\s*log)\b/i);
+        const dlIdx = plainAll.search(/\bDOWNLOAD\b/i);
+        const scope = chIdx >= 0
+          ? plainAll.slice(chIdx, dlIdx > chIdx ? dlIdx : plainAll.length)
+          : plainAll.slice(0, dlIdx > 0 ? dlIdx : plainAll.length);
+        const lines = scope.split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+        let cur = null;
+        const VER_LINE_RE = /^(?:(?:version|ver\.?|build|update|release|episode|ep\.?|chapter|ch\.?)\s+)?(v?\d+(?:\.\d+){1,3}[a-z0-9\-_]*(?:\s*&\s*v?\d+(?:\.\d+){1,3}[a-z0-9\-_]*)?|ep\.?\s*\d+(?:\.\d+)?|ch\.?\s*\d+(?:\.\d+)?|final(?:\s+v?\d+(?:\.\d+)*)?)(?:\s*[:\-–—(]\s*([\d\/\-\.]{6,14}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4})?\)?.*)?$/i;
+        for (const ln of lines) {
+          if (/^(?:spoiler|show|hide|n\/a|changelog:?|change\s*log:?)$/i.test(ln)) continue;
+          const m = ln.match(VER_LINE_RE);
+          if (m && ln.length <= 65) {
+            if (cur) addVer(cur.version, cur.date, cur.notes);
+            cur = { version: m[1].trim(), date: (m[2] || '').trim(), notes: [] };
+          } else if (cur && cur.notes.length < 6 && ln.length >= 3 && ln.length <= 180) {
+            cur.notes.push(ln.replace(/^[-•*]+\s*/, ''));
+          }
+        }
+        if (cur) addVer(cur.version, cur.date, cur.notes);
+        return list.slice(0, 20);
+      };
       const extractF95DownloadGroups = (rawHtml) => {
         if (!rawHtml) return [];
         const dlStartM = rawHtml.match(/\bDOWNLOAD\b[\s\S]*/i);
@@ -838,6 +878,7 @@ async function handleDetailRequest(url, env) {
         };
         modsList = extractF95Mods(bodyRaw || artHtml);
         // Bo toan bo Changelog cua F95Zone, chi giu Overview + Thong tin phien ban hien tai + Anh + Download
+        f95ChangelogVersions = extractF95ChangelogVersions(bodyRaw, f95Info ? f95Info.version : '', f95Info ? f95Info.threadUpdated : '');
         bodyRaw = stripF95ChangelogHtml(bodyRaw);
         f95Downloads = extractF95DownloadGroups(bodyRaw);
       } else if (parsedHost.includes('dlsite.com')) {
@@ -913,6 +954,7 @@ async function handleDetailRequest(url, env) {
         images: allShots,
         f95Info,
         f95Downloads,
+        f95ChangelogVersions,
         meta: {
           developers: devName,
           genres: tags,
@@ -938,6 +980,66 @@ export async function onRequestGet({ request, env }) {
     } catch (_) {}
   }
 
+  if (url.searchParams.get('changelog') === '1') {
+    let appId = String(url.searchParams.get('appid') || '').trim();
+    const qTitle = String(url.searchParams.get('title') || '').trim();
+    const rawUrl = String(url.searchParams.get('url') || '').trim();
+    if (!appId && rawUrl) {
+      const m = rawUrl.match(/store\.steampowered\.com\/app\/(\d+)/i);
+      if (m) appId = m[1];
+    }
+    if (!appId && qTitle) {
+      try {
+        const sr = await fetchWithTimeout(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(qTitle)}&l=english&cc=US`, { headers: { 'User-Agent': UA } }, 5000);
+        if (sr && sr.ok) {
+          const sd = await sr.json();
+          if (sd && Array.isArray(sd.items) && sd.items[0] && sd.items[0].id) appId = String(sd.items[0].id);
+        }
+      } catch (_) {}
+    }
+    if (!appId) {
+      return Response.json({ source: 'Steam', appId: '', versions: [] }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    try {
+      const nr = await fetchWithTimeout(
+        `https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid=${encodeURIComponent(appId)}&count=18&maxlength=500&feeds=steam_community_announcements`,
+        { headers: { 'User-Agent': UA } },
+        6500
+      );
+      if (nr && nr.ok) {
+        const nd = await nr.json();
+        const items = (nd && nd.appnews && Array.isArray(nd.appnews.newsitems)) ? nd.appnews.newsitems : [];
+        const versions = [];
+        const fmtUnix = (sec) => {
+          if (!sec) return '';
+          const d = new Date(sec * 1000);
+          return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+        };
+        const isPatchTitle = (t) => /\b(patch|update|hotfix|version|ver\.?|v\d+\.\d+|build|changelog|notes?|fix|release|dlc)\b/i.test(t);
+        const sorted = [...items].sort((a, b) => (isPatchTitle(b.title || '') ? 1 : 0) - (isPatchTitle(a.title || '') ? 1 : 0));
+        for (const it of sorted) {
+          const ttl = String(it.title || '').trim();
+          if (!ttl) continue;
+          const vm = ttl.match(/\b(v\d+(?:\.\d+){1,3}[a-z]?|patch\s*[\d\.]+|update\s*[\d\.]+|hotfix\s*#?\d+|build\s*[\d\.]+)\b/i);
+          const verLabel = vm ? vm[1].trim() : ttl.slice(0, 42);
+          const bodyTxt = stripHtml(String(it.contents || '').replace(/\[[^\]]+\]/g, ' '));
+          const notes = bodyTxt ? [ttl, bodyTxt.slice(0, 220)] : [ttl];
+          if (!versions.some((x) => x.version.toLowerCase() === verLabel.toLowerCase())) {
+            versions.push({
+              version: verLabel,
+              title: ttl,
+              date: fmtUnix(it.date),
+              notes,
+              url: it.url || `https://store.steampowered.com/app/${appId}/`
+            });
+          }
+          if (versions.length >= 12) break;
+        }
+        return Response.json({ source: 'Steam', appId, versions }, { headers: { 'Cache-Control': 'public, max-age=300' } });
+      }
+    } catch (_) {}
+    return Response.json({ source: 'Steam', appId, versions: [] }, { headers: { 'Cache-Control': 'no-store' } });
+  }
   if (url.searchParams.get('detail') === '1') {
     const resp = await handleDetailRequest(url, env);
     if (cache && resp && resp.ok) {

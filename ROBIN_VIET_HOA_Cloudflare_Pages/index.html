@@ -865,6 +865,24 @@
 
         <div><label class="block text-xs font-semibold text-muted mb-1">Ghi chú cập nhật ngắn (hiện trên thẻ)</label><input id="editUpdateNote" type="text" class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white" /></div>
 
+        <div id="editChangelogSyncBox" class="rounded-xl bg-surface-2/70 border border-indigo-500/35 p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-extrabold text-indigo-300 flex items-center gap-1.5">
+              <span>📋</span>
+              <span>Cập nhật phiên bản chuẩn theo Changelog (F95Zone &amp; Game Thường Steam)</span>
+            </div>
+            <button type="button" id="fetchEditorChangelogBtn" class="px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/50 text-[11px] font-extrabold text-indigo-100 inline-flex items-center gap-1.5 transition">
+              <span>🔄 Lấy các phiên bản từ Changelog</span>
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400">Tự động đọc danh sách phiên bản từ Changelog trên F95Zone (18+) hoặc Patch Notes trên Steam (Game thường) — bấm chọn 1 phiên bản để tự điền Phiên bản, Ngày cập nhật &amp; Ghi chú.</p>
+          <div id="editChangelogVersionsList" class="flex flex-wrap gap-1.5"></div>
+          <label class="inline-flex items-center gap-2 text-[11px] text-emerald-300 font-semibold cursor-pointer pt-0.5">
+            <input id="editAppendChangelogCb" type="checkbox" class="accent-emerald-500" />
+            <span>Tự ghi thêm phiên bản vừa chọn vào tab "Lịch sử bản dịch" khi bấm Lưu</span>
+          </label>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div><label class="block text-xs font-semibold text-muted mb-1">Nền tảng</label><input id="editPlatformSpec" type="text" placeholder="PC (Steam)" class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
           <div><label class="block text-xs font-semibold text-muted mb-1">Thời lượng chơi</label><input id="editPlaytimeSpec" type="text" placeholder="khoảng 30–50 giờ" class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
@@ -6913,6 +6931,11 @@
       document.getElementById('editReleaseFull').value = game.releaseFull || '';
       document.getElementById('editTranslator').value = game.translator || 'ROBIN VIỆT HÓA';
       document.getElementById('editVersion').value = game.version || 'v1.0';
+      window._editorPickedChangelog = null;
+      const _chList = document.getElementById('editChangelogVersionsList');
+      if (_chList) _chList.innerHTML = '';
+      const _chCb = document.getElementById('editAppendChangelogCb');
+      if (_chCb) _chCb.checked = false;
       document.getElementById('editStatus').value = game.status || 'free';
       const _bgInp = document.getElementById('editBadgeText'); if (_bgInp) _bgInp.value = game.badgeText || '';
       document.getElementById('editEngine').value = (game.engine || '').trim() || 'Khác';
@@ -7597,6 +7620,84 @@
         return;
       }
 
+      if (e.target.closest('#fetchEditorChangelogBtn')) {
+        const btn = document.getElementById('fetchEditorChangelogBtn');
+        const box = document.getElementById('editChangelogVersionsList');
+        const steamUrl = (document.getElementById('editSteamUrl') ? document.getElementById('editSteamUrl').value : '').trim();
+        const gTitle = (document.getElementById('editTitle') ? document.getElementById('editTitle').value : '').trim();
+        const isNsfwEd = !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked);
+        const f95DevHit = Array.isArray(window._editorDevLinks) ? window._editorDevLinks.find((d) => d && d.url && /f95zone\.to\/threads\//i.test(d.url)) : null;
+        const f95Url = /f95zone\.to\/threads\//i.test(steamUrl) ? steamUrl : (f95DevHit ? f95DevHit.url : '');
+        if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳ Đang đọc Changelog...</span>'; }
+        if (box) box.innerHTML = '<span class="text-[11px] text-indigo-200">Đang quét danh sách phiên bản từ nguồn gốc...</span>';
+        (async () => {
+          try {
+            let versions = [];
+            let srcLabel = '';
+            if (f95Url) {
+              srcLabel = 'F95Zone';
+              const r = await fetch(`/api/game-news?detail=1&url=${encodeURIComponent(f95Url)}&_v=5`);
+              if (r && r.ok) {
+                const d = await r.json();
+                versions = Array.isArray(d.f95ChangelogVersions) ? d.f95ChangelogVersions : [];
+              }
+            } else {
+              srcLabel = 'Steam';
+              const qs = new URLSearchParams({ changelog: '1' });
+              if (steamUrl) qs.set('url', steamUrl);
+              if (gTitle) qs.set('title', gTitle);
+              const r = await fetch(`/api/game-news?${qs.toString()}`);
+              if (r && r.ok) {
+                const d = await r.json();
+                versions = Array.isArray(d.versions) ? d.versions : [];
+              }
+            }
+            window._editorChangelogPool = versions;
+            if (!box) return;
+            if (!versions.length) {
+              box.innerHTML = `<span class="text-[11px] text-amber-300">Chưa tìm thấy danh sách Changelog trên ${srcLabel}${isNsfwEd && !f95Url ? ' (hãy dán link thread F95Zone vào ô Link trang gốc trước nhé)' : ''}.</span>`;
+            } else {
+              box.innerHTML = `<div class="w-full text-[10.5px] font-bold text-emerald-300 mb-0.5">✓ Tìm thấy ${versions.length} phiên bản chuẩn từ ${srcLabel} (bấm chọn để điền):</div>`
+                + versions.map((v, i) => `
+                  <button type="button" data-pick-editor-ch-idx="${i}" title="${escapeHtml((v.notes || []).join(' • '))}"
+                    class="px-2.5 py-1 rounded-lg bg-surface border border-indigo-400/40 hover:border-emerald-400 hover:bg-emerald-500/15 text-[11px] font-bold text-white inline-flex items-center gap-1.5 transition">
+                    <span class="text-indigo-200">${escapeHtml(v.version)}</span>
+                    ${v.date ? `<span class="text-[10px] text-slate-400 font-normal">(${escapeHtml(v.date)})</span>` : ''}
+                  </button>
+                `).join('');
+            }
+          } catch (_) {
+            if (box) box.innerHTML = '<span class="text-[11px] text-rose-300">Lỗi kết nối khi lấy Changelog.</span>';
+          } finally {
+            if (btn) { btn.disabled = false; btn.innerHTML = '<span>🔄 Lấy các phiên bản từ Changelog</span>'; }
+          }
+        })();
+        return;
+      }
+      const pickChBtn = e.target.closest('[data-pick-editor-ch-idx]');
+      if (pickChBtn) {
+        const idx = Number(pickChBtn.getAttribute('data-pick-editor-ch-idx'));
+        const item = Array.isArray(window._editorChangelogPool) ? window._editorChangelogPool[idx] : null;
+        if (item) {
+          window._editorPickedChangelog = item;
+          const vInp = document.getElementById('editVersion');
+          const dInp = document.getElementById('editDate');
+          const nInp = document.getElementById('editUpdateNote');
+          const cCb = document.getElementById('editAppendChangelogCb');
+          if (vInp) vInp.value = item.version;
+          if (dInp && item.date) dInp.value = item.date;
+          if (nInp) nInp.value = `Cập nhật tương thích bản ${item.version}${item.title && item.title !== item.version ? ' — ' + item.title : ''}`;
+          if (cCb) cCb.checked = true;
+          document.querySelectorAll('[data-pick-editor-ch-idx]').forEach((b) => {
+            b.classList.remove('border-emerald-400', 'bg-emerald-500/20');
+            b.classList.add('border-indigo-400/40');
+          });
+          pickChBtn.classList.remove('border-indigo-400/40');
+          pickChBtn.classList.add('border-emerald-400', 'bg-emerald-500/20');
+          showToast(`✓ Đã chọn phiên bản ${item.version} chuẩn Changelog!`);
+        }
+        return;
+      }
       const pinF95Btn = e.target.closest('[data-pin-f95-dl]');
       if (pinF95Btn) {
         const gid = pinF95Btn.getAttribute('data-pin-f95-dl');
@@ -10013,7 +10114,28 @@
           isNsfw: !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked),
           hideViews: !(document.getElementById('editShowViews') ? document.getElementById('editShowViews').checked : true),
           hideDownloads: !(document.getElementById('editShowDownloads') ? document.getElementById('editShowDownloads').checked : true),
-          f95Archive: (idx >= 0 && Array.isArray(state.games[idx].f95Archive)) ? state.games[idx].f95Archive : []
+          f95Archive: (idx >= 0 && Array.isArray(state.games[idx].f95Archive)) ? state.games[idx].f95Archive : [],
+          changelog: (() => {
+            const baseCh = (idx >= 0 && Array.isArray(state.games[idx].changelog)) ? [...state.games[idx].changelog] : [];
+            const appendCb = document.getElementById('editAppendChangelogCb');
+            if (appendCb && appendCb.checked) {
+              const picked = window._editorPickedChangelog;
+              const verVal = document.getElementById('editVersion').value.trim() || 'v1.0';
+              const dateVal = document.getElementById('editDate').value.trim() || new Date().toLocaleDateString('vi-VN');
+              const noteVal = document.getElementById('editUpdateNote').value.trim();
+              const notesArr = (picked && Array.isArray(picked.notes) && picked.notes.length)
+                ? picked.notes
+                : [noteVal || `Cập nhật bản Việt hóa tương thích phiên bản ${verVal}`];
+              baseCh.unshift({
+                gameVer: verVal,
+                transVer: `VH v1.${baseCh.length + 1}`,
+                date: dateVal,
+                tag: 'Cập nhật theo bản game mới',
+                notes: notesArr
+              });
+            }
+            return baseCh;
+          })()
         };
         if (idx >= 0) state.games[idx] = updated; else state.games.unshift(updated);
         persistState(); closeGameEditor(); render(); showToast('Đã lưu thông tin game!');
