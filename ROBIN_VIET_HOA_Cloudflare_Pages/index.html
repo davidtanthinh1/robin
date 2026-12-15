@@ -8002,7 +8002,7 @@
           const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
           try {
             if (isHttp) {
-              const apiRes = await fetch(`/api/search-games?q=${encodeURIComponent(raw)}${f95OnlyNow ? '&f95only=1' : ''}`);
+              const apiRes = await fetch(`/api/search-games?q=${encodeURIComponent(raw)}${f95OnlyNow ? '&f95only=1' : ''}${state.nsfwMode ? '&nsfw=1' : ''}`);
               if (apiRes.ok) {
                 const apiData = await apiRes.json();
                 const curInp = document.getElementById('editorAutoSearch');
@@ -8343,6 +8343,12 @@
         const aEx = (an === qN || an === qSing) ? 1 : 0;
         const bEx = (bn === qN || bn === qSing) ? 1 : 0;
         if (bEx !== aEx) return bEx - aEx;
+        const aF95 = String(a.source || '').toLowerCase().includes('f95') ? 1 : 0;
+        const bF95 = String(b.source || '').toLowerCase().includes('f95') ? 1 : 0;
+        const aVndb = String(a.source || '').toLowerCase().includes('vndb') ? 1 : 0;
+        const bVndb = String(b.source || '').toLowerCase().includes('vndb') ? 1 : 0;
+        if (state.nsfwMode && bF95 !== aF95) return bF95 - aF95;
+        if ((aF95 && bVndb) || (bF95 && aVndb)) return bF95 - aF95;
         const ay = parseSuggestYear(a);
         const by = parseSuggestYear(b);
         if (by !== ay) return by - ay;
@@ -8430,7 +8436,7 @@
           const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
           try {
             if (isHttp) {
-              const apiRes = await fetch(`/api/search-games?q=${encodeURIComponent(raw)}${f95OnlyNow ? '&f95only=1' : ''}`);
+              const apiRes = await fetch(`/api/search-games?q=${encodeURIComponent(raw)}${f95OnlyNow ? '&f95only=1' : ''}${state.nsfwMode ? '&nsfw=1' : ''}`);
               if (apiRes.ok) {
                 const apiData = await apiRes.json();
                 const curInp = document.getElementById('proposeGameName');

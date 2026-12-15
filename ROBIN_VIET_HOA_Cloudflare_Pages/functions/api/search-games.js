@@ -43,6 +43,7 @@ export async function onRequestGet({ request, env }) {
   }
   const q = f95ThreadId ? (f95SlugTitle || f95ThreadId) : rawQ;
   const f95Only = url.searchParams.get('f95only') === '1' || Boolean(f95ThreadId);
+  const preferF95 = f95Only || url.searchParams.get('nsfw') === '1';
   if (q.length < 2) return Response.json({ items: [], f95Only });
 
   const headers = {
@@ -267,7 +268,7 @@ export async function onRequestGet({ request, env }) {
   let f95Diag = { status: (env && env.F95_COOKIE) ? 'ok' : 'no_cookie', httpStatus: 0, message: '' };
 
   // 3b. F95Zone Live API (chay voi F95_COOKIE hoac khi bat che do chi tim F95Zone / dan link F95Zone)
-  if ((env && env.F95_COOKIE) || f95Only) {
+  if (true) {
     tasks.push((async () => {
       try {
         const F95_PREFIX_MAP = {
@@ -760,6 +761,12 @@ export async function onRequestGet({ request, env }) {
     const aExact = (an === qNorm || an === qSingNorm) ? 1 : 0;
     const bExact = (bn === qNorm || bn === qSingNorm) ? 1 : 0;
     if (bExact !== aExact) return bExact - aExact;
+    const aF95 = String(a.source || '').toLowerCase().includes('f95') ? 1 : 0;
+    const bF95 = String(b.source || '').toLowerCase().includes('f95') ? 1 : 0;
+    const aVndb = String(a.source || '').toLowerCase().includes('vndb') ? 1 : 0;
+    const bVndb = String(b.source || '').toLowerCase().includes('vndb') ? 1 : 0;
+    if (preferF95 && bF95 !== aF95) return bF95 - aF95;
+    if ((aF95 && bVndb) || (bF95 && aVndb)) return bF95 - aF95;
     const aYear = parseCleanYear(a);
     const bYear = parseCleanYear(b);
     if (bYear !== aYear) return bYear - aYear;
