@@ -285,7 +285,7 @@
     <div class="max-w-[1380px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
       <!-- Left: Brand + Inline Search Pill -->
       <div class="flex items-center gap-3 shrink-0">
-        <button id="brandLogoBtn" type="button" class="flex items-center gap-2 text-left group shrink-0">
+        <button id="brandLogoBtn" type="button" data-nav="home" class="flex items-center gap-2 text-left group shrink-0">
           <div id="brandLogoBox" class="w-8 h-8 rounded-lg bg-accent flex items-center justify-center shadow overflow-hidden border border-white/15">
             <i data-lucide="gamepad-2" class="w-4 h-4"></i>
           </div>
@@ -7174,9 +7174,34 @@
       }
     }
 
+    function clearDeepLinkQueryParams() {
+      try {
+        if (!window.history || !window.history.replaceState) return;
+        const curUrl = new URL(window.location.href);
+        let changed = false;
+        ['view', 'propose', 'nsfw', 'src', 'url', 'appid'].forEach((k) => {
+          if (curUrl.searchParams.has(k)) { curUrl.searchParams.delete(k); changed = true; }
+        });
+        if (changed) {
+          const cleanSearch = curUrl.searchParams.toString();
+          const nextUrl = curUrl.pathname + (cleanSearch ? '?' + cleanSearch : '') + (curUrl.hash || '');
+          window.history.replaceState(null, '', nextUrl);
+        }
+      } catch (_) {}
+    }
+
     function navigate(view, opts = {}) {
+      const prev = state.view;
       if (view !== 'detail') state.prevView = view;
       state.view = view;
+      if (prev === 'vote' && view !== 'vote') {
+        state.proposeSelected = null;
+        state.proposeInput = '';
+        state.proposeSelectedMods = [];
+        state.proposeNsfw = false;
+        delete state.nsfwRevealed['__propose__'];
+      }
+      clearDeepLinkQueryParams();
       if (opts.gameId) {
         state.selectedGameId = opts.gameId;
         state.detailMediaIdx = 0;
@@ -7189,6 +7214,8 @@
       }
       const mmNav = document.getElementById('moreNavMenu'); if (mmNav) mmNav.classList.add('hidden');
       const mobNav = document.getElementById('mobileMenuDrawer'); if (mobNav) mobNav.classList.add('hidden');
+      const vsDd = document.getElementById('voteSuggestDropdown'); if (vsDd) vsDd.classList.add('hidden');
+      const gsDd = document.getElementById('globalSearchDropdown'); if (gsDd) gsDd.classList.add('hidden');
       render();
       window.scrollTo(0, 0);
     }
@@ -9380,7 +9407,7 @@
       }
     });
 
-    document.getElementById('brandLogoBtn').addEventListener('click', () => navigate('home'));
+    // #brandLogoBtn uses delegated [data-nav="home"] handler
     document.getElementById('mobileMenuBtn').addEventListener('click', () => document.getElementById('mobileMenuDrawer').classList.toggle('hidden'));
     document.getElementById('langToggleBtn').addEventListener('click', () => { state.lang = state.lang === 'vi' ? 'en' : 'vi'; persistState(); render(); });
     document.getElementById('quickThemeCycleBtn').addEventListener('click', () => {
@@ -10747,8 +10774,10 @@
                     if (disc && disc.url && dInp && !dInp.value.trim()) dInp.value = disc.url;
                   }
                   if (Array.isArray(d.dataSources) && d.dataSources.length) state.proposeSelected.dataSources = d.dataSources;
-                  if (Array.isArray(d.mods) && d.mods.length) state.proposeSelected.mods = d.mods;
-                  if (!state.proposeSelectedMods.length) state.proposeSelectedMods = d.mods.filter((m) => m && m.recommended).slice(0, 3).map((m) => m.name);
+                  if (Array.isArray(d.mods) && d.mods.length) {
+                    state.proposeSelected.mods = d.mods;
+                    if (!state.proposeSelectedMods.length) state.proposeSelectedMods = d.mods.filter((m) => m && m.recommended).slice(0, 3).map((m) => m.name);
+                  }
                   if (d.genre) {
                     const curG = String(state.proposeSelected.genre || '').trim();
                     const isGeneric = !curG || /^(steam game|pc game|game steam|visual novel|visual novel\s*·\s*18\+)$/i.test(curG);
@@ -10760,12 +10789,12 @@
                     }
                   }
                 }
-                render();
+                if (state.view === 'vote') render();
               })
               .catch(() => {
                 if (state.proposeSelected && state.proposeSelected.title === picked.title) {
                   state.proposeSelected._loadingMedia = false;
-                  render();
+                  if (state.view === 'vote') render();
                 }
               });
           }
@@ -10791,6 +10820,7 @@
         } catch (_) {}
       }
 
+      if (state.view !== 'vote') return;
       // Hien dropdown ket qua ngay lap tuc
       renderVoteDropdown(pTitle, liveItems);
 
@@ -10871,6 +10901,7 @@
             state.proposeNsfw = is18Link;
           }
           render();
+          clearDeepLinkQueryParams();
           if (pTitle) {
             autoSearchAndPickPropose(pTitle, {
               nsfw: is18Link,
