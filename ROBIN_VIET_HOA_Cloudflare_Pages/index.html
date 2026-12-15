@@ -5492,7 +5492,7 @@
 
               <!-- Active Tab Content -->
               <div id="detailTabContent">${tabBodyHtml}</div>
-              <div id="detailBottomReviewsSection" class="${state.detailTab === 'reviews' ? 'hidden' : 'pt-6 border-t border-[#232730]'}">${state.detailTab === 'reviews' ? '' : reviewsBlockHtml}</div>
+              <div id="detailBottomReviewsSection" class="${state.detailTab === 'overview' ? 'pt-6 border-t border-[#232730]' : 'hidden'}">${state.detailTab === 'overview' ? reviewsBlockHtml : ''}</div>
             </div>
           </div>
         </div>`;
