@@ -838,7 +838,25 @@ async function handleDetailRequest(url, env) {
           .map((x) => stripHtml(x[1])).filter(Boolean).slice(0, 20);
       }
 
+      const balanceDivTags = (h) => {
+        if (!h) return '';
+        let depth = 0;
+        let out = h.replace(/<(\/)?div\b[^>]*>/gi, (m, isClose) => {
+          if (isClose) {
+            if (depth <= 0) return '';
+            depth--;
+            return '</div>';
+          }
+          depth++;
+          return m;
+        });
+        while (depth > 0) { out += '</div>'; depth--; }
+        return out;
+      };
       const cleaned = bodyRaw ? sanitizeReaderHtml(bodyRaw, targetUrl) : { html: '', images: [] };
+      if (cleaned.html) {
+        cleaned.html = balanceDivTags(cleaned.html);
+      }
       if (f95Info && f95Info.version && cleaned.html) {
         cleaned.html = annotateF95DownloadsHtml(cleaned.html, f95Info.version);
       }

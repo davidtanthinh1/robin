@@ -1578,9 +1578,60 @@
 
     function findLiveNewsById(id) {
       if (!id) return null;
-      return (state.liveNewsSfw || []).find((x) => x.id === id)
+      return (state.f95NewsSearchResults || []).find((x) => x.id === id)
+        || (state.liveNewsSfw || []).find((x) => x.id === id)
         || (state.liveNewsNsfw || []).find((x) => x.id === id)
         || null;
+    }
+
+    async function runF95NewsSearch(rawQuery) {
+      const q = String(rawQuery || '').trim();
+      state.f95NewsSearchQuery = q;
+      if (!q) {
+        state.f95NewsSearchResults = [];
+        state.f95NewsSearchDone = false;
+        state.f95NewsSearching = false;
+        if (state.view === 'news') render();
+        return;
+      }
+      state.f95NewsSearching = true;
+      state.f95NewsSearchDone = false;
+      if (state.view === 'news') render();
+      try {
+        const r = await fetch(`/api/search-games?q=${encodeURIComponent(q)}&nsfw=1&f95only=1`);
+        if (r && r.ok) {
+          const d = await r.json();
+          const rows = Array.isArray(d.items) ? d.items : [];
+          state.f95NewsSearchResults = rows.map((it, idx) => {
+            const verOnly = String(it.gameVersion || '').split('·')[0].trim();
+            const tidM = String(it.storeUrl || '').match(/\/threads\/(?:[^\/]+\.)?(\d+)/i);
+            return {
+              id: 'f95-search-' + (tidM ? tidM[1] : idx) + '-' + idx,
+              title: verOnly ? `${it.title} (${verOnly})` : it.title,
+              gameTitle: it.title,
+              version: verOnly,
+              engine: it.engine || '',
+              f95Status: it.f95Status || '',
+              url: it.storeUrl || '',
+              cover: it.thumb || (Array.isArray(it.screenshots) && it.screenshots[0]) || '',
+              date: it.gameVersion || 'F95Zone Live',
+              excerpt: [it.developer ? `Dev: ${it.developer}` : '', it.engine || '', it.steamReview || '', it.genre || ''].filter(Boolean).join(' · '),
+              source: 'F95Zone Live',
+              catKey: 'f95_new',
+              badge: it.communityRating ? `★ ${it.communityRating}/5 F95` : (it.engine || 'F95Zone'),
+              isNsfw: true,
+              isGameRelease: true
+            };
+          });
+        } else {
+          state.f95NewsSearchResults = [];
+        }
+      } catch (_) {
+        state.f95NewsSearchResults = [];
+      }
+      state.f95NewsSearching = false;
+      state.f95NewsSearchDone = true;
+      if (state.view === 'news') render();
     }
 
     async function openLiveNewsItem(id) {
@@ -1595,7 +1646,7 @@
         const qs = new URLSearchParams({ detail: '1', url: item.url });
         if (item.appId) qs.set('appid', String(item.appId));
         if (item.catKey) qs.set('cat', String(item.catKey));
-        qs.set('_v', '2');
+        qs.set('_v', '3');
         const r = await fetch(`/api/game-news?${qs.toString()}`);
         if (r && r.ok) {
           const d = await r.json();
@@ -5318,6 +5369,67 @@
             ${cats.map((c) => `<button type="button" data-news-cat="${c.k}" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${activeCat === c.k ? 'chip-active' : 'bg-surface border-subtle text-muted hover:text-white'}">${c.l}</button>`).join('')}
           </div>
 
+          ${is18 ? `
+            <div class="bg-surface border border-rose-500/35 rounded-2xl p-4 sm:p-5 space-y-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-rose-600 text-[10px] font-black text-white uppercase">F95ZONE LIVE</span>
+                  <h2 class="text-sm sm:text-base font-black text-white">Tìm kiếm game F95Zone trực tiếp ngay tại web</h2>
+                </div>
+                ${state.f95NewsSearchDone || state.f95NewsSearchQuery ? `<button type="button" id="clearF95NewsSearchBtn" class="px-2.5 py-1 rounded-lg bg-surface-2 hover:bg-rose-500/20 border border-subtle text-[11px] font-bold text-rose-300 transition">✕ Xóa tìm kiếm</button>` : ''}
+              </div>
+              <form id="f95NewsSearchForm" class="flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                  <i data-lucide="search" class="w-4 h-4 text-rose-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                  <input id="f95NewsSearchInput" type="text" value="${escapeHtml(state.f95NewsSearchQuery || '')}" placeholder="Nhập tên game, tên Dev, hoặc dán thẳng link thread F95Zone (VD: Eternum, Half-Demon Shinobi, Caribdis...)"
+                    class="w-full bg-surface-2 border border-rose-400/35 focus:border-rose-400 focus:outline-none rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-400" />
+                </div>
+                <button type="submit" ${state.f95NewsSearching ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 shrink-0 transition disabled:opacity-60">
+                  <i data-lucide="${state.f95NewsSearching ? 'loader-2' : 'search'}" class="w-4 h-4 ${state.f95NewsSearching ? 'animate-spin' : ''}"></i>
+                  <span>${state.f95NewsSearching ? 'Đang tìm...' : 'Tìm trên F95Zone'}</span>
+                </button>
+              </form>
+              ${state.f95NewsSearching ? `
+                <div class="py-6 text-center text-xs text-rose-200 font-semibold">Đang quét kho F95Zone Live cho "${escapeHtml(state.f95NewsSearchQuery)}"...</div>
+              ` : state.f95NewsSearchDone ? `
+                ${(state.f95NewsSearchResults || []).length ? `
+                  <div class="space-y-3 pt-1">
+                    <div class="text-xs font-bold text-emerald-300">Tìm thấy ${state.f95NewsSearchResults.length} game trên F95Zone Live — bấm vào thẻ để xem đầy đủ thông tin, ảnh &amp; link tải ngay tại web:</div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      ${state.f95NewsSearchResults.map((art) => `
+                        <article class="tiem-card overflow-hidden flex flex-col group relative border border-rose-500/25">
+                          <div data-open-live-news="${escapeHtml(art.id)}" class="aspect-video bg-surface-2 relative overflow-hidden block cursor-pointer">
+                            ${art.cover ? `<img src="${toFastSrc(art.cover)}" alt="${escapeHtml(art.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="imgFallbackToProxy(this)" class="card-img w-full h-full object-cover" />` : `<div class="w-full h-full media-slot-empty flex items-center justify-center text-muted text-xs">F95Zone</div>`}
+                            <div class="absolute top-2 left-2 flex flex-wrap items-center gap-1">
+                              <span class="px-2 py-0.5 rounded bg-rose-600/90 text-[10px] font-extrabold text-white">F95Zone</span>
+                              ${art.engine ? `<span class="px-2 py-0.5 rounded bg-sky-600/90 text-[10px] font-extrabold text-white">${escapeHtml(art.engine)}</span>` : ''}
+                              ${f95StatusBadgeHtml(art.f95Status)}
+                            </div>
+                            ${art.badge ? `<span class="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/80 border border-white/15 text-[10px] font-bold text-amber-300">${escapeHtml(art.badge)}</span>` : ''}
+                          </div>
+                          <div class="p-3.5 flex flex-col flex-1 justify-between gap-2.5">
+                            <div class="space-y-1 cursor-pointer" data-open-live-news="${escapeHtml(art.id)}">
+                              <div class="text-[11px] text-violet-300 font-semibold">${escapeHtml(art.date || 'F95Zone Live')}</div>
+                              <h3 class="text-sm font-extrabold text-white line-clamp-2 group-hover:text-amber-300 transition-colors">${escapeHtml(art.title)}</h3>
+                              <p class="text-[11.5px] text-slate-300/80 line-clamp-2 leading-relaxed">${escapeHtml(art.excerpt || '')}</p>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#1e232e]">
+                              <div class="flex items-center gap-2">
+                                <button type="button" data-open-live-news="${escapeHtml(art.id)}" class="text-xs font-extrabold text-amber-300 hover:text-amber-200 inline-flex items-center gap-1"><span>Đọc &amp; Tải</span><i data-lucide="arrow-right" class="w-3 h-3"></i></button>
+                                ${art.url ? `<a href="${escapeHtml(art.url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.04] hover:bg-sky-500/20 border border-subtle text-[10.5px] font-bold text-sky-300 transition"><span>Nguồn${art.version ? ` (${escapeHtml(art.version)})` : ''}</span><i data-lucide="external-link" class="w-3 h-3"></i></a>` : ''}
+                              </div>
+                              <button type="button" data-quick-vote-title="${escapeHtml(art.gameTitle || art.title)}" data-quick-vote-nsfw="1" data-quick-vote-url="${escapeHtml(art.url || '')}" data-quick-vote-src="F95Zone Live" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[10.5px] font-extrabold transition">+ Vote</button>
+                            </div>
+                          </div>
+                        </article>
+                      `).join('')}
+                    </div>
+                  </div>
+                ` : `<div class="py-5 text-center text-xs text-slate-400">Không tìm thấy game nào khớp "${escapeHtml(state.f95NewsSearchQuery)}" trên F95Zone — bạn có thể thử từ khóa ngắn hơn hoặc dán thẳng link thread F95Zone!</div>`}
+              ` : ''}
+            </div>
+          ` : ''}
+
           ${is18 && activeCat === 'all' && trending18Items.length ? `
             <div class="bg-surface border border-rose-500/30 rounded-2xl p-4 sm:p-5 space-y-3.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -7291,6 +7403,10 @@
         return;
       }
 
+      if (e.target.closest('#clearF95NewsSearchBtn')) {
+        runF95NewsSearch('');
+        return;
+      }
       if (e.target.closest('[data-reset-lib-engines]')) {
         state.browseEngines = [];
         render();
@@ -8765,6 +8881,12 @@
     });
 
     document.addEventListener('submit', (e) => {
+      if (e.target && e.target.id === 'f95NewsSearchForm') {
+        e.preventDefault();
+        const inp = document.getElementById('f95NewsSearchInput');
+        runF95NewsSearch(inp ? inp.value : '');
+        return;
+      }
       if (e.target && e.target.id === 'addChangelogForm' && !IS_LOCKED_PUBLIC) {
         e.preventDefault();
         const fm = e.target;
