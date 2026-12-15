@@ -869,13 +869,13 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="text-xs font-extrabold text-indigo-300 flex items-center gap-1.5">
               <span>📋</span>
-              <span>Cập nhật phiên bản chuẩn theo Changelog (F95Zone &amp; Game Thường Steam)</span>
+              <span>Cập nhật phiên bản chuẩn theo Changelog (F95Zone · DLsite · RyuuGames · Steam)</span>
             </div>
             <button type="button" id="fetchEditorChangelogBtn" class="px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/50 text-[11px] font-extrabold text-indigo-100 inline-flex items-center gap-1.5 transition">
               <span>🔄 Lấy các phiên bản từ Changelog</span>
             </button>
           </div>
-          <p class="text-[11px] text-slate-400">Tự động đọc danh sách phiên bản từ Changelog trên F95Zone (18+) hoặc Patch Notes trên Steam (Game thường) — bấm chọn 1 phiên bản để tự điền Phiên bản, Ngày cập nhật &amp; Ghi chú.</p>
+          <p class="text-[11px] text-slate-400">Tự động đọc danh sách phiên bản từ F95Zone, DLsite (mã RJ/BJ/VJ), RyuuGames hoặc Patch Notes trên Steam — bấm chọn 1 phiên bản để tự điền Phiên bản, Ngày cập nhật &amp; Ghi chú.</p>
           <div id="editChangelogVersionsList" class="flex flex-wrap gap-1.5"></div>
           <label class="inline-flex items-center gap-2 text-[11px] text-emerald-300 font-semibold cursor-pointer pt-0.5">
             <input id="editAppendChangelogCb" type="checkbox" class="accent-emerald-500" />
@@ -8247,9 +8247,24 @@
         const box = document.getElementById('editChangelogVersionsList');
         const steamUrl = (document.getElementById('editSteamUrl') ? document.getElementById('editSteamUrl').value : '').trim();
         const gTitle = (document.getElementById('editTitle') ? document.getElementById('editTitle').value : '').trim();
+        const ratingLbl = (document.getElementById('editRatingLabel') ? document.getElementById('editRatingLabel').value : '').trim();
+        const platSpec = (document.getElementById('editPlatformSpec') ? document.getElementById('editPlatformSpec').value : '').trim();
+        const verVal = (document.getElementById('editVersion') ? document.getElementById('editVersion').value : '').trim();
         const isNsfwEd = !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked);
-        const f95DevHit = Array.isArray(window._editorDevLinks) ? window._editorDevLinks.find((d) => d && d.url && /f95zone\.to\/threads\//i.test(d.url)) : null;
+        const devLinks = Array.isArray(window._editorDevLinks) ? window._editorDevLinks : [];
+        const f95DevHit = devLinks.find((d) => d && d.url && /f95zone\.to\/threads\//i.test(d.url));
+        const ryuuDevHit = devLinks.find((d) => d && d.url && /ryuugames\.com\//i.test(d.url));
+        const dlsiteDevHit = devLinks.find((d) => d && d.url && /dlsite\.com\//i.test(d.url));
+
         const f95Url = /f95zone\.to\/threads\//i.test(steamUrl) ? steamUrl : (f95DevHit ? f95DevHit.url : '');
+        const ryuuUrl = /ryuugames\.com\//i.test(steamUrl) ? steamUrl : (ryuuDevHit ? ryuuDevHit.url : '');
+        const dlsiteUrl = /dlsite\.com\//i.test(steamUrl) ? steamUrl : (dlsiteDevHit ? dlsiteDevHit.url : '');
+        const codePool = [steamUrl, ratingLbl, gTitle, verVal, platSpec, ...devLinks.map((d) => (d && d.url) || '')].join(' ');
+        const rjM = codePool.match(/\b((?:RJ|BJ|VJ)\d{5,8})\b/i);
+        const dlsiteCode = rjM ? rjM[1].toUpperCase() : '';
+        const isDlsiteHint = !!(dlsiteUrl || dlsiteCode || /dlsite/i.test(`${ratingLbl} ${platSpec}`));
+        const isRyuuHint = !!(ryuuUrl || /ryuugames/i.test(`${ratingLbl} ${platSpec}`));
+
         if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳ Đang đọc Changelog...</span>'; }
         if (box) box.innerHTML = '<span class="text-[11px] text-indigo-200">Đang quét danh sách phiên bản từ nguồn gốc...</span>';
         (async () => {
@@ -8258,10 +8273,34 @@
             let srcLabel = '';
             if (f95Url) {
               srcLabel = 'F95Zone';
-              const r = await fetch(`/api/game-news?detail=1&_v=6&url=${encodeURIComponent(f95Url)}&_v=5`);
+              const r = await fetch(`/api/game-news?detail=1&_v=6&url=${encodeURIComponent(f95Url)}`);
               if (r && r.ok) {
                 const d = await r.json();
                 versions = Array.isArray(d.f95ChangelogVersions) ? d.f95ChangelogVersions : [];
+              }
+            } else if (isRyuuHint) {
+              srcLabel = 'RyuuGames';
+              const qs = new URLSearchParams({ changelog: '1', source: 'ryuugames' });
+              if (ryuuUrl) qs.set('url', ryuuUrl);
+              if (dlsiteCode) qs.set('code', dlsiteCode);
+              if (gTitle) qs.set('title', gTitle);
+              const r = await fetch(`/api/game-news?${qs.toString()}`);
+              if (r && r.ok) {
+                const d = await r.json();
+                if (d && d.source) srcLabel = d.source;
+                versions = Array.isArray(d.versions) ? d.versions : [];
+              }
+            } else if (isDlsiteHint) {
+              srcLabel = dlsiteCode ? `DLsite (${dlsiteCode})` : 'DLsite';
+              const qs = new URLSearchParams({ changelog: '1', source: 'dlsite' });
+              if (dlsiteCode) qs.set('code', dlsiteCode);
+              if (dlsiteUrl) qs.set('url', dlsiteUrl);
+              if (gTitle) qs.set('title', gTitle);
+              const r = await fetch(`/api/game-news?${qs.toString()}`);
+              if (r && r.ok) {
+                const d = await r.json();
+                if (d && d.source) srcLabel = d.code ? `${d.source} (${d.code})` : d.source;
+                versions = Array.isArray(d.versions) ? d.versions : [];
               }
             } else {
               srcLabel = 'Steam';
@@ -8271,13 +8310,17 @@
               const r = await fetch(`/api/game-news?${qs.toString()}`);
               if (r && r.ok) {
                 const d = await r.json();
+                if (d && d.source) srcLabel = d.source;
                 versions = Array.isArray(d.versions) ? d.versions : [];
               }
             }
             window._editorChangelogPool = versions;
             if (!box) return;
             if (!versions.length) {
-              box.innerHTML = `<span class="text-[11px] text-amber-300">Chưa tìm thấy danh sách Changelog trên ${srcLabel}${isNsfwEd && !f95Url ? ' (hãy dán link thread F95Zone vào ô Link trang gốc trước nhé)' : ''}.</span>`;
+              const hint = isNsfwEd && !f95Url && !isDlsiteHint && !isRyuuHint
+                ? ' (hãy dán link F95Zone, DLsite, RyuuGames hoặc mã RJ/BJ/VJ vào ô Link trang gốc nhé)'
+                : '';
+              box.innerHTML = `<span class="text-[11px] text-amber-300">Chưa tìm thấy danh sách Changelog trên ${escapeHtml(srcLabel)}${hint}.</span>`;
             } else {
               box.innerHTML = `<div class="w-full text-[10.5px] font-bold text-emerald-300 mb-0.5">✓ Tìm thấy ${versions.length} phiên bản chuẩn từ ${srcLabel} (bấm chọn để điền):</div>`
                 + versions.map((v, i) => `

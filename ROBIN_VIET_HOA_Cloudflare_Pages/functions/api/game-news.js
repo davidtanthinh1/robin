@@ -1612,6 +1612,439 @@ async function handleNewsLiveSearch(url, env) {
   });
 }
 
+
+// =============================================================================
+// CHANGELOG EXTRACTORS: DLSITE (RJ/BJ/VJ) & RYUUGAMES
+// =============================================================================
+function fmtChangelogDate(raw) {
+  if (!raw) return '';
+  const s = String(raw).trim();
+  if (!s) return '';
+  let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return `${String(m[1]).padStart(2, '0')}/${String(m[2]).padStart(2, '0')}/${m[3]}`;
+  m = s.match(/(\d{4})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})日?/);
+  if (m) return `${String(m[3]).padStart(2, '0')}/${String(m[2]).padStart(2, '0')}/${m[1]}`;
+  const d = new Date(s);
+  if (!isNaN(d.getTime())) {
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  }
+  return '';
+}
+
+function htmlToCleanLines(html) {
+  return decodeEntities(
+    String(html || '')
+      .replace(/<script[\s\S]*?<\/script>/gi, '\n')
+      .replace(/<style[\s\S]*?<\/style>/gi, '\n')
+      .replace(/<(?:br|\/p|\/div|\/li|\/tr|\/h[1-6]|\/dd|\/dt)\b[^>]*>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+  )
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+}
+
+function normalizeVerKey(v) {
+  return String(v || '')
+    .toLowerCase()
+    .replace(/^(?:version|ver\.?|v|update|patch|build|rev\.?)\s*/i, '')
+    .replace(/\s+/g, '')
+    .trim();
+}
+
+function extractVersionsFromLines(lines, fallbackUrl = '', maxItems = 15) {
+  const out = [];
+  const seen = new Set();
+  const STOP_RE = /^(?:LINK\s*DOWNLOAD|DOWNLOAD\s*LINK|DIRECT\s*LINK|SERVER\s*\d+|PASSWORD\b|SYSTEM\s*REQUIREMENTS|SCREENSHOTS?|COMMENTS?|RELATED\s*POSTS?|TAGS?\s*:)/i;
+  const DATE_INLINE_RE = /(\d{4}[\/\-\.年]\d{1,2}[\/\-\.月]\d{1,2}日?|\d{1,2}\/\d{1,2}\/\d{4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4})/i;
+  const VER_LINE_RE = /(?:^|[\s\[\(【「\-•*·:])((?:ver\.?\s*\d+(?:\.\d+){1,3}[a-z0-9\-]*|version\s*\d+(?:\.\d+){1,3}[a-z0-9\-]*|v\d+(?:\.\d+){1,3}[a-z0-9\-]*|update\s*v?\d+(?:\.\d+){0,3}[a-z]?|patch\s*v?\d+(?:\.\d+){0,3}[a-z]?|build\s*#?\d+(?:\.\d+)*|rev\.?\s*\d+(?:\.\d+)*))(?=$|[\s\]\)】」:,;\-–—/])/i;
+
+  let current = null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line || line.length > 260) continue;
+    if (STOP_RE.test(line)) {
+      current = null;
+      continue;
+    }
+
+    const vm = line.match(VER_LINE_RE);
+    const dm = line.match(DATE_INLINE_RE);
+    const looksLikeHeader = vm && (
+      line.length <= 120
+      || /^[\[\(【「\-•*·]?\s*(?:ver|version|v\d|update|patch|build|rev|\d{4}[\/\-\.年])/i.test(line)
+    );
+
+    if (looksLikeHeader) {
+      let verLabel = vm[1].replace(/\s+/g, ' ').trim();
+      if (/^ver\.?\s*\d/i.test(verLabel)) verLabel = 'v' + verLabel.replace(/^ver\.?\s*/i, '');
+      else if (/^version\s*\d/i.test(verLabel)) verLabel = 'v' + verLabel.replace(/^version\s*/i, '');
+      const key = normalizeVerKey(verLabel) || verLabel.toLowerCase();
+      const dateStr = dm ? fmtChangelogDate(dm[1]) : '';
+      const cleanTitle = line
+        .replace(DATE_INLINE_RE, '')
+        .replace(/[\(\[【「]\s*[\)\]】」]/g, '')
+        .replace(/^[\[\(【「\-•*·:\s]+|[\(\[【「\]\)】」:\s\-–—]+$/g, '')
+        .trim();
+
+      if (!seen.has(key)) {
+        seen.add(key);
+        current = {
+          version: verLabel,
+          title: (cleanTitle && cleanTitle.toLowerCase() !== verLabel.toLowerCase()) ? cleanTitle.slice(0, 120) : verLabel,
+          date: dateStr,
+          notes: [],
+          url: fallbackUrl
+        };
+        out.push(current);
+        if (out.length >= maxItems) break;
+      } else {
+        current = out.find((x) => (normalizeVerKey(x.version) || x.version.toLowerCase()) === key) || null;
+        if (current && !current.date && dateStr) current.date = dateStr;
+      }
+      continue;
+    }
+
+    if (current && current.notes.length < 6) {
+      if (!current.date && dm && line.length <= 40) {
+        current.date = fmtChangelogDate(dm[1]);
+        continue;
+      }
+      const cleanedNote = line.replace(/^[\-•*·・\s]+/, '').trim();
+      if (cleanedNote.length >= 3 && cleanedNote.length <= 220 && !current.notes.includes(cleanedNote)) {
+        current.notes.push(cleanedNote);
+      }
+    }
+  }
+  return out;
+}
+
+async function fetchDlsiteChangelog(rawCode, rawUrl, qTitle) {
+  let code = '';
+  const codeCandidates = [rawCode, rawUrl, qTitle];
+  for (const c of codeCandidates) {
+    const m = String(c || '').match(/\b((?:RJ|BJ|VJ)\d{5,8})\b/i);
+    if (m) { code = m[1].toUpperCase(); break; }
+  }
+
+  if (!code && qTitle) {
+    try {
+      const sr = await fetchWithTimeout(
+        `https://www.dlsite.com/suggest/?term=${encodeURIComponent(qTitle)}&site=adult-jp&time=${Date.now()}`,
+        { headers: { 'User-Agent': UA, Accept: 'application/json' } },
+        5000
+      );
+      if (sr && sr.ok) {
+        const sd = await sr.json();
+        const workList = (sd && Array.isArray(sd.work)) ? sd.work : [];
+        if (workList[0] && workList[0].workno) {
+          code = String(workList[0].workno).toUpperCase();
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (!code) {
+    return { source: 'DLsite', code: '', url: rawUrl || '', versions: [] };
+  }
+
+  let site = code.startsWith('VJ') ? 'pro' : (code.startsWith('BJ') ? 'books' : 'maniax');
+  const siteMatch = String(rawUrl || '').match(/dlsite\.com\/(maniax|pro|books|home|girls|bl|ai)\//i);
+  if (siteMatch) site = siteMatch[1].toLowerCase();
+
+  const pageUrl = `https://www.dlsite.com/${site}/work/=/product_id/${code}.html`;
+  const apiUrl = `https://www.dlsite.com/${site}/api/=/product.json?workno=${code}&locale=en_US`;
+
+  const [prodRes, htmlRes] = await Promise.all([
+    fetchWithTimeout(apiUrl, { headers: { 'User-Agent': UA, Accept: 'application/json', Cookie: 'adultchecked=1; locale=en-us' } }, 6500).catch(() => null),
+    fetchWithTimeout(pageUrl, { headers: { 'User-Agent': UA, Accept: 'text/html', Cookie: 'adultchecked=1; locale=en-us' } }, 6500).catch(() => null)
+  ]);
+
+  let prod = null;
+  if (prodRes && prodRes.ok) {
+    try {
+      const pj = await prodRes.json();
+      prod = Array.isArray(pj) ? pj[0] : pj;
+    } catch (_) {}
+  }
+  if (!prod && site !== 'maniax') {
+    try {
+      const fr = await fetchWithTimeout(
+        `https://www.dlsite.com/maniax/api/=/product.json?workno=${code}&locale=en_US`,
+        { headers: { 'User-Agent': UA, Accept: 'application/json', Cookie: 'adultchecked=1; locale=en-us' } },
+        5000
+      );
+      if (fr && fr.ok) {
+        const fj = await fr.json();
+        prod = Array.isArray(fj) ? fj[0] : fj;
+      }
+    } catch (_) {}
+  }
+
+  let html = '';
+  if (htmlRes && htmlRes.ok) {
+    try { html = await htmlRes.text(); } catch (_) {}
+  }
+
+  const versions = [];
+  const seen = new Set();
+  const pushVer = (item) => {
+    if (!item || !item.version) return;
+    const key = normalizeVerKey(item.version) || item.version.toLowerCase();
+    if (seen.has(key)) {
+      const ex = versions.find((x) => (normalizeVerKey(x.version) || x.version.toLowerCase()) === key);
+      if (ex) {
+        if (!ex.date && item.date) ex.date = item.date;
+        if (Array.isArray(item.notes) && item.notes.length && (!ex.notes || !ex.notes.length)) ex.notes = item.notes;
+      }
+      return;
+    }
+    seen.add(key);
+    versions.push({
+      version: item.version,
+      title: item.title || item.version,
+      date: item.date || '',
+      notes: Array.isArray(item.notes) ? item.notes.slice(0, 6) : [],
+      url: item.url || pageUrl
+    });
+  };
+
+  if (html) {
+    const updateBlocks = [];
+    const blockPatterns = [
+      /<(?:div|section|dl|table)[^>]+(?:class|id)=["'][^"']*(?:ver_up|update_info|work_update|version_history|changelog)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|section|dl|table)>/gi,
+      /(?:更新履歴|アップデート履歴|修正履歴|バージョン履歴|Update\s*History|Version\s*History|Changelog)[\s\S]{0,3500}/gi
+    ];
+    for (const pat of blockPatterns) {
+      let m;
+      while ((m = pat.exec(html)) !== null) {
+        updateBlocks.push(m[1] || m[0]);
+      }
+    }
+    for (const blk of updateBlocks) {
+      const parsed = extractVersionsFromLines(htmlToCleanLines(blk), pageUrl, 15);
+      for (const p of parsed) pushVer(p);
+    }
+  }
+
+  const workName = prod ? decodeEntities(String(prod.work_name || prod.title || '')) : '';
+  const updateDate = prod ? fmtChangelogDate(prod.update_date || '') : '';
+  const registDate = prod ? fmtChangelogDate(prod.regist_date || '') : '';
+
+  if (prod) {
+    const jsonTexts = [prod.update_info, prod.intro_s, prod.intro]
+      .filter((x) => typeof x === 'string' && x.trim())
+      .join('\n');
+    if (jsonTexts) {
+      const parsedJson = extractVersionsFromLines(htmlToCleanLines(jsonTexts), pageUrl, 12);
+      for (const p of parsedJson) pushVer(p);
+    }
+    if (Array.isArray(prod.contents)) {
+      for (const c of prod.contents) {
+        const fn = String((c && (c.file_name || c.name)) || '');
+        const fm = fn.match(/(?:ver\.?\s*|v)(\d+(?:\.\d+){1,3}[a-z]?)/i);
+        if (fm) {
+          pushVer({
+            version: `v${fm[1]}`,
+            title: `${code} — Gói file ${fn.slice(0, 60)}`,
+            date: updateDate || registDate,
+            notes: [`Tệp gốc DLsite: ${fn}`],
+            url: pageUrl
+          });
+        }
+      }
+    }
+  }
+
+  const titleVerM = workName.match(/(?:ver\.?\s*|version\s*|v)(\d+(?:\.\d+){1,3}[a-z]?)/i);
+  if (titleVerM) {
+    pushVer({
+      version: `v${titleVerM[1]}`,
+      title: `${code} — Bản hiện tại trên DLsite`,
+      date: updateDate || registDate,
+      notes: workName ? [workName] : [],
+      url: pageUrl
+    });
+  }
+
+  if (updateDate && updateDate !== registDate && !versions.some((v) => v.date === updateDate)) {
+    pushVer({
+      version: titleVerM ? `v${titleVerM[1]}` : 'Bản cập nhật mới nhất',
+      title: `${code} — Cập nhật mới nhất trên DLsite`,
+      date: updateDate,
+      notes: workName ? [workName] : [`Cập nhật gần nhất ngày ${updateDate}`],
+      url: pageUrl
+    });
+  }
+  if (registDate && (!versions.length || (versions.length < 15 && !versions.some((v) => v.date === registDate)))) {
+    pushVer({
+      version: 'v1.0 (Phát hành gốc)',
+      title: `${code} — Bản phát hành đầu tiên trên DLsite`,
+      date: registDate,
+      notes: workName ? [workName] : [`Phát hành lần đầu ngày ${registDate}`],
+      url: pageUrl
+    });
+  }
+
+  if (!versions.length && html) {
+    const htmlDateM = html.match(/(?:Release\s*date|Update\s*date|販売日|更新日)[\s\S]{0,200}?(\d{4}[\/\-年]\d{1,2}[\/\-月]\d{1,2}日?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4})/i);
+    const dStr = htmlDateM ? fmtChangelogDate(htmlDateM[1]) : '';
+    if (dStr) {
+      pushVer({
+        version: 'v1.0 (DLsite)',
+        title: `${code} — Thông tin phát hành trên DLsite`,
+        date: dStr,
+        notes: [`Trang gốc DLsite ${code}`],
+        url: pageUrl
+      });
+    }
+  }
+
+  return { source: 'DLsite', code, url: pageUrl, versions: versions.slice(0, 15) };
+}
+
+async function fetchRyuuGamesChangelog(rawUrl, qTitle, rawCode = '') {
+  let postUrl = /ryuugames\.com\//i.test(String(rawUrl || '')) ? String(rawUrl).trim() : '';
+  let posts = [];
+
+  try {
+    let apiUrl = '';
+    if (postUrl) {
+      const u = new URL(postUrl);
+      const slug = u.pathname.replace(/^\/+|\/+$/g, '').split('/').pop() || '';
+      if (slug) {
+        apiUrl = `https://www.ryuugames.com/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&per_page=3`;
+      }
+    } else if (qTitle) {
+      apiUrl = `https://www.ryuugames.com/wp-json/wp/v2/posts?search=${encodeURIComponent(qTitle)}&per_page=8`;
+    }
+    if (apiUrl) {
+      const r = await fetchWithTimeout(apiUrl, { headers: { 'User-Agent': UA, Accept: 'application/json' } }, 6500);
+      if (r && r.ok) {
+        const d = await r.json();
+        if (Array.isArray(d)) posts = d;
+      }
+    }
+  } catch (_) {}
+
+  let htmlContent = '';
+  let postTitle = '';
+  let postModified = '';
+  let postDate = '';
+
+  if (posts.length > 0) {
+    const p0 = posts[0];
+    postUrl = p0.link || postUrl;
+    postTitle = stripHtml((p0.title && p0.title.rendered) || '');
+    htmlContent = String((p0.content && p0.content.rendered) || '');
+    postModified = fmtChangelogDate(p0.modified || '');
+    postDate = fmtChangelogDate(p0.date || '');
+  } else if (postUrl) {
+    try {
+      const hr = await fetchWithTimeout(postUrl, { headers: { 'User-Agent': UA, Accept: 'text/html' } }, 6500);
+      if (hr && hr.ok) {
+        const pageHtml = await hr.text();
+        const tm = pageHtml.match(/<h1[^>]*class=["'][^"']*entry-title[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i)
+          || pageHtml.match(/<title>([\s\S]*?)<\/title>/i);
+        if (tm) postTitle = stripHtml(tm[1]).replace(/\s*[-–|]\s*Ryuugames.*$/i, '').trim();
+        const bm = pageHtml.match(/<div[^>]*class=["'][^"']*(?:td-post-content|entry-content)[^"']*["'][^>]*>([\s\S]*?)<div[^>]*class=["'][^"']*(?:td-post-source-tags|sharedaddy|comments-area)/i)
+          || pageHtml.match(/<article[^>]*>([\s\S]*?)<\/article>/i);
+        htmlContent = bm ? bm[1] : pageHtml;
+        const dm = pageHtml.match(/article:(?:modified|published)_time["'][^>]+content=["']([^"']+)["']/i);
+        if (dm) postModified = fmtChangelogDate(dm[1]);
+      }
+    } catch (_) {}
+  }
+
+  const versions = [];
+  const seen = new Set();
+  const pushVer = (item) => {
+    if (!item || !item.version) return;
+    const key = normalizeVerKey(item.version) || item.version.toLowerCase();
+    if (seen.has(key)) {
+      const ex = versions.find((x) => (normalizeVerKey(x.version) || x.version.toLowerCase()) === key);
+      if (ex && !ex.date && item.date) ex.date = item.date;
+      return;
+    }
+    seen.add(key);
+    versions.push({
+      version: item.version,
+      title: item.title || item.version,
+      date: item.date || '',
+      notes: Array.isArray(item.notes) ? item.notes.slice(0, 6) : [],
+      url: item.url || postUrl
+    });
+  };
+
+  const cleanLines = htmlToCleanLines(htmlContent);
+  const fullText = cleanLines.join('\n');
+
+  let metaReleaseDate = '';
+  const relM = fullText.match(/Released\s*date\s*:\s*([^\n\r|]{4,30})/i);
+  if (relM) metaReleaseDate = fmtChangelogDate(relM[1]);
+
+  const chIdx = cleanLines.findIndex((l) => /^(?:changelog|change\s*log|update\s*(?:log|history|notes?)|what['’]?s\s*new|version\s*history|patch\s*notes?)\b/i.test(l));
+  if (chIdx >= 0) {
+    const chLines = cleanLines.slice(chIdx + 1, chIdx + 80);
+    for (const v of extractVersionsFromLines(chLines, postUrl, 12)) pushVer(v);
+  }
+  for (const v of extractVersionsFromLines(cleanLines, postUrl, 12)) pushVer(v);
+
+  const titleSrc = postTitle || qTitle || '';
+  const titleVerM = titleSrc.match(/(?:\b(?:ver\.?\s*|version\s*|v)(\d+(?:\.\d+){1,3}[a-z0-9\-]*)|\b(Final|Complete|Remastered|Uncensored)\b)/i);
+  if (titleVerM) {
+    const vLabel = titleVerM[1] ? `v${titleVerM[1]}` : titleVerM[2];
+    pushVer({
+      version: vLabel,
+      title: postTitle || `${vLabel} — RyuuGames`,
+      date: postModified || postDate || metaReleaseDate,
+      notes: [postTitle || 'Bài đăng trên RyuuGames'],
+      url: postUrl
+    });
+  } else if (postTitle && !versions.length) {
+    pushVer({
+      version: 'Bản mới nhất (RyuuGames)',
+      title: postTitle,
+      date: postModified || postDate || metaReleaseDate,
+      notes: [postTitle],
+      url: postUrl
+    });
+  }
+
+  if (posts.length > 1) {
+    for (let i = 1; i < posts.length; i++) {
+      const pi = posts[i];
+      const pt = stripHtml((pi.title && pi.title.rendered) || '');
+      const vm = pt.match(/\b(?:ver\.?\s*|version\s*|v)(\d+(?:\.\d+){1,3}[a-z0-9\-]*)/i);
+      if (vm) {
+        pushVer({
+          version: `v${vm[1]}`,
+          title: pt,
+          date: fmtChangelogDate(pi.modified || pi.date || ''),
+          notes: [pt],
+          url: pi.link || postUrl
+        });
+      }
+    }
+  }
+
+  const rjMatch = (rawCode || `${postTitle} ${fullText}`).match(/\b((?:RJ|BJ|VJ)\d{5,8})\b/i);
+  if (rjMatch && versions.length <= 2) {
+    try {
+      const dlData = await fetchDlsiteChangelog(rjMatch[1].toUpperCase(), '', '');
+      if (dlData && Array.isArray(dlData.versions)) {
+        for (const dv of dlData.versions) pushVer(dv);
+      }
+    } catch (_) {}
+  }
+
+  return {
+    source: 'RyuuGames',
+    url: postUrl,
+    versions: versions.slice(0, 15)
+  };
+}
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const bypassCache = url.searchParams.has('t');
@@ -1632,6 +2065,27 @@ export async function onRequestGet({ request, env }) {
     let appId = String(url.searchParams.get('appid') || '').trim();
     const qTitle = String(url.searchParams.get('title') || '').trim();
     const rawUrl = String(url.searchParams.get('url') || '').trim();
+    const rawCode = String(url.searchParams.get('code') || '').trim();
+    const reqSource = String(url.searchParams.get('source') || '').trim().toLowerCase();
+
+    // 1. RyuuGames Changelog
+    if (reqSource === 'ryuugames' || /ryuugames\.com\//i.test(rawUrl)) {
+      const ryuuRes = await fetchRyuuGamesChangelog(rawUrl, qTitle, rawCode);
+      return Response.json(ryuuRes, {
+        headers: { 'Cache-Control': ryuuRes.versions.length ? 'public, max-age=300' : 'no-store' }
+      });
+    }
+
+    // 2. DLsite (RJ / BJ / VJ) Changelog
+    const hasDlsiteCode = /\b(?:RJ|BJ|VJ)\d{5,8}\b/i.test(`${rawCode} ${rawUrl} ${qTitle}`);
+    if (reqSource === 'dlsite' || /dlsite\.com\//i.test(rawUrl) || hasDlsiteCode) {
+      const dlRes = await fetchDlsiteChangelog(rawCode, rawUrl, qTitle);
+      return Response.json(dlRes, {
+        headers: { 'Cache-Control': dlRes.versions.length ? 'public, max-age=300' : 'no-store' }
+      });
+    }
+
+    // 3. Steam Patch Notes (Game thuong / Steam)
     if (!appId && rawUrl) {
       const m = rawUrl.match(/store\.steampowered\.com\/app\/(\d+)/i);
       if (m) appId = m[1];
