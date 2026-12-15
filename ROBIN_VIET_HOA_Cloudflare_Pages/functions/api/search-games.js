@@ -386,35 +386,65 @@ export async function onRequestGet({ request, env }) {
         }
 
         const f95Rows = f95Only ? 30 : 12;
-        const sortModes = f95Only ? ['date', 'likes'] : ['likes'];
+        const f95Stop = new Set(['the','a','an','of','in','on','at','to','is','my','and','or','for','with','by','from','as','it','be','are','was','its']);
+        const qWords = q.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+        const sigWords = qWords.filter((w) => w.length >= 3 && !f95Stop.has(w));
+        const f95QueryCandidates = [q];
+        const cleanKw = sigWords.join(' ').trim();
+        if (cleanKw && cleanKw.toLowerCase() !== q.toLowerCase()) f95QueryCandidates.push(cleanKw);
+        if (sigWords.length >= 2) {
+          const longestWord = [...sigWords].sort((a, b) => b.length - a.length)[0];
+          if (longestWord && !f95QueryCandidates.includes(longestWord)) f95QueryCandidates.push(longestWord);
+        }
+
         const seenThreadIds = new Set(f95Items.map((x) => String(x.storeUrl || '')));
         const rows = [];
-        for (const sm of sortModes) {
-          try {
-            const r = await fetch(
-              `https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&search=${encodeURIComponent(q)}&page=1&rows=${f95Rows}&sort=${sm}`,
-              { headers: f95Headers }
-            );
-            f95Diag.httpStatus = r.status;
-            if (!r.ok) {
-              f95Diag.status = r.status === 403 ? 'blocked' : 'http_error';
-              continue;
-            }
-            const d = await r.json().catch(() => null);
-            if (d && d.status === 'error') {
-              f95Diag.status = 'auth_error';
-              f95Diag.message = String(d.msg || 'F95Zone yêu cầu đăng nhập (F95_COOKIE)');
-              continue;
-            }
-            const list = (d && d.msg && Array.isArray(d.msg.data)) ? d.msg.data : [];
-            for (const item of list) {
-              const tid = String(item && item.thread_id ? `https://f95zone.to/threads/${item.thread_id}/` : '');
-              if (tid && seenThreadIds.has(tid)) continue;
-              if (tid) seenThreadIds.add(tid);
-              rows.push(item);
-            }
-            if (rows.length >= f95Rows) break;
-          } catch (_) {}
+        const fetchF95Page = async (searchStr, sortMode, limitRows) => {
+          const r = await fetch(
+            `https://f95zone.to/sam/latest_alpha/latest_data.php?cmd=list&cat=games&search=${encodeURIComponent(searchStr)}&page=1&rows=${limitRows}&sort=${sortMode}`,
+            { headers: f95Headers }
+          );
+          f95Diag.httpStatus = r.status;
+          if (!r.ok) {
+            f95Diag.status = r.status === 403 ? 'blocked' : 'http_error';
+            return [];
+          }
+          const d = await r.json().catch(() => null);
+          if (!d) {
+            f95Diag.status = 'non_json';
+            return [];
+          }
+          if (d.status === 'error') {
+            f95Diag.status = 'auth_error';
+            f95Diag.message = String(d.msg || 'F95Zone yêu cầu đăng nhập (F95_COOKIE)');
+            return [];
+          }
+          return (d.msg && Array.isArray(d.msg.data)) ? d.msg.data : [];
+        };
+
+        for (let ci = 0; ci < f95QueryCandidates.length; ci++) {
+          const candQ = f95QueryCandidates[ci];
+          const isFallback = ci > 0;
+          const sortModes = (f95Only || isFallback) ? ['likes', 'date'] : ['likes'];
+          let foundForCand = 0;
+          for (const sm of sortModes) {
+            try {
+              const list = await fetchF95Page(candQ, sm, isFallback ? 40 : f95Rows);
+              for (const item of list) {
+                if (!item || !item.title) continue;
+                if (isFallback && sigWords.length >= 2) {
+                  const tLow = `${item.title} ${item.creator || ''}`.toLowerCase();
+                  if (!sigWords.every((w) => tLow.includes(w))) continue;
+                }
+                const tid = String(item.thread_id ? `https://f95zone.to/threads/${item.thread_id}/` : '');
+                if (tid && seenThreadIds.has(tid)) continue;
+                if (tid) seenThreadIds.add(tid);
+                rows.push(item);
+                foundForCand++;
+              }
+            } catch (_) {}
+          }
+          if (foundForCand > 0 || rows.length >= f95Rows) break;
         }
         // Fallback: neu dan link thread ma F95Zone chan fetch/cookie -> van tra ve card tu URL de chon nhanh
         if (f95ThreadId && f95Items.length === 0 && rows.length === 0) {
