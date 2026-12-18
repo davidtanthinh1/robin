@@ -461,6 +461,9 @@
           <button id="openUiCustomizerBtn" type="button" class="px-3 py-1.5 rounded-lg bg-surface border border-strong text-white font-semibold flex items-center gap-1.5 hover:bg-[#232730]">
             <i data-lucide="sliders" class="w-3.5 h-3.5 text-amber-400"></i> <span>Tùy Biến Giao Diện</span>
           </button>
+          <button id="openAdminBroadcastBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 font-bold flex items-center gap-1.5" title="Gửi thông báo chung tới toàn bộ thành viên (hiện ở Chuông thông báo)">
+            <i data-lucide="megaphone" class="w-3.5 h-3.5 text-rose-300"></i> <span>Thông báo chung</span>
+          </button>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span id="runtimeSyncStatus" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-bold text-emerald-300">☁️ Runtime sẵn sàng</span>
@@ -601,6 +604,84 @@
     </form>
   </div>
 
+
+  <!-- ADMIN BROADCAST MODAL (Thông báo chung toàn trang) -->
+  <div id="adminBroadcastModal" data-admin-only="true" class="fixed inset-0 z-[105] hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-surface border border-rose-500/40 rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-fade">
+      <div class="px-6 py-4 border-b border-subtle flex items-center justify-between gap-2">
+        <h3 class="text-base font-black text-white flex items-center gap-2">
+          <i data-lucide="megaphone" class="w-4 h-4 text-rose-400"></i> Gửi Thông Báo Đến Chung (Toàn Web)
+        </h3>
+        <button id="closeAdminBroadcastBtn" type="button" class="p-1.5 rounded-lg bg-surface-2 text-muted hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-5 text-xs">
+        <form id="adminBroadcastForm" class="space-y-3.5">
+          <div class="space-y-1.5">
+            <label class="block font-bold text-slate-200">Tiêu đề thông báo <span class="text-rose-400">*</span></label>
+            <input id="bcTitleInput" type="text" required maxlength="160" placeholder="VD: Thông báo cập nhật bản Việt hóa mới / Bảo trì máy chủ..."
+              class="w-full bg-surface-2 border border-strong focus:border-rose-400 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="block font-bold text-slate-200">Nội dung thông báo <span class="text-rose-400">*</span></label>
+            <textarea id="bcMessageInput" rows="3" required maxlength="600" placeholder="Nhập nội dung muốn gửi tới chuông thông báo của tất cả khách và thành viên..."
+              class="w-full bg-surface-2 border border-strong focus:border-rose-400 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 resize-y"></textarea>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1.5">
+              <label class="block font-bold text-slate-200">Loại thông báo</label>
+              <select id="bcLevelSelect" class="w-full bg-surface-2 border border-strong rounded-xl px-3 py-2 text-xs text-white">
+                <option value="info">📢 Thông báo chung</option>
+                <option value="event">🎉 Sự kiện / Tin vui</option>
+                <option value="update">🚀 Cập nhật hệ thống / Patch</option>
+                <option value="warning">⚠️ Lưu ý quan trọng</option>
+              </select>
+            </div>
+            <div class="space-y-1.5">
+              <label class="block font-bold text-slate-200">Đối tượng nhận</label>
+              <select id="bcAudienceSelect" class="w-full bg-surface-2 border border-strong rounded-xl px-3 py-2 text-xs text-white">
+                <option value="all">🌐 Tất cả (Cả Game Thường &amp; 18+)</option>
+                <option value="sfw">🎮 Chỉ chế độ Game Thường</option>
+                <option value="nsfw">🔞 Chỉ chế độ 18+</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1.5">
+              <label class="block font-bold text-slate-200">Khi bấm vào sẽ mở mục (tùy chọn)</label>
+              <select id="bcTargetViewSelect" class="w-full bg-surface-2 border border-strong rounded-xl px-3 py-2 text-xs text-white">
+                <option value="">Không chuyển trang (chỉ đọc thông báo)</option>
+                <option value="home">🏠 Trang Chủ</option>
+                <option value="library">🎮 Kho Game</option>
+                <option value="news">📰 Tin Game</option>
+                <option value="vote">🔥 Vote Game</option>
+                <option value="chat">💬 Phòng Chat</option>
+                <option value="donate">☕ Ủng hộ ROBIN</option>
+              </select>
+            </div>
+            <div class="space-y-1.5">
+              <label class="block font-bold text-slate-200">Hoặc dán link cụ thể (tùy chọn)</label>
+              <input id="bcTargetUrlInput" type="text" maxlength="500" placeholder="VD: /game/wandering-sword hoặc https://..."
+                class="w-full bg-surface-2 border border-strong focus:border-rose-400 focus:outline-none rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-500" />
+            </div>
+          </div>
+          <div id="bcFormErr" class="hidden text-xs font-bold text-rose-400"></div>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button id="cancelAdminBroadcastBtn" type="button" class="px-3.5 py-2 rounded-xl bg-surface-2 border border-subtle text-xs font-semibold text-slate-300 hover:text-white">Đóng</button>
+            <button id="submitAdminBroadcastBtn" type="submit" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-extrabold inline-flex items-center gap-1.5">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i> <span>Gửi Thông Báo Chung</span>
+            </button>
+          </div>
+        </form>
+        <div class="pt-4 border-t border-subtle space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Thông báo chung đã gửi gần đây</h4>
+            <span id="bcHistoryCount" class="text-[11px] text-muted">0 thông báo</span>
+          </div>
+          <div id="bcHistoryList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- UI CUSTOMIZER MODAL (Admin only) -->
   <div id="uiCustomizerModal" data-admin-only="true" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
@@ -2777,15 +2858,27 @@
           applyUiTheme();
         }
         _isApplyingCloudData = false;
+        if (typeof resolvePendingRouteAfterSync === 'function') resolvePendingRouteAfterSync();
         updateChrome();
         updateInboxUI();
         render();
         if (isUpdate && IS_LOCKED_PUBLIC) {
-          const newest = (state.siteAnnouncements || []).find((a) => a && Boolean(a.isNsfw) === Boolean(state.nsfwMode));
+          const newest = (state.siteAnnouncements || []).find((a) => {
+            if (!a) return false;
+            if (a.kind === 'admin_broadcast') {
+              const aud = a.audience || (a.isNsfw ? 'nsfw' : 'all');
+              return aud === 'all' || (aud === 'nsfw' ? !!state.nsfwMode : !state.nsfwMode);
+            }
+            return Boolean(a.isNsfw) === Boolean(state.nsfwMode);
+          });
           if (newest && newest.id !== prevTopAnnId) {
-            showToast(newest.kind === 'new_game'
-              ? `🎮 ROBIN vừa đăng game mới: ${newest.title}!`
-              : `🚀 ROBIN vừa cập nhật ${newest.title} (${newest.version})!`);
+            if (newest.kind === 'admin_broadcast') {
+              showToast(`📢 Thông báo từ ROBIN: ${newest.title}`);
+            } else {
+              showToast(newest.kind === 'new_game'
+                ? `🎮 ROBIN vừa đăng game mới: ${newest.title}!`
+                : `🚀 ROBIN vừa cập nhật ${newest.title} (${newest.version})!`);
+            }
           } else {
             showToast('✨ ROBIN vừa cập nhật nội dung mới!');
           }
@@ -3565,9 +3658,31 @@
       const readSet = new Set(getInboxReadIds());
       const out = [];
 
-      // 0. New Game / Version Update announcements from ROBIN (filtered strictly by current SFW / 18+ mode)
+      // 0. Admin Broadcast & New Game / Version Update announcements from ROBIN
       (state.siteAnnouncements || []).forEach((a) => {
-        if (!a || !a.id || !a.gameId) return;
+        if (!a || !a.id) return;
+        if (a.kind === 'admin_broadcast') {
+          const aud = a.audience || (a.isNsfw ? 'nsfw' : 'all');
+          if (aud === 'nsfw' && !state.nsfwMode) return;
+          if (aud === 'sfw' && state.nsfwMode) return;
+          out.push({
+            id: a.id,
+            kind: 'admin_broadcast',
+            level: a.level || 'info',
+            targetView: a.targetView || '',
+            targetUrl: a.targetUrl || '',
+            key: `broadcast:${a.id}`,
+            author: 'ADMIN ROBIN',
+            content: a.note || '',
+            time: a.createdAt ? fmtRelativeTimeVi(a.createdAt) : 'Mới',
+            sortTime: a.createdAt || '',
+            replyTo: '',
+            targetTitle: a.title || 'Thông báo từ ROBIN VIỆT HÓA',
+            unread: !readSet.has(a.id)
+          });
+          return;
+        }
+        if (!a.gameId) return;
         if (Boolean(a.isNsfw) !== Boolean(state.nsfwMode)) return;
         const gLive = (state.games || []).find((g) => g && g.id === a.gameId);
         const isNew = a.kind === 'new_game';
@@ -3627,9 +3742,10 @@
         });
       });
 
-      // 2. Community Chat replies targeting the current user
+      // 2. Community Chat replies, @mentions & @all targeting the current user
       const roomLabels = { chung: '#Sảnh Chung', 'bao-loi': '#Hỏi Đáp & Báo Lỗi', 'khu-18': '#Góc 18+' };
       ['chung', 'bao-loi', 'khu-18'].forEach((rk) => {
+        if (rk === 'khu-18' && !state.nsfwMode) return;
         const msgs = (state.chatMessages && Array.isArray(state.chatMessages[rk])) ? state.chatMessages[rk] : [];
         const byId = new Map(msgs.map((m) => [m.id, m]));
         msgs.forEach((m) => {
@@ -3640,11 +3756,12 @@
           const repName = (m.replyTo && m.replyTo.author) ? String(m.replyTo.author).trim().toLowerCase() : '';
           const isReplyToMe = !!(m.replyTo && ((myName && repName === myName) || (parent && myUid && parent.userId && String(parent.userId) === myUid)));
           const isTaggedMe = !!(myName && String(m.content || '').toLowerCase().includes('@' + myName));
-          if (!isReplyToMe && !isTaggedMe) return;
+          const isTagAll = /(?:^|\s)@(?:all|everyone)(?=$|[\s.,!?;:)])/i.test(String(m.content || ''));
+          if (!isReplyToMe && !isTaggedMe && !isTagAll) return;
           const notifId = `chat_rep:${m.id}`;
           out.push({
             id: notifId,
-            kind: isReplyToMe ? 'chat_reply' : 'chat_tag',
+            kind: isTagAll ? 'chat_tag_all' : (isReplyToMe ? 'chat_reply' : 'chat_tag'),
             chatRoom: rk,
             key: `chat:${rk}`,
             author: m.author || 'Game thủ',
@@ -3981,6 +4098,33 @@
         return;
       }
       box.innerHTML = replies.map((r) => {
+        if (r.kind === 'admin_broadcast') {
+          const lvl = r.level || 'info';
+          const badgeMap = {
+            info: { icon: '📢', label: 'THÔNG BÁO CHUNG', cls: 'text-rose-300', border: 'border-rose-400/50 bg-rose-500/20 text-rose-200', bg: 'bg-rose-500/[0.09]' },
+            event: { icon: '🎉', label: 'SỰ KIỆN ROBIN', cls: 'text-amber-300', border: 'border-amber-400/50 bg-amber-500/20 text-amber-200', bg: 'bg-amber-500/[0.09]' },
+            update: { icon: '🚀', label: 'CẬP NHẬT HỆ THỐNG', cls: 'text-emerald-300', border: 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200', bg: 'bg-emerald-500/[0.09]' },
+            warning: { icon: '⚠️', label: 'LƯU Ý QUAN TRỌNG', cls: 'text-orange-300', border: 'border-orange-400/50 bg-orange-500/20 text-orange-200', bg: 'bg-orange-500/[0.09]' }
+          };
+          const bm = badgeMap[lvl] || badgeMap.info;
+          return `
+        <button type="button" data-open-inbox-item="${escapeHtml(r.id)}" data-inbox-key="${escapeHtml(r.key)}"
+          class="w-full text-left p-3.5 hover:bg-[#1b1f27] transition-colors flex items-start gap-3 ${r.unread ? bm.bg : ''}">
+          <span class="w-9 h-9 rounded-lg border ${bm.border} flex items-center justify-center shrink-0 mt-0.5 text-base font-black">${bm.icon}</span>
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 text-[10.5px] font-black ${bm.cls}">
+                <span>${bm.icon} ${bm.label}</span>
+                <span class="px-1.5 py-0.2 rounded bg-white/10 text-[9px] text-amber-200">👑 ADMIN</span>
+              </span>
+              ${r.unread ? '<span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>' : ''}
+            </div>
+            <div class="text-xs font-extrabold text-white">${escapeHtml(r.targetTitle)}</div>
+            <p class="text-[11.5px] text-slate-300 whitespace-pre-line line-clamp-3 leading-snug">${escapeHtml(r.content)}</p>
+            <div class="text-[10px] text-muted">${escapeHtml(r.time)}</div>
+          </div>
+        </button>`;
+        }
         if (r.kind === 'new_game' || r.kind === 'update_game') {
           const isNew = r.kind === 'new_game';
           return `
@@ -4024,14 +4168,15 @@
           </div>
         </button>`;
         }
-        const isChatRep = r.kind === 'chat_reply' || r.kind === 'chat_tag';
+        const isChatAll = r.kind === 'chat_tag_all';
+        const isChatRep = r.kind === 'chat_reply' || r.kind === 'chat_tag' || isChatAll;
         return `
         <button type="button" data-open-inbox-item="${escapeHtml(r.id)}" data-inbox-key="${escapeHtml(r.key)}"
-          class="w-full text-left p-3.5 hover:bg-[#1b1f27] transition-colors flex items-start gap-3 ${r.unread ? (isChatRep ? 'bg-emerald-500/[0.07]' : 'bg-amber-500/[0.06]') : ''}">
-          <span class="w-8 h-8 rounded-full ${isChatRep ? 'bg-emerald-500/20 border-emerald-400/35 text-emerald-300' : 'bg-sky-500/20 border-sky-400/35 text-sky-300'} border text-xs font-black flex items-center justify-center shrink-0 mt-0.5 overflow-hidden">${r.avatar ? renderAvatarInnerHtml(r.avatar, 'text-sm') : escapeHtml((r.author || 'K').charAt(0).toUpperCase())}</span>
+          class="w-full text-left p-3.5 hover:bg-[#1b1f27] transition-colors flex items-start gap-3 ${r.unread ? (isChatAll ? 'bg-rose-500/[0.09]' : (isChatRep ? 'bg-emerald-500/[0.07]' : 'bg-amber-500/[0.06]')) : ''}">
+          <span class="w-8 h-8 rounded-full ${isChatAll ? 'bg-rose-500/20 border-rose-400/50 text-rose-300' : (isChatRep ? 'bg-emerald-500/20 border-emerald-400/35 text-emerald-300' : 'bg-sky-500/20 border-sky-400/35 text-sky-300')} border text-xs font-black flex items-center justify-center shrink-0 mt-0.5 overflow-hidden">${r.avatar ? renderAvatarInnerHtml(r.avatar, 'text-sm') : escapeHtml((r.author || 'K').charAt(0).toUpperCase())}</span>
           <div class="min-w-0 flex-1 space-y-1">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-extrabold text-white truncate">${escapeHtml(r.author)} ${r.isAdmin ? '<span class="text-amber-300 text-[10px]">👑</span> ' : ''}<span class="font-normal text-muted">${r.kind === 'chat_tag' ? 'đã @tag bạn trong Chat' : (r.kind === 'chat_reply' ? 'đã rep bạn trong Chat' : 'đã phản hồi bạn')}</span></span>
+              <span class="text-xs font-extrabold text-white truncate">${escapeHtml(r.author)} ${r.isAdmin ? '<span class="text-amber-300 text-[10px]">👑</span> ' : ''}<span class="font-normal ${isChatAll ? 'text-rose-300 font-bold' : 'text-muted'}">${isChatAll ? 'đã @all mọi người trong Chat' : (r.kind === 'chat_tag' ? 'đã @tag bạn trong Chat' : (r.kind === 'chat_reply' ? 'đã rep bạn trong Chat' : 'đã phản hồi bạn'))}</span></span>
               ${r.unread ? '<span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>' : ''}
             </div>
             <p class="text-xs text-slate-300 line-clamp-2 leading-snug">“${escapeHtml(r.content)}”</p>
@@ -8062,6 +8207,7 @@
 
     function fastSwapDetailTab(tabName) {
       state.detailTab = tabName;
+      if (typeof syncUrlForCurrentView === 'function') syncUrlForCurrentView(true);
       const box = document.getElementById('detailTabContent');
       if (!box) { render(); return; }
       document.querySelectorAll('[data-detail-tab]').forEach((btn) => {
@@ -8116,20 +8262,225 @@
       }
     }
 
-    function clearDeepLinkQueryParams() {
+    let _pendingRouteGameId = null;
+    let _pendingRouteGameTab = 'overview';
+    let _pendingRouteArticleId = null;
+    let _isApplyingHistoryRoute = false;
+
+    function buildCurrentRouteInfo() {
+      const v = state.view || 'home';
+      let path = '/';
+      let title = 'ROBIN VIỆT HÓA — Kho Game Việt Hóa Chất Lượng Cao';
+      const params = new URLSearchParams();
+      if (v === 'library') {
+        path = '/kho-game';
+        title = 'Kho Game — ROBIN VIỆT HÓA';
+      } else if (v === 'news') {
+        path = '/tin-game';
+        title = 'Tin Game — ROBIN VIỆT HÓA';
+      } else if (v === 'vote') {
+        path = '/vote-game';
+        title = 'Vote Game — ROBIN VIỆT HÓA';
+      } else if (v === 'mylib') {
+        path = '/thu-vien';
+        title = 'Thư Viện Của Tôi — ROBIN VIỆT HÓA';
+      } else if (v === 'donate') {
+        path = '/ung-ho';
+        title = 'Ủng Hộ ROBIN — ROBIN VIỆT HÓA';
+      } else if (v === 'chat') {
+        const rm = state.chatRoom || 'chung';
+        path = rm && rm !== 'chung' ? `/chat/${encodeURIComponent(rm)}` : '/chat';
+        const rmTitle = rm === 'bao-loi' ? 'Hỏi Đáp & Báo Lỗi' : (rm === 'khu-18' ? 'Góc 18+' : 'Sảnh Chung');
+        title = `Chat #${rmTitle} — ROBIN VIỆT HÓA`;
+      } else if (v === 'detail' && state.selectedGameId) {
+        path = `/game/${encodeURIComponent(state.selectedGameId)}`;
+        if (state.detailTab && state.detailTab !== 'overview') params.set('tab', state.detailTab);
+        const gObj = (state.games || []).find((g) => g && g.id === state.selectedGameId);
+        title = gObj && gObj.title ? `${gObj.title} — ROBIN VIỆT HÓA` : 'Chi Tiết Game — ROBIN VIỆT HÓA';
+      } else if (v === 'article' && state.selectedArticleId) {
+        path = `/tin-game/${encodeURIComponent(state.selectedArticleId)}`;
+        const nObj = (state.news || []).find((n) => n && n.id === state.selectedArticleId);
+        title = nObj && nObj.title ? `${nObj.title} — ROBIN VIỆT HÓA` : 'Bài Viết — ROBIN VIỆT HÓA';
+      } else if (v === 'live_article' && state.selectedLiveNewsId) {
+        path = `/tin-live/${encodeURIComponent(state.selectedLiveNewsId)}`;
+        title = 'Tin Game Live — ROBIN VIỆT HÓA';
+      }
+      if (state.nsfwMode) params.set('nsfw', '1');
+      const qs = params.toString();
+      return { path, qs, fullPath: path + (qs ? '?' + qs : ''), title };
+    }
+
+    function syncUrlForCurrentView(replace = false) {
       try {
-        if (!window.history || !window.history.replaceState) return;
-        const curUrl = new URL(window.location.href);
-        let changed = false;
-        ['view', 'propose', 'nsfw', 'src', 'url', 'appid'].forEach((k) => {
-          if (curUrl.searchParams.has(k)) { curUrl.searchParams.delete(k); changed = true; }
-        });
-        if (changed) {
-          const cleanSearch = curUrl.searchParams.toString();
-          const nextUrl = curUrl.pathname + (cleanSearch ? '?' + cleanSearch : '') + (curUrl.hash || '');
-          window.history.replaceState(null, '', nextUrl);
+        const info = buildCurrentRouteInfo();
+        document.title = info.title;
+        if (_isApplyingHistoryRoute) return;
+        if (!window.history || !window.history.pushState) return;
+        const isFile = window.location.protocol === 'file:';
+        if (isFile) {
+          const targetHash = '#' + info.fullPath;
+          if (window.location.hash !== targetHash) {
+            if (replace) window.history.replaceState({ robinRoute: true }, '', targetHash);
+            else window.history.pushState({ robinRoute: true }, '', targetHash);
+          }
+          return;
         }
+        const curFull = window.location.pathname + window.location.search;
+        if (curFull === info.fullPath) return;
+        if (replace) window.history.replaceState({ robinRoute: true }, '', info.fullPath);
+        else window.history.pushState({ robinRoute: true }, '', info.fullPath);
       } catch (_) {}
+    }
+
+    function resolvePendingRouteAfterSync() {
+      if (_pendingRouteGameId) {
+        const g = (state.games || []).find((x) => x && x.id === _pendingRouteGameId);
+        if (g) {
+          if (isGameNsfw(g) && !state.nsfwMode) {
+            state.nsfwMode = true;
+            if (typeof syncNsfwModeUi === 'function') syncNsfwModeUi();
+          }
+          state.selectedGameId = g.id;
+          state.detailTab = _pendingRouteGameTab || 'overview';
+          state.view = 'detail';
+          _pendingRouteGameId = null;
+          syncUrlForCurrentView(true);
+        }
+      }
+      if (_pendingRouteArticleId) {
+        const n = (state.news || []).find((x) => x && x.id === _pendingRouteArticleId);
+        if (n) {
+          state.selectedArticleId = n.id;
+          state.view = 'article';
+          _pendingRouteArticleId = null;
+          syncUrlForCurrentView(true);
+        }
+      }
+    }
+
+    function applyRouteFromUrl(isPopState = false) {
+      try {
+        _isApplyingHistoryRoute = true;
+        const isFile = window.location.protocol === 'file:';
+        let rawPath = '/';
+        let sp = new URLSearchParams(window.location.search);
+        if (isFile && window.location.hash && window.location.hash.startsWith('#/')) {
+          const h = window.location.hash.slice(1);
+          const qIdx = h.indexOf('?');
+          rawPath = qIdx >= 0 ? h.slice(0, qIdx) : h;
+          sp = new URLSearchParams(qIdx >= 0 ? h.slice(qIdx + 1) : '');
+        } else {
+          rawPath = window.location.pathname || '/';
+        }
+        const cleanPath = rawPath.replace(/\/+$/, '') || '/';
+        const segs = cleanPath.split('/').filter(Boolean).map((s) => {
+          try { return decodeURIComponent(s); } catch (_) { return s; }
+        });
+
+        const is18Link = sp.get('nsfw') === '1';
+        if (is18Link && !state.nsfwMode) {
+          state.nsfwMode = true;
+          if (typeof syncNsfwModeUi === 'function') syncNsfwModeUi();
+        }
+
+        // Legacy ?view=vote&propose=... support
+        if (sp.get('view') === 'vote') {
+          const pTitle = (sp.get('propose') || '').trim();
+          state.view = 'vote';
+          if (pTitle) {
+            state.proposeInput = pTitle;
+            state.proposeNsfw = is18Link;
+          }
+          render();
+          _isApplyingHistoryRoute = false;
+          syncUrlForCurrentView(true);
+          const pCodeParam = (sp.get('code') || '').trim();
+          if (pTitle || pCodeParam) {
+            autoSearchAndPickPropose(pTitle || pCodeParam, {
+              nsfw: is18Link || Boolean(pCodeParam),
+              code: pCodeParam,
+              src: sp.get('src') || '',
+              url: sp.get('url') || '',
+              appId: sp.get('appid') || ''
+            });
+          }
+          return;
+        }
+
+        const first = (segs[0] || '').toLowerCase();
+        const second = segs[1] || '';
+
+        if (!first || first === 'index.html' || first === 'trang-chu') {
+          state.view = 'home';
+        } else if (first === 'kho-game' || first === 'games' || first === 'library') {
+          state.view = 'library';
+        } else if (first === 'game' && second) {
+          const reqTab = sp.get('tab') || 'overview';
+          const allowedTabs = new Set(['overview', 'gallery', 'install', 'changelog', 'reviews']);
+          const safeTab = allowedTabs.has(reqTab) ? reqTab : 'overview';
+          const g = (state.games || []).find((x) => x && x.id === second);
+          if (g) {
+            if (isGameNsfw(g) && !state.nsfwMode) {
+              state.nsfwMode = true;
+              if (typeof syncNsfwModeUi === 'function') syncNsfwModeUi();
+            }
+            state.selectedGameId = g.id;
+            state.detailTab = safeTab;
+            state.detailMediaIdx = 0;
+            state.detailShowVideo = false;
+            state.view = 'detail';
+            _pendingRouteGameId = null;
+          } else {
+            _pendingRouteGameId = second;
+            _pendingRouteGameTab = safeTab;
+            state.view = 'library';
+          }
+        } else if (first === 'tin-game' || first === 'news') {
+          if (second) {
+            const n = (state.news || []).find((x) => x && x.id === second);
+            if (n) {
+              state.selectedArticleId = n.id;
+              state.view = 'article';
+              _pendingRouteArticleId = null;
+            } else {
+              _pendingRouteArticleId = second;
+              state.view = 'news';
+            }
+          } else {
+            state.view = 'news';
+          }
+        } else if (first === 'vote-game' || first === 'vote') {
+          state.view = 'vote';
+        } else if (first === 'thu-vien' || first === 'mylib') {
+          state.view = 'mylib';
+        } else if (first === 'ung-ho' || first === 'donate') {
+          state.view = 'donate';
+        } else if (first === 'chat') {
+          const rm = (second === 'bao-loi' || second === 'khu-18') ? second : 'chung';
+          if (rm === 'khu-18' && !state.nsfwMode) {
+            state.nsfwMode = true;
+            if (typeof syncNsfwModeUi === 'function') syncNsfwModeUi();
+          }
+          state.chatRoom = rm;
+          state.view = 'chat';
+          fetchCommunityChatRoom(rm, false);
+        } else {
+          state.view = 'home';
+        }
+
+        if (isPopState || state.view !== 'home') {
+          render();
+          if (isPopState) window.scrollTo(0, 0);
+        }
+        document.title = buildCurrentRouteInfo().title;
+      } catch (_) {
+      } finally {
+        _isApplyingHistoryRoute = false;
+      }
+    }
+
+    function clearDeepLinkQueryParams() {
+      // Handled by syncUrlForCurrentView
     }
 
     function navigate(view, opts = {}) {
@@ -8143,7 +8494,6 @@
         state.proposeNsfw = false;
         delete state.nsfwRevealed['__propose__'];
       }
-      clearDeepLinkQueryParams();
       if (opts.gameId) {
         state.selectedGameId = opts.gameId;
         state.detailMediaIdx = 0;
@@ -8159,6 +8509,7 @@
       const vsDd = document.getElementById('voteSuggestDropdown'); if (vsDd) vsDd.classList.add('hidden');
       const gsDd = document.getElementById('globalSearchDropdown'); if (gsDd) gsDd.classList.add('hidden');
       const returningToNews = (view === 'news' && (prev === 'live_article' || prev === 'article') && (state.newsSavedScrollY || 0) > 0);
+      syncUrlForCurrentView(Boolean(opts.replace));
       render();
       if (returningToNews) {
         const y = state.newsSavedScrollY || 0;
@@ -8205,6 +8556,7 @@
     async function fetchCommunityChatRoom(room, silent = false) {
       const rKey = (room === 'bao-loi' || (room === 'khu-18' && state.nsfwMode)) ? room : 'chung';
       state.chatRoom = rKey;
+      if (!silent && state.view === 'chat' && typeof syncUrlForCurrentView === 'function') syncUrlForCurrentView(true);
       if (!IS_CLOUD_HOSTED) {
         try {
           const loc = JSON.parse(localStorage.getItem('robin_local_chat_v1') || '{}');
@@ -8265,7 +8617,7 @@
           userId: state.currentUser.id || 'local',
           author: state.currentUser.name,
           avatar: state.currentUser.avatar || 'preset:pepe',
-          isAdmin: !!state.adminAuthed,
+          isAdmin: !!state.adminAuthed || !IS_LOCKED_PUBLIC,
           content: clean,
           replyTo,
           likes: 0,
@@ -8284,7 +8636,8 @@
 
       try {
         const headers = { 'Content-Type': 'application/json' };
-        if (state.adminAuthed && state.adminPass) headers['X-Admin-Pass'] = state.adminPass;
+        const _chatAdmPass = (state.adminAuthed && state.adminPass) ? state.adminPass : (!IS_LOCKED_PUBLIC ? getStoredAdminPass() : '');
+        if (_chatAdmPass) headers['X-Admin-Pass'] = _chatAdmPass;
         const res = await fetch('/api/community', {
           method: 'POST',
           headers,
@@ -8366,7 +8719,11 @@
         ? [...knownNames].sort((a, b) => b.length - a.length)
         : getChatMemberDirectory().map((u) => u.name).sort((a, b) => b.length - a.length);
       const makeTagBadge = (rawName) => {
-        const isMe = !!(myNameLower && rawName.trim().toLowerCase() === myNameLower);
+        const low = rawName.trim().toLowerCase();
+        if (low === 'all' || low === 'everyone') {
+          return `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-md font-black text-[12px] bg-rose-500/25 text-rose-200 border border-rose-400/60">📢 @${escapeHtml(rawName)}</span>`;
+        }
+        const isMe = !!(myNameLower && low === myNameLower);
         return `<span class="inline-flex items-center px-1.5 py-0.2 rounded-md font-bold text-[12px] ${isMe ? 'bg-amber-500/25 text-amber-200 border border-amber-400/50' : 'bg-indigo-500/20 text-indigo-200 border border-indigo-400/35'}">@${escapeHtml(rawName)}</span>`;
       };
       names.forEach((nm) => {
@@ -8402,7 +8759,11 @@
         return;
       }
       const q = info.query.trim().toLowerCase();
-      const members = getChatMemberDirectory().filter((u) => !q || u.name.toLowerCase().includes(q)).slice(0, 6);
+      const matchAll = !q || 'all'.startsWith(q) || 'everyone'.startsWith(q) || 'tatca'.startsWith(q);
+      const baseMembers = getChatMemberDirectory().filter((u) => !q || u.name.toLowerCase().includes(q)).slice(0, matchAll ? 5 : 6);
+      const members = matchAll
+        ? [{ name: 'all', isTagAll: true, subtitle: 'Nhắc tất cả thành viên' }, ...baseMembers]
+        : baseMembers;
       if (!members.length) {
         popup.classList.add('hidden');
         popup.innerHTML = '';
@@ -8412,7 +8773,12 @@
       popup.innerHTML = `
         <div class="px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-[#232730]">Chọn thành viên để @Tag</div>
         <div class="p-1 space-y-0.5">
-          ${members.map((u, idx) => `
+          ${members.map((u, idx) => u.isTagAll ? `
+            <button type="button" data-pick-mention="all" class="w-full text-left px-2.5 py-1.5 rounded-lg flex items-center gap-2.5 text-xs transition-colors ${idx === _mentionActiveIdx ? 'bg-rose-500/25 text-white' : 'text-rose-200 hover:bg-rose-500/15'}">
+              <span class="w-6 h-6 rounded-full bg-rose-500/25 border border-rose-400/50 flex items-center justify-center shrink-0 text-xs">📢</span>
+              <span class="font-black">@all</span>
+              <span class="text-[10.5px] text-slate-400 truncate">${escapeHtml(u.subtitle)}</span>
+            </button>` : `
             <button type="button" data-pick-mention="${escapeHtml(u.name)}" class="w-full text-left px-2.5 py-1.5 rounded-lg flex items-center gap-2.5 text-xs transition-colors ${idx === _mentionActiveIdx ? 'bg-indigo-500/25 text-white' : 'text-slate-200 hover:bg-white/[0.06]'}">
               <span class="w-6 h-6 rounded-full bg-[#1b1f27] border border-[#2c3240] overflow-hidden flex items-center justify-center shrink-0">${renderAvatarInnerHtml(u.avatar, 'text-xs')}</span>
               <span class="font-bold truncate">${escapeHtml(u.name)}</span>
@@ -8545,9 +8911,10 @@
                   const isCompact = sameAuthor && gapMs >= 0 && gapMs < 300000;
                   const isMine = !!(curUid && m.userId === curUid);
                   const canDel = isMine || !!state.adminAuthed;
+                  const hasTagAll = /(?:^|\s)@(?:all|everyone)(?=$|[\s.,!?;:)])/i.test(String(m.content || ''));
                   const mentionsMe = !!(myNameLower && !isMine && (String(m.content || '').toLowerCase().includes('@' + myNameLower) || (m.replyTo && String(m.replyTo.author || '').toLowerCase() === myNameLower)));
                   return `
-                    <div class="group relative flex items-start gap-3 px-2.5 ${isCompact ? 'py-0.5' : 'pt-2.5 pb-1 mt-1.5'} rounded-xl hover:bg-white/[0.035] transition-colors ${mentionsMe ? 'bg-amber-500/[0.07] border-l-2 border-amber-400' : ''}">
+                    <div class="group relative flex items-start gap-3 px-2.5 ${isCompact ? 'py-0.5' : 'pt-2.5 pb-1 mt-1.5'} rounded-xl hover:bg-white/[0.035] transition-colors ${hasTagAll ? 'bg-rose-500/[0.08] border-l-2 border-rose-400' : (mentionsMe ? 'bg-amber-500/[0.07] border-l-2 border-amber-400' : '')}">
                       <div class="hidden group-hover:flex items-center gap-0.5 absolute -top-2.5 right-2 z-10 px-1.5 py-0.5 rounded-lg bg-[#1a1f29] border border-[#2f3645] shadow-lg text-[11px] text-slate-300">
                         <button type="button" data-chat-like="${escapeHtml(m.id)}" title="Thả tim" class="px-1.5 py-0.5 rounded hover:bg-white/10 hover:text-amber-300 transition-colors">👍</button>
                         <button type="button" data-chat-reply="${escapeHtml(m.id)}" data-chat-reply-author="${escapeHtml(m.author || 'Game thủ')}" data-chat-reply-preview="${escapeHtml(String(m.content || '').slice(0, 80))}" title="Trả lời" class="px-1.5 py-0.5 rounded hover:bg-white/10 hover:text-indigo-300 transition-colors">↩ Rep</button>
@@ -8600,6 +8967,7 @@
                   </div>` : ''}
                 <div class="flex items-center gap-2 bg-[#0f1217] border border-[#2c3240] focus-within:border-emerald-400/60 rounded-xl px-2.5 py-1.5">
                   <button type="button" id="chatTagTriggerBtn" title="Tag thành viên (@)" class="w-8 h-8 rounded-lg hover:bg-white/10 text-indigo-300 font-black text-sm flex items-center justify-center shrink-0 transition-colors">@</button>
+                  <button type="button" id="chatTagAllBtn" title="Tag tất cả mọi người (@all)" class="px-2 h-8 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 font-black text-[11px] flex items-center justify-center shrink-0 transition-colors">@all</button>
                   <button type="button" data-toggle-emote-tray="1" title="Chọn Emote" class="w-8 h-8 rounded-lg hover:bg-white/10 text-amber-300 text-base flex items-center justify-center shrink-0 transition-colors">😀</button>
                   <textarea id="chatMessageInput" name="content" rows="1" maxlength="600" placeholder="${state.currentUser && state.currentUser.name ? `Nhắn vào #${curRoomMeta.name}... (gõ @ để tag, Enter để gửi)` : 'Nhập tin nhắn... (gõ @ để tag)'}" class="flex-1 bg-transparent border-0 focus:outline-none py-1.5 text-xs sm:text-[13px] text-white placeholder:text-slate-500 resize-none"></textarea>
                   <button id="chatSendBtn" type="submit" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 shrink-0 transition-colors">
@@ -8914,7 +9282,8 @@
         const rm = state.chatRoom || 'chung';
         if (IS_CLOUD_HOSTED) {
           const headers = { 'Content-Type': 'application/json' };
-          if (state.adminAuthed && state.adminPass) headers['X-Admin-Pass'] = state.adminPass;
+          const _chatAdmPass = (state.adminAuthed && state.adminPass) ? state.adminPass : (!IS_LOCKED_PUBLIC ? getStoredAdminPass() : '');
+        if (_chatAdmPass) headers['X-Admin-Pass'] = _chatAdmPass;
           fetch('/api/community', {
             method: 'POST',
             headers,
@@ -9988,6 +10357,27 @@
         const dd = document.getElementById('inboxDropdown');
         if (dd) dd.classList.add('hidden');
         updateInboxUI();
+        if (rkey.startsWith('broadcast:')) {
+          const bid = rkey.slice(10);
+          const bObj = (state.siteAnnouncements || []).find((a) => a && a.id === bid);
+          if (bObj) {
+            if (bObj.targetUrl) {
+              const u = String(bObj.targetUrl).trim();
+              if (/^https?:\/\//i.test(u)) {
+                window.open(u, '_blank', 'noopener');
+              } else if (u.startsWith('/')) {
+                try { window.history.pushState({ robinRoute: true }, '', u); } catch (_) {}
+                if (typeof applyRouteFromUrl === 'function') applyRouteFromUrl(true);
+              }
+            } else if (bObj.targetView) {
+              navigate(bObj.targetView);
+              if (bObj.targetView === 'chat') fetchCommunityChatRoom(state.chatRoom || 'chung', false);
+            } else {
+              showToast(`📢 ${bObj.title}: ${String(bObj.note || '').slice(0, 110)}`);
+            }
+          }
+          return;
+        }
         if (rkey.startsWith('game_ann:')) {
           const gid = rkey.slice(9);
           const gObj = (state.games || []).find((g) => g && g.id === gid);
@@ -10899,6 +11289,11 @@
         const uname = pickBtn.getAttribute('data-pick-mention') || '';
         const inp = document.getElementById('chatMessageInput');
         if (inp && uname) insertChatMention(inp, uname);
+        return;
+      }
+      if (e.target.closest('#chatTagAllBtn')) {
+        const inp = document.getElementById('chatMessageInput');
+        if (inp) insertChatMention(inp, 'all');
         return;
       }
       if (e.target.closest('#chatTagTriggerBtn')) {
@@ -12799,35 +13194,170 @@
 
     syncCloudCommunity();
     (function initUrlDeepLink() {
-      try {
-        const sp = new URLSearchParams(window.location.search);
-        const is18Link = sp.get('nsfw') === '1';
-        if (is18Link && !state.nsfwMode) {
-          state.nsfwMode = true;
-          if (typeof syncNsfwModeUi === 'function') syncNsfwModeUi();
-        }
-        if (sp.get('view') === 'vote') {
-          const pTitle = (sp.get('propose') || '').trim();
-          state.view = 'vote';
-          if (pTitle) {
-            state.proposeInput = pTitle;
-            state.proposeNsfw = is18Link;
-          }
-          render();
-          clearDeepLinkQueryParams();
-          const pCodeParam = (sp.get('code') || '').trim();
-          if (pTitle || pCodeParam) {
-            autoSearchAndPickPropose(pTitle || pCodeParam, {
-              nsfw: is18Link || Boolean(pCodeParam),
-              code: pCodeParam,
-              src: sp.get('src') || '',
-              url: sp.get('url') || '',
-              appId: sp.get('appid') || ''
-            });
-          }
-        }
-      } catch (_) {}
+      applyRouteFromUrl(false);
+      window.addEventListener('popstate', () => applyRouteFromUrl(true));
+      window.addEventListener('hashchange', () => {
+        if (window.location.protocol === 'file:') applyRouteFromUrl(true);
+      });
     })();
+
+    // === ADMIN BROADCAST NOTIFICATION MODAL ===
+    function renderAdminBroadcastHistory() {
+      const listEl = document.getElementById('bcHistoryList');
+      const cntEl = document.getElementById('bcHistoryCount');
+      if (!listEl) return;
+      const items = (state.siteAnnouncements || []).filter((a) => a && a.kind === 'admin_broadcast');
+      if (cntEl) cntEl.textContent = `${items.length} thông báo`;
+      if (!items.length) {
+        listEl.innerHTML = `<div class="p-4 rounded-xl bg-surface-2 border border-subtle text-center text-muted">Chưa có thông báo chung nào được gửi.</div>`;
+        return;
+      }
+      const audLabels = { all: '🌐 Tất cả', sfw: '🎮 Game Thường', nsfw: '🔞 18+' };
+      const lvlIcons = { info: '📢', event: '🎉', update: '🚀', warning: '⚠️' };
+      listEl.innerHTML = items.map((a) => `
+        <div class="p-3 rounded-xl bg-surface-2 border border-subtle flex items-start justify-between gap-3">
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-extrabold text-white">${lvlIcons[a.level] || '📢'} ${escapeHtml(a.title || '')}</span>
+              <span class="px-1.5 py-0.2 rounded bg-white/10 text-[10px] text-slate-300">${audLabels[a.audience || 'all'] || '🌐 Tất cả'}</span>
+              <span class="text-[10px] text-muted">${escapeHtml(fmtRelativeTimeVi(a.createdAt))}</span>
+            </div>
+            <p class="text-[11.5px] text-slate-300 whitespace-pre-line leading-snug">${escapeHtml(a.note || '')}</p>
+          </div>
+          <button type="button" data-del-broadcast="${escapeHtml(a.id)}" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/35 text-rose-300 font-bold text-[11px] shrink-0">Xóa</button>
+        </div>`).join('');
+    }
+    function openAdminBroadcastModal() {
+      if (IS_LOCKED_PUBLIC) { openAdminLoginModal(); return; }
+      const m = document.getElementById('adminBroadcastModal');
+      if (!m) return;
+      const err = document.getElementById('bcFormErr');
+      if (err) { err.textContent = ''; err.classList.add('hidden'); }
+      renderAdminBroadcastHistory();
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      if (window.lucide) { try { lucide.createIcons({ root: m }); } catch (_) {} }
+      const tInp = document.getElementById('bcTitleInput');
+      if (tInp) setTimeout(() => tInp.focus(), 40);
+    }
+    function closeAdminBroadcastModal() {
+      const m = document.getElementById('adminBroadcastModal');
+      if (!m) return;
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    document.getElementById('openAdminBroadcastBtn')?.addEventListener('click', openAdminBroadcastModal);
+    document.getElementById('closeAdminBroadcastBtn')?.addEventListener('click', closeAdminBroadcastModal);
+    document.getElementById('cancelAdminBroadcastBtn')?.addEventListener('click', closeAdminBroadcastModal);
+    document.getElementById('adminBroadcastModal')?.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'adminBroadcastModal') closeAdminBroadcastModal();
+    });
+    document.getElementById('bcHistoryList')?.addEventListener('click', async (e) => {
+      const delBtn = e.target.closest('[data-del-broadcast]');
+      if (!delBtn) return;
+      const bid = delBtn.getAttribute('data-del-broadcast');
+      if (!bid) return;
+      delBtn.disabled = true;
+      if (!IS_CLOUD_HOSTED) {
+        state.siteAnnouncements = (state.siteAnnouncements || []).filter((a) => a && a.id !== bid);
+        renderAdminBroadcastHistory();
+        updateInboxUI();
+        showToast('✓ Đã xóa thông báo chung (Local).');
+        return;
+      }
+      try {
+        const pass = getStoredAdminPass();
+        const r = await fetch('/api/site-data', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Pass': pass },
+          body: JSON.stringify({ action: 'delete_announcement', id: bid })
+        });
+        const d = await r.json().catch(() => null);
+        if (r.ok && d && d.ok) {
+          if (Array.isArray(d.announcements)) state.siteAnnouncements = d.announcements;
+          if (d.updatedAt) _lastRuntimeUpdatedAt = d.updatedAt;
+          renderAdminBroadcastHistory();
+          updateInboxUI();
+          showToast('✓ Đã xóa thông báo chung khỏi web khách.');
+        } else {
+          showToast((d && d.error) || 'Không xóa được thông báo!');
+          delBtn.disabled = false;
+        }
+      } catch (_) {
+        showToast('Lỗi kết nối khi xóa thông báo.');
+        delBtn.disabled = false;
+      }
+    });
+    document.getElementById('adminBroadcastForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = (document.getElementById('bcTitleInput')?.value || '').trim();
+      const message = (document.getElementById('bcMessageInput')?.value || '').trim();
+      const level = document.getElementById('bcLevelSelect')?.value || 'info';
+      const audience = document.getElementById('bcAudienceSelect')?.value || 'all';
+      const targetView = document.getElementById('bcTargetViewSelect')?.value || '';
+      const targetUrl = (document.getElementById('bcTargetUrlInput')?.value || '').trim();
+      const err = document.getElementById('bcFormErr');
+      const btn = document.getElementById('submitAdminBroadcastBtn');
+      if (!title || !message) {
+        if (err) { err.textContent = 'Vui lòng nhập đầy đủ tiêu đề và nội dung thông báo.'; err.classList.remove('hidden'); }
+        return;
+      }
+      if (err) err.classList.add('hidden');
+      if (btn) btn.disabled = true;
+
+      if (!IS_CLOUD_HOSTED) {
+        const localAnn = {
+          id: 'ann_admin_' + Date.now(),
+          kind: 'admin_broadcast',
+          title,
+          note: message,
+          level,
+          audience,
+          isNsfw: audience === 'nsfw',
+          targetView,
+          targetUrl,
+          createdAt: new Date().toISOString()
+        };
+        state.siteAnnouncements = [localAnn, ...(state.siteAnnouncements || [])].slice(0, 40);
+        document.getElementById('adminBroadcastForm')?.reset();
+        renderAdminBroadcastHistory();
+        updateInboxUI();
+        if (btn) btn.disabled = false;
+        showToast('📢 Đã gửi thông báo chung (Chế độ Local)!');
+        return;
+      }
+
+      try {
+        const pass = getStoredAdminPass();
+        const r = await fetch('/api/site-data', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Admin-Pass': pass },
+          body: JSON.stringify({
+            action: 'broadcast_announcement',
+            title,
+            message,
+            level,
+            audience,
+            targetView,
+            targetUrl
+          })
+        });
+        const d = await r.json().catch(() => null);
+        if (r.ok && d && d.ok) {
+          if (Array.isArray(d.announcements)) state.siteAnnouncements = d.announcements;
+          if (d.updatedAt) _lastRuntimeUpdatedAt = d.updatedAt;
+          document.getElementById('adminBroadcastForm')?.reset();
+          renderAdminBroadcastHistory();
+          updateInboxUI();
+          showToast('📢 Đã phát thông báo chung đến toàn bộ thành viên!');
+        } else {
+          if (err) { err.textContent = (d && d.error) || 'Không gửi được thông báo!'; err.classList.remove('hidden'); }
+        }
+      } catch (_) {
+        if (err) { err.textContent = 'Không kết nối được máy chủ Cloudflare KV.'; err.classList.remove('hidden'); }
+      }
+      if (btn) btn.disabled = false;
+    });
 
     // === RUNTIME CLOUD CMS & ADMIN UNLOCK CONTROLS ===
     function openAdminLoginModal() {

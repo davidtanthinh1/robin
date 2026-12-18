@@ -39,7 +39,8 @@ export async function onRequestGet({ request, env }) {
   }
 
   if (!meta || !meta.updatedAt) {
-    return jsonResp({ mode: 'cloud', updatedAt: null, games: null, news: null, ui: null });
+    const annOnly = await env.ROBIN_KV.get('site_announcements', 'json').catch(() => null);
+    return jsonResp({ mode: 'cloud', updatedAt: null, games: null, news: null, ui: null, announcements: Array.isArray(annOnly) ? annOnly : [] });
   }
 
   const [gamesRaw, newsRaw, uiRaw, annRaw] = await Promise.all([
@@ -191,6 +192,90 @@ export async function onRequestPost({ request, env }) {
       gameCount: games.length,
       newsCount: news.length,
       usingDefaultPass
+    });
+  }
+
+  if (body.action === 'broadcast_announcement') {
+    const title = String(body.title || '').trim().slice(0, 160);
+    const note = String(body.message || body.note || '').trim().slice(0, 600);
+    if (!title || !note) {
+      return jsonResp({ ok: false, error: 'Vui lòng nhập đầy đủ tiêu đề và nội dung thông báo.' }, 400);
+    }
+    const allowedLevels = new Set(['info', 'event', 'update', 'warning']);
+    const level = allowedLevels.has(String(body.level || '')) ? String(body.level) : 'info';
+    const allowedAud = new Set(['all', 'sfw', 'nsfw']);
+    const audience = allowedAud.has(String(body.audience || '')) ? String(body.audience) : 'all';
+    const targetView = String(body.targetView || '').trim().slice(0, 40);
+    const targetUrl = String(body.targetUrl || '').trim().slice(0, 500);
+    const updatedAt = new Date().toISOString();
+
+    const ann = {
+      id: `ann_admin_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      kind: 'admin_broadcast',
+      title,
+      note,
+      level,
+      audience,
+      isNsfw: audience === 'nsfw',
+      targetView,
+      targetUrl,
+      createdAt: updatedAt
+    };
+
+    const [prevAnnRaw, prevMetaRaw] = await Promise.all([
+      env.ROBIN_KV.get('site_announcements', 'json').catch(() => null),
+      env.ROBIN_KV.get('site_meta', 'json').catch(() => null)
+    ]);
+    const existing = Array.isArray(prevAnnRaw) ? prevAnnRaw : [];
+    const merged = [ann, ...existing].slice(0, 40);
+    const nextMeta = Object.assign(
+      { gameCount: 0, newsCount: 0 },
+      (prevMetaRaw && typeof prevMetaRaw === 'object') ? prevMetaRaw : {},
+      { updatedAt }
+    );
+
+    await Promise.all([
+      env.ROBIN_KV.put('site_announcements', JSON.stringify(merged)),
+      env.ROBIN_KV.put('site_meta', JSON.stringify(nextMeta))
+    ]);
+
+    return jsonResp({
+      ok: true,
+      mode: 'cloud',
+      announcement: ann,
+      announcements: merged,
+      updatedAt
+    });
+  }
+
+  if (body.action === 'delete_announcement') {
+    const delId = String(body.id || '').trim();
+    if (!delId) {
+      return jsonResp({ ok: false, error: 'Thiếu mã thông báo cần xóa.' }, 400);
+    }
+    const [prevAnnRaw, prevMetaRaw] = await Promise.all([
+      env.ROBIN_KV.get('site_announcements', 'json').catch(() => null),
+      env.ROBIN_KV.get('site_meta', 'json').catch(() => null)
+    ]);
+    const existing = Array.isArray(prevAnnRaw) ? prevAnnRaw : [];
+    const filtered = existing.filter((a) => a && a.id !== delId);
+    const updatedAt = new Date().toISOString();
+    const nextMeta = Object.assign(
+      { gameCount: 0, newsCount: 0 },
+      (prevMetaRaw && typeof prevMetaRaw === 'object') ? prevMetaRaw : {},
+      { updatedAt }
+    );
+
+    await Promise.all([
+      env.ROBIN_KV.put('site_announcements', JSON.stringify(filtered)),
+      env.ROBIN_KV.put('site_meta', JSON.stringify(nextMeta))
+    ]);
+
+    return jsonResp({
+      ok: true,
+      mode: 'cloud',
+      announcements: filtered,
+      updatedAt
     });
   }
 
