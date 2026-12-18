@@ -160,7 +160,7 @@ export async function onRequestPost({ request, env }) {
     await env.ROBIN_KV.put('users_registry', JSON.stringify(stores.users));
   };
 
-  if (body.action === 'chat_send' || body.action === 'chat_like' || body.action === 'chat_delete') {
+  if (body.action === 'chat_send' || body.action === 'chat_like' || body.action === 'chat_react' || body.action === 'chat_delete') {
     const room = CHAT_ROOMS.includes(body.room) ? body.room : 'chung';
     const chatStore = normChatStore(await env.ROBIN_KV.get('community_chat_v1', 'json'));
     const adminPass = request.headers.get('X-Admin-Pass') || '';
@@ -214,6 +214,30 @@ export async function onRequestPost({ request, env }) {
       const target = chatStore[room].find((m) => m && m.id === body.id);
       if (target) {
         target.likes = (Number(target.likes) || 0) + 1;
+        await env.ROBIN_KV.put('community_chat_v1', JSON.stringify(chatStore));
+      }
+      return Response.json({ mode: 'cloud', room, messages: hydrateChatAvatars(chatStore[room].slice(-120), stores && stores.users) });
+    }
+
+    if (body.action === 'chat_react' && body.id) {
+      const ALLOWED_REACTIONS = ['👍', '❤️', '😂', '🔥', '😮', '😢', '🎉'];
+      const emoji = ALLOWED_REACTIONS.includes(String(body.emoji || '')) ? String(body.emoji) : '👍';
+      const target = chatStore[room].find((m) => m && m.id === body.id);
+      if (target) {
+        if (!target.reactions || typeof target.reactions !== 'object') target.reactions = {};
+        if (!target.reactBy || typeof target.reactBy !== 'object') target.reactBy = {};
+        if (!Array.isArray(target.reactBy[emoji])) target.reactBy[emoji] = [];
+        const actorKey = user ? ('u:' + user.id) : ('ip:' + ident.ipHashShort);
+        const idx = target.reactBy[emoji].indexOf(actorKey);
+        if (idx >= 0) {
+          target.reactBy[emoji].splice(idx, 1);
+          target.reactions[emoji] = Math.max(0, (Number(target.reactions[emoji]) || target.reactBy[emoji].length + 1) - 1);
+          if (target.reactions[emoji] <= 0) delete target.reactions[emoji];
+        } else {
+          target.reactBy[emoji].push(actorKey);
+          if (target.reactBy[emoji].length > 500) target.reactBy[emoji] = target.reactBy[emoji].slice(-500);
+          target.reactions[emoji] = Math.max(target.reactBy[emoji].length, (Number(target.reactions[emoji]) || 0) + 1);
+        }
         await env.ROBIN_KV.put('community_chat_v1', JSON.stringify(chatStore));
       }
       return Response.json({ mode: 'cloud', room, messages: hydrateChatAvatars(chatStore[room].slice(-120), stores && stores.users) });

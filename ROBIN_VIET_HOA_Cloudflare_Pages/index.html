@@ -34,8 +34,11 @@
       font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: var(--bg-base);
       color: var(--text-main);
-      overflow-x: hidden;
-      
+      overflow-x: clip;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: auto;
+      touch-action: pan-y;
       -webkit-font-smoothing: antialiased;
     }
 
@@ -256,10 +259,16 @@
     html, body {
       max-width: 100%;
       overflow-x: clip;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: auto;
+      touch-action: pan-y;
       -webkit-text-size-adjust: 100%;
       -webkit-tap-highlight-color: transparent;
     }
-    #appMain { min-width: 0; max-width: 100%; }
+    #appMain { min-width: 0; max-width: 100%; touch-action: pan-y; }
+    .chat-sticker-card { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 14px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.14); background: linear-gradient(145deg, rgba(30,36,52,0.95), rgba(16,20,30,0.95)); box-shadow: 0 8px 20px rgba(0,0,0,0.35); margin: 4px 0; min-width: 104px; }
+    .chat-gif-img { max-height: 185px; max-width: min(260px, 100%); border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); margin-top: 4px; display: block; object-fit: cover; background: #0b0d12; }
     .no-scrollbar, [data-scroll-track] {
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
@@ -417,9 +426,10 @@
         </div>
 
         <button id="userProfileBtn" type="button" title="Hồ sơ thành viên (1 Thiết bị / 1 IP = 1 Tài khoản)"
-          class="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-surface border border-subtle hover:border-amber-400/60 text-xs font-bold text-slate-200 transition-all shrink-0 max-w-[112px]">
+          class="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-surface border border-subtle hover:border-amber-400/60 text-xs font-bold text-slate-200 transition-all shrink-0 max-w-[175px]">
           <span id="userProfileBtnAvatar" class="w-5 h-5 rounded-full bg-surface-2 border border-subtle flex items-center justify-center text-[11px] overflow-hidden shrink-0">👤</span>
-          <span id="userProfileBtnName" class="truncate">Tạo tên</span>
+          <span id="userProfileBtnName" class="truncate">Tạo tài khoản</span>
+          <span id="userProfileBtnRole" class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-black tracking-wide shrink-0"></span>
         </button>
 
         <button id="nsfwModeToggleBtn" type="button" title="Chuyển chế độ Web Game Thường / Khu Game 18+"
@@ -1066,6 +1076,19 @@
             </div>
             <div id="editInstallImgsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-1"></div>
           </div>
+          <div class="pt-2.5 border-t border-emerald-500/20 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="block text-xs font-bold text-sky-300">🔗 Link tải thêm / Nơi tải game (đăng mọi link: Steam, Drive, F95, Web, Discord, Mega...)</label>
+              <span class="text-[10.5px] font-bold text-slate-400"><span id="editInstallLinksCount">0</span> link thêm</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input id="addInstallLinkLabelInput" type="text" placeholder="Tên nút (VD: Tải game gốc tại đây)" class="sm:col-span-4 bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" />
+              <input id="addInstallLinkUrlInput" type="text" placeholder="Dán bất kỳ link https://... nào" class="sm:col-span-5 bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" />
+              <input id="addInstallLinkNoteInput" type="text" placeholder="Ghi chú (tùy chọn)" class="sm:col-span-2 bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" />
+              <button id="addInstallLinkBtn" type="button" class="sm:col-span-1 px-2.5 py-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-xs font-extrabold text-sky-200 transition">+ Thêm</button>
+            </div>
+            <div id="editInstallLinksList" class="space-y-1.5"></div>
+          </div>
         </div>
 
         <div><label class="block text-xs font-semibold text-muted mb-1">Các bước cài ngắn gọn (mỗi bước 1 dòng — khung Hướng dẫn bên dưới)</label><textarea id="editInstallSteps" rows="3" class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white"></textarea></div>
@@ -1098,6 +1121,16 @@
           <div class="flex flex-wrap items-center gap-4">
             <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer"><input id="editFeatured" type="checkbox" class="accent-amber-500" /> <span>Ghim lên Banner chính (Hero)</span></label>
             <label class="flex items-center gap-2 text-xs text-rose-300 font-semibold cursor-pointer"><input id="editIsNsfw" type="checkbox" class="accent-rose-500" /> <span>🔞 Gắn mác 18+ (tự ẩn ảnh, bấm để xem)</span></label>
+            <label class="flex items-center gap-2 text-xs text-violet-300 font-semibold cursor-pointer"><input id="editIsUpcoming" type="checkbox" class="accent-violet-400" /> <span>⏳ Chuẩn bị phát hành (hiện trong mục Sắp ra mắt)</span></label>
+          </div>
+          <div id="editUpcomingEtaRow" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-violet-500/[0.06] border border-violet-400/30 rounded-xl p-3">
+            <div>
+              <label class="block text-[11px] font-bold text-violet-200 mb-1">⏳ Thời gian dự kiến phát hành</label>
+              <input id="editReleaseEta" type="text" placeholder="VD: 25/12/2026 · 20:00 hoặc Cuối tuần này" class="w-full bg-surface-2 border border-subtle focus:border-violet-400 rounded-lg px-3 py-2 text-xs text-white" />
+            </div>
+            <div class="flex items-end text-[11px] text-slate-400 pb-1">
+              <span>Khi tick <strong>"Chuẩn bị phát hành"</strong>, game sẽ nổi bật ở mục <strong>⏳ Chuẩn bị phát hành</strong> trong Kho Game kèm thời gian phát hành.</span>
+            </div>
           </div>
         </div>
 
@@ -1292,6 +1325,57 @@
     </div>
   </div>
 
+  <!-- HOME ADMIN BANNER EDITOR MODAL (Admin only) -->
+  <div id="homeBannerEditorModal" data-admin-only="true" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-surface border border-amber-400/40 rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-fade">
+      <div class="px-5 py-4 border-b border-subtle flex items-center justify-between bg-amber-500/[0.06]">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 text-[10px] font-black">👑 ADMIN</span>
+          <h3 class="text-sm sm:text-base font-extrabold text-white">Sửa Banner Thông Báo Trang Chủ</h3>
+        </div>
+        <button id="closeHomeBannerModalBtn" type="button" class="p-1.5 rounded-lg bg-surface-2 text-muted hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form id="homeBannerEditorForm" class="p-5 overflow-y-auto space-y-3.5 text-xs">
+        <label class="flex items-center gap-2 text-slate-200 font-bold cursor-pointer">
+          <input id="hbEnabledInput" type="checkbox" checked class="accent-amber-400" />
+          <span>Hiển thị Banner thông báo này trên Trang Chủ</span>
+        </label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-amber-300 mb-1">Nhãn góc trên (Badge)</label>
+            <input id="hbBadgeInput" type="text" maxlength="60" placeholder="VD: 👑 THÔNG BÁO TỪ ADMIN" class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-sky-300 mb-1">Lịch cập nhật / Ghi chú ngắn (tùy chọn)</label>
+            <input id="hbScheduleInput" type="text" maxlength="90" placeholder="VD: 🗓️ Lịch update: Thứ 6 & Chủ Nhật 20:00" class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-200 mb-1">Tiêu đề thông báo</label>
+          <input id="hbTitleInput" type="text" maxlength="120" placeholder="VD: Lịch cập nhật game tháng 12 & Thông báo hoạt động" class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-200 mb-1">Nội dung thông báo chi tiết</label>
+          <textarea id="hbTextInput" rows="3" maxlength="500" placeholder="Nhập lịch cập nhật game, thông báo bảo trì, sự kiện cộng đồng..." class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white leading-relaxed"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-300 mb-1">Chữ trên nút bấm (để trống để ẩn nút)</label>
+            <input id="hbCtaTextInput" type="text" maxlength="40" placeholder="VD: Xem Kho Game / Vào Chat" class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-300 mb-1">Đích đến khi bấm nút (mục web hoặc link https://)</label>
+            <input id="hbCtaViewInput" type="text" maxlength="300" placeholder="library, chat, vote, news, donate hoặc https://..." class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white" />
+          </div>
+        </div>
+        <div class="pt-3 border-t border-subtle flex items-center justify-end gap-2">
+          <button id="cancelHomeBannerModalBtn" type="button" class="px-4 py-2 rounded-xl bg-surface-2 border border-subtle text-xs font-semibold text-muted hover:text-white">Hủy</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs">💾 Lưu &amp; Đồng bộ Banner</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Lightbox Modal with Prev/Next Navigation -->
   <div id="lightboxModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/94  p-2 sm:p-4">
     <div id="lightboxCounter" class="absolute top-3 left-1/2 -translate-x-1/2 z-20 text-xs font-bold text-slate-200 bg-black/70 border border-white/15 px-3.5 py-1 rounded-full"></div>
@@ -1375,6 +1459,13 @@
         logoImg: DEFAULT_ROBIN_LOGO, themePreset: 'tiemvh', accent: '#f59e0b', gridCols: 4, cardRadius: '14px',
         showHero: true, showNewsTicker: true, showVoteBox: true, heroMode: 'both', heroIntervalSec: 5, hotMinDownloads: 50, hotMinViews: 100, hotRuleMode: 'and',
         showUpdated: true, showPopular: true, showNews: true,
+        homeBannerEnabled: true,
+        homeBannerBadge: '👑 THÔNG BÁO TỪ ADMIN',
+        homeBannerTitle: 'Lịch cập nhật & Thông báo hoạt động ROBIN VIỆT HÓA',
+        homeBannerText: 'Theo dõi lịch ra mắt bản Việt hóa mới, thông báo bảo trì & sự kiện cộng đồng trực tiếp từ Admin tại đây!',
+        homeBannerSchedule: '🗓️ Cập nhật liên tục hàng tuần',
+        homeBannerCtaText: 'Xem Kho Game',
+        homeBannerCtaView: 'library',
         discord: '', facebook: '', youtube: '',
         donateBank: 'Agribank (Chi nhánh Huyện Long Điền - BRVT)', donateAccount: '6001205471157', donateOwner: 'NGUYEN TAN THINH', donateNote: 'Ung ho ROBIN VIET HOA',
         donateMsg: 'Mọi bản Việt hóa trên ROBIN VIỆT HÓA đều được chia sẻ miễn phí. Nếu bạn thích những dự án này, có thể mời mình ly cà phê để có thêm động lực ra mắt bản dịch mới nhanh hơn nhé!',
@@ -3150,12 +3241,35 @@
       return `<span class="${sizeCls} leading-none">🐸</span>`;
     }
 
+    function isUserAccountRegistered() {
+      return !!(state.currentUser && state.currentUser.id && String(state.currentUser.name || '').trim());
+    }
+
     function updateUserProfileNavBtn() {
+      const btn = document.getElementById('userProfileBtn');
       const avEl = document.getElementById('userProfileBtnAvatar');
       const nameEl = document.getElementById('userProfileBtnName');
+      const roleEl = document.getElementById('userProfileBtnRole');
       const u = state.currentUser;
-      if (avEl) avEl.innerHTML = u ? renderAvatarInnerHtml(u.avatar, 'text-xs') : '👤';
-      if (nameEl) nameEl.textContent = u && u.name ? u.name : 'Tạo tên';
+      const isAdm = !IS_LOCKED_PUBLIC;
+      if (avEl) avEl.innerHTML = isAdm ? '👑' : (u ? renderAvatarInnerHtml(u.avatar, 'text-xs') : '👤');
+      if (nameEl) nameEl.textContent = (u && u.name) ? u.name : (isAdm ? 'Admin' : 'Tạo tài khoản');
+      if (roleEl) {
+        if (isAdm) {
+          roleEl.textContent = 'ADMIN';
+          roleEl.className = 'inline-flex items-center px-1.5 py-0.5 rounded bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 text-[9px] font-black tracking-wide shrink-0 shadow';
+        } else if (u && u.name) {
+          roleEl.textContent = 'USER';
+          roleEl.className = 'hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[9px] font-black tracking-wide shrink-0';
+        } else {
+          roleEl.textContent = '';
+          roleEl.className = 'hidden';
+        }
+      }
+      if (btn) {
+        btn.classList.toggle('border-amber-400/70', isAdm);
+        btn.classList.toggle('bg-amber-500/10', isAdm);
+      }
     }
 
     state.currentUser = loadLocalUserProfile();
@@ -4271,17 +4385,65 @@
     const DISCORD_FUNNY_EMOJIS = ['🤣', '😭', '💀', '🤡', '🗿', '🔥', '👑', '💯', '🫡', '🤝', '🫠', '🫣', '😤', '🤯', '🥵', '🥶', '😈', '👀', '🙈', '💩', '🐸', '🍿', '🎮', '❤️‍🔥'];
     const DISCORD_EMOTE_MAP = Object.fromEntries(DISCORD_MEME_EMOTES.map((e) => [e.code, e]));
 
+    const CHAT_REACTIONS = ['👍', '❤️', '😂', '🔥', '😮', '😢', '🎉'];
+    const CHAT_STICKERS = [
+      { id: 'gg', emoji: '🏆', label: 'GG EZ!', sub: 'Đỉnh cao', color: 'from-amber-400/25 to-orange-500/20 border-amber-400/50 text-amber-200' },
+      { id: 'ngon', emoji: '😋', label: 'NGON LÀNH', sub: 'Chuẩn bài', color: 'from-emerald-400/25 to-teal-500/20 border-emerald-400/50 text-emerald-200' },
+      { id: 'xinlink', emoji: '🙏', label: 'XIN LINK AD', sub: 'Hóng patch', color: 'from-sky-400/25 to-indigo-500/20 border-sky-400/50 text-sky-200' },
+      { id: 'chay', emoji: '🔥', label: 'CHÁY QUÁ!', sub: '10 điểm', color: 'from-rose-500/25 to-amber-500/20 border-rose-400/50 text-rose-200' },
+      { id: 'camon', emoji: '💐', label: 'CẢM ƠN AD', sub: 'Quá tâm huyết', color: 'from-pink-500/25 to-rose-500/20 border-pink-400/50 text-pink-200' },
+      { id: 'haha', emoji: '🤣', label: 'CƯỜI XỈU', sub: 'Hài thực sự', color: 'from-yellow-400/25 to-amber-500/20 border-yellow-400/50 text-yellow-200' },
+      { id: 'cay', emoji: '😤', label: 'CAY QUÁ!', sub: 'Boss khó ghê', color: 'from-red-500/25 to-orange-600/20 border-red-400/50 text-red-200' },
+      { id: 'khoc', emoji: '😭', label: 'CẢM ĐỘNG', sub: 'Cốt truyện đỉnh', color: 'from-blue-500/25 to-indigo-500/20 border-blue-400/50 text-blue-200' },
+      { id: 'vip', emoji: '👑', label: 'VIP PRO', sub: 'ROBIN Team', color: 'from-amber-400/30 to-yellow-500/20 border-amber-300/60 text-amber-200' },
+      { id: 'bonk', emoji: '🔨', label: 'BONK!', sub: 'No horny', color: 'from-orange-500/25 to-amber-500/20 border-orange-400/50 text-orange-200' },
+      { id: 'sus', emoji: '🤨', label: 'HƠI SUS...', sub: 'Nghi lắm nha', color: 'from-violet-500/25 to-purple-500/20 border-violet-400/50 text-violet-200' },
+      { id: 'hype', emoji: '🚀', label: 'QUÁ HYPE!', sub: 'Ra mắt ngay đi', color: 'from-cyan-400/25 to-blue-500/20 border-cyan-400/50 text-cyan-200' },
+      { id: 'love', emoji: '💖', label: 'YÊU QUÁ ĐI', sub: 'Thả tim', color: 'from-fuchsia-500/25 to-pink-500/20 border-fuchsia-400/50 text-fuchsia-200' },
+      { id: 'wait', emoji: '⏳', label: 'ĐANG HÓNG', sub: 'Chờ bản mới', color: 'from-indigo-500/25 to-violet-500/20 border-indigo-400/50 text-indigo-200' },
+      { id: 'f', emoji: '🫡', label: 'PRESS F', sub: 'Tôn trọng', color: 'from-slate-500/25 to-zinc-600/20 border-slate-400/50 text-slate-200' },
+      { id: 'ok', emoji: '👌', label: 'OK LUÔN!', sub: 'Đã rõ', color: 'from-lime-400/25 to-emerald-500/20 border-lime-400/50 text-lime-200' }
+    ];
+    const CHAT_STICKER_MAP = Object.fromEntries(CHAT_STICKERS.map((s) => [s.id, s]));
+    const CHAT_GIFS = [
+      { label: 'Vỗ tay', url: 'https://media.giphy.com/media/l3q2XhfQ8oCkm1Ts4/giphy.gif' },
+      { label: 'Cháy quá', url: 'https://media.giphy.com/media/nrXif9YExO9EI/giphy.gif' },
+      { label: 'Cười xỉu', url: 'https://media.giphy.com/media/10JhviFuU2gWD6/giphy.gif' },
+      { label: 'Hype Dance', url: 'https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif' },
+      { label: 'Mèo gõ phím', url: 'https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.gif' },
+      { label: 'Bất ngờ', url: 'https://media.giphy.com/media/3kzJvEump2Y5a/giphy.gif' },
+      { label: 'Thả tim', url: 'https://media.giphy.com/media/26FLdmIp6wJr91JAI/giphy.gif' },
+      { label: 'OK chuẩn', url: 'https://media.giphy.com/media/111ebonMs90YLu/giphy.gif' },
+      { label: 'Đợi chờ', url: 'https://media.giphy.com/media/QBd2kLB5qDmysEXre9/giphy.gif' },
+      { label: 'Ngầu lòi', url: 'https://media.giphy.com/media/62PP2yEIAZF6g/giphy.gif' },
+      { label: 'Chúc mừng', url: 'https://media.giphy.com/media/g9582DNuQppxC/giphy.gif' },
+      { label: 'Khóc ròng', url: 'https://media.giphy.com/media/OPU6wzx8JrHna/giphy.gif' }
+    ];
+
     function formatCommentWithEmotes(rawText) {
       const text = String(rawText || '');
-      const stripped = text.replace(/:[a-z0-9_]+:/gi, (m) => (DISCORD_EMOTE_MAP[m.toLowerCase()] ? '' : m)).trim();
+      const stripped = text
+        .replace(/:[a-z0-9_]+:/gi, (m) => (DISCORD_EMOTE_MAP[m.toLowerCase()] ? '' : m))
+        .replace(/\[sticker:[a-z0-9_]+\]/gi, '')
+        .replace(/\[gif:https?:\/\/[^\]\s]+\]/gi, '')
+        .trim();
       const hasEmote = /:[a-z0-9_]+:/i.test(text) && Array.from(text.matchAll(/:[a-z0-9_]+:/gi)).some((m) => !!DISCORD_EMOTE_MAP[m[0].toLowerCase()]);
-      const escaped = escapeHtml(text);
-      const html = escaped.replace(/:[a-z0-9_]+:/gi, (m) => {
+      let html = escapeHtml(text);
+      html = html.replace(/\[sticker:([a-z0-9_]+)\]/gi, (m, sid) => {
+        const st = CHAT_STICKER_MAP[String(sid || '').toLowerCase()];
+        if (!st) return m;
+        return `<span class="chat-sticker-card bg-gradient-to-br ${st.color}"><span class="text-3xl leading-none">${st.emoji}</span><span class="text-[11px] font-black tracking-wide uppercase">${escapeHtml(st.label)}</span><span class="text-[9.5px] opacity-80">${escapeHtml(st.sub)}</span></span>`;
+      });
+      html = html.replace(/\[gif:(https?:\/\/[^\]\s&lt;&gt;&quot;&#39;]+)\]/gi, (m, rawUrl) => {
+        const cleanUrl = rawUrl.replace(/&amp;/g, '&');
+        return `<img src="${escapeHtml(cleanUrl)}" alt="GIF" loading="lazy" class="chat-gif-img" />`;
+      });
+      html = html.replace(/:[a-z0-9_]+:/gi, (m) => {
         const em = DISCORD_EMOTE_MAP[m.toLowerCase()];
         if (!em) return m;
         return `<span class="discord-emote-inline" title="${escapeHtml(em.name)} (${escapeHtml(em.code)})">${em.svg}</span>`;
       });
-      return (hasEmote && !stripped) ? `<span class="discord-emote-jumbo inline-flex flex-wrap items-center">${html}</span>` : html;
+      return (hasEmote && !stripped && !/\[sticker:|\[gif:/i.test(text)) ? `<span class="discord-emote-jumbo inline-flex flex-wrap items-center">${html}</span>` : html;
     }
 
     function buildDiscordEmoteTrayInnerHtml() {
@@ -4781,11 +4943,15 @@
       const rStats = getGameRatingStats(g.id);
       const saved = getLibEntry(g.id);
       const customBadge = (g.badgeText || '').trim();
-      const statusPill = customBadge
-        ? `<span class="gsl-badge-active">${escapeHtml(customBadge)}</span>`
-        : ((g.status || '').toLowerCase().includes('cập nhật')
-            ? `<span class="gsl-badge-update">CẬP NHẬT</span>`
-            : `<span class="gsl-badge-active">ĐÃ VIỆT HÓA</span>`);
+      const isUpcoming = !!g.isUpcoming;
+      const statusPill = isUpcoming
+        ? `<span class="px-2 py-0.5 rounded-md bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-[10px] font-black tracking-wide shadow-lg border border-violet-300/40">⏳ SẮP PHÁT HÀNH</span>`
+        : (customBadge
+            ? `<span class="gsl-badge-active">${escapeHtml(customBadge)}</span>`
+            : ((g.status || '').toLowerCase().includes('cập nhật')
+                ? `<span class="gsl-badge-update">CẬP NHẬT</span>`
+                : `<span class="gsl-badge-active">ĐÃ VIỆT HÓA</span>`));
+      const verBadgeText = String(g.version || '').trim();
       const ratingHtml = renderCardScoreBadgeHtml(g, rStats);
       return `
         <div class="gsl-game-card overflow-hidden flex flex-col group relative cursor-pointer" data-open-game="${g.id}">
@@ -4805,10 +4971,14 @@
             })()}
             <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/75 to-transparent pointer-events-none"></div>
             <div class="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5 z-10">${statusPill}${isGameHot(g) ? '<span class="px-2 py-0.5 rounded-md bg-gradient-to-r from-orange-500 to-rose-600 text-white text-[10px] font-black tracking-wide shadow-lg border border-amber-300/50">🔥 HOT</span>' : ''}</div>
-            <button type="button" data-toggle-bookmark="${g.id}" title="${saved ? 'Đã lưu trong Thư viện' : 'Lưu vào Thư viện'}"
-              class="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg flex items-center justify-center border transition-all ${saved ? 'bg-indigo-500 border-indigo-400 text-white shadow-lg' : 'bg-black/65 border-white/15 text-slate-200 hover:bg-black/90 hover:text-white'}">
-              <i data-lucide="${saved ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i>
-            </button>
+            <div class="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+              ${verBadgeText ? `<span title="Phiên bản ${escapeHtml(verBadgeText)}" class="px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-sm border border-emerald-400/50 text-emerald-300 text-[10px] font-black tracking-wide shadow-lg max-w-[92px] truncate">${escapeHtml(verBadgeText)}</span>` : ''}
+              <button type="button" data-toggle-bookmark="${g.id}" title="${saved ? 'Đã lưu trong Thư viện' : 'Lưu vào Thư viện'}"
+                class="w-7 h-7 rounded-lg flex items-center justify-center border transition-all ${saved ? 'bg-indigo-500 border-indigo-400 text-white shadow-lg' : 'bg-black/65 border-white/15 text-slate-200 hover:bg-black/90 hover:text-white'}">
+                <i data-lucide="${saved ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            ${isUpcoming && g.releaseEta ? `<div class="absolute bottom-2.5 left-2.5 z-10 px-2 py-0.5 rounded-md bg-violet-950/90 border border-violet-400/55 text-violet-200 text-[10px] font-extrabold shadow-lg flex items-center gap-1"><span>🗓️</span><span class="truncate max-w-[190px]">${escapeHtml(g.releaseEta)}</span></div>` : ''}
             ${canEdit ? `<button type="button" data-edit-game="${g.id}" class="absolute bottom-2.5 right-2.5 px-2 py-1 rounded-md bg-amber-400 text-slate-950 font-bold text-[10px] shadow-lg flex items-center gap-1"><i data-lucide="pencil" class="w-3 h-3"></i>Sửa</button>` : ''}
           </div>
           <div class="p-4 flex flex-col flex-1 justify-between gap-2.5 bg-surface">
@@ -5132,7 +5302,8 @@
             </div>
           </div>`).join('');
       } else {
-        const topVotes = [...visVotes].sort((a, b) => (b.votes || 0) - (a.votes || 0)).slice(0, 6);
+        const topVotesPool = IS_LOCKED_PUBLIC ? visVotes.filter((v) => (v.status || 'voting') !== 'done') : visVotes;
+        const topVotes = [...topVotesPool].sort((a, b) => (b.votes || 0) - (a.votes || 0)).slice(0, 6);
         leftListHtml = topVotes.map((v, idx) => `
           <div data-nav="vote" class="flex items-center justify-between gap-3 p-3 hover:bg-[#1b1f27] transition-colors cursor-pointer border-b border-[#232730] last:border-b-0">
             <div class="flex items-center gap-3 min-w-0">
@@ -5151,24 +5322,39 @@
 
       return `
         <div class="max-w-[1360px] mx-auto px-4 sm:px-6 pt-5 pb-12 space-y-8">
-          <!-- Slim Announcement / Vote Bar (GameStoryLog Play Banner style) -->
-          <div class="gsl-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="w-8 h-8 rounded-lg bg-surface-2 border border-subtle flex items-center justify-center text-amber-400 shrink-0">
-                <i data-lucide="flame" class="w-4 h-4"></i>
-              </div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="text-[13px] font-extrabold text-white">Vote Game Việt Hóa</span>
-                  <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">7 NGUỒN LIVE</span>
+          <!-- Admin Customizable Announcement Banner -->
+          ${(() => {
+            const hbOn = state.ui.homeBannerEnabled !== false;
+            if (!hbOn && IS_LOCKED_PUBLIC) return '';
+            const hbBadge = (state.ui.homeBannerBadge || '👑 THÔNG BÁO TỪ ADMIN').trim();
+            const hbTitle = (state.ui.homeBannerTitle || 'Lịch cập nhật & Thông báo hoạt động ROBIN VIỆT HÓA').trim();
+            const hbText = (state.ui.homeBannerText || '').trim();
+            const hbSched = (state.ui.homeBannerSchedule || '').trim();
+            const hbCtaText = (state.ui.homeBannerCtaText || '').trim();
+            const hbCtaView = (state.ui.homeBannerCtaView || 'library').trim();
+            const isExtUrl = /^https?:\/\//i.test(hbCtaView);
+            return `
+              <div class="rounded-2xl border ${hbOn ? 'border-amber-400/35 bg-gradient-to-r from-amber-500/[0.11] via-[#151a24] to-rose-500/[0.08]' : 'border-dashed border-slate-600 bg-surface/60 opacity-75'} px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400/25 to-rose-500/25 border border-amber-400/45 flex items-center justify-center text-base shrink-0 mt-0.5">📢</div>
+                  <div class="min-w-0 space-y-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded-md bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 text-[10px] font-black tracking-wide uppercase shadow-sm">${escapeHtml(hbBadge)}</span>
+                      ${hbSched ? `<span class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/35 text-sky-200 text-[10.5px] font-bold">${escapeHtml(hbSched)}</span>` : ''}
+                      ${!hbOn ? `<span class="px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 text-[10px] font-bold">Đang ẩn với khách</span>` : ''}
+                    </div>
+                    <div class="text-[13.5px] sm:text-sm font-extrabold text-white leading-snug">${escapeHtml(hbTitle)}</div>
+                    ${hbText ? `<p class="text-xs text-slate-300 leading-relaxed whitespace-pre-line">${escapeHtml(hbText)}</p>` : ''}
+                  </div>
                 </div>
-                <p class="text-xs text-muted truncate">Đề xuất &amp; bình chọn game bạn muốn Việt hóa tiếp theo (Steam, F95Zone, VNDB, Metacritic...)</p>
-              </div>
-            </div>
-            <button type="button" data-nav="vote" class="px-3.5 py-1.5 rounded-lg bg-surface-2 hover:bg-[#242a36] border border-subtle text-xs font-bold text-white flex items-center gap-1.5 shrink-0 transition-colors">
-              <span>Vote ngay</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-            </button>
-          </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+                  ${hbCtaText ? (isExtUrl
+                    ? `<a href="${escapeHtml(hbCtaView)}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors"><span>${escapeHtml(hbCtaText)}</span><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>`
+                    : `<button type="button" data-nav="${escapeHtml(hbCtaView)}" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors"><span>${escapeHtml(hbCtaText)}</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></button>`) : ''}
+                  ${!IS_LOCKED_PUBLIC ? `<button type="button" id="openHomeBannerEditorBtn" class="px-3 py-1.5 rounded-lg bg-surface-2 hover:bg-[#252c3b] border border-amber-400/45 text-amber-300 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors"><i data-lucide="pencil" class="w-3.5 h-3.5"></i><span>Sửa Banner</span></button>` : ''}
+                </div>
+              </div>`;
+          })()}
 
           <!-- Full-Width Hero Showcase Carousel -->
           ${state.ui.showHero ? `<div id="heroCarouselWrap">${renderHeroInner(heroPool, heroIdx, canEdit)}</div>` : ''}
@@ -5226,7 +5412,7 @@
                       <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-1.5 text-[11.5px]">
                           <span class="font-extrabold ${m.isAdmin ? 'text-amber-300' : 'text-white'}">${escapeHtml(m.author || 'Game thủ')}</span>
-                          ${m.isAdmin ? '<span class="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/40 text-[9px] font-black text-amber-300">👑 ADMIN</span>' : ''}
+                          ${m.isAdmin ? '<span class="px-1.5 py-0.5 rounded bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 text-[9px] font-black tracking-wide">👑 ADMIN</span>' : (m.userId && !String(m.userId).startsWith('guest_') ? '<span class="px-1.5 py-0.2 rounded bg-emerald-500/15 border border-emerald-400/30 text-[9px] font-bold text-emerald-300">🎮 USER</span>' : '<span class="px-1.5 py-0.2 rounded bg-slate-700/60 text-[9px] font-semibold text-slate-400">👤 KHÁCH</span>')}
                           ${m.replyTo && m.replyTo.author ? `
                             <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-500/15 border border-indigo-400/35 text-[10px] font-bold text-indigo-200">↩ rep ${escapeHtml(m.replyTo.author)}</span>` : ''}
                           <span class="text-[10.5px] text-slate-500 ml-auto shrink-0">${escapeHtml(fmtRelativeTimeVi(m.createdAt))}</span>
@@ -5302,7 +5488,12 @@
         ...baseGenreKeys
       ]));
 
+      const upcomingAll = visGames.filter((g) => !!g.isUpcoming);
+      const releasedCount = visGames.length - upcomingAll.length;
+      const relFilter = state.libReleaseFilter || 'all';
       let list = visGames.filter((g) => {
+        if (relFilter === 'upcoming' && !g.isUpcoming) return false;
+        if (relFilter === 'released' && g.isUpcoming) return false;
         if (q && !matchGameSearch(g, q)) return false;
         if (state.browseHideSaved && getLibEntry(g.id)) return false;
         if (state.browseHasVideoOnly && !g.videoUrl) return false;
@@ -5320,11 +5511,45 @@
       return `
         <div class="max-w-[1360px] mx-auto px-4 sm:px-6 pt-6 pb-12 space-y-5">
           <!-- Header -->
-          <div class="flex flex-wrap items-baseline gap-3">
-            <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2.5"><span>${state.nsfwMode ? 'Kho Game 18+' : 'Kho Game'}</span>${state.nsfwMode ? '<span class="px-2.5 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/45 text-xs font-black text-rose-300">🔞 18+</span>' : ''}</h1>
-            <span class="text-sm font-mono text-white font-bold">[Tất cả · ${list.length}]</span>
-            <button type="button" data-nav="vote" class="text-sm font-mono text-muted hover:text-white transition-colors">Vote Game</button>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-baseline gap-3">
+              <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2.5"><span>${state.nsfwMode ? 'Kho Game 18+' : 'Kho Game'}</span>${state.nsfwMode ? '<span class="px-2.5 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/45 text-xs font-black text-rose-300">🔞 18+</span>' : ''}</h1>
+              <span id="libHeaderCount" class="text-sm font-mono text-white font-bold">[${relFilter === 'upcoming' ? 'Chuẩn bị phát hành' : (relFilter === 'released' ? 'Đã phát hành' : 'Tất cả')} · ${list.length}]</span>
+              <button type="button" data-nav="vote" class="text-sm font-mono text-muted hover:text-white transition-colors">Vote Game</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+              <button type="button" data-lib-release-filter="all" class="px-3 py-1.5 rounded-lg font-bold border transition-colors ${relFilter === 'all' ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-[#14171c] border-[#232730] text-slate-300 hover:text-white'}">Tất cả (${visGames.length})</button>
+              <button type="button" data-lib-release-filter="released" class="px-3 py-1.5 rounded-lg font-bold border transition-colors ${relFilter === 'released' ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-[#14171c] border-[#232730] text-slate-300 hover:text-white'}">✓ Đã phát hành (${releasedCount})</button>
+              <button type="button" data-lib-release-filter="upcoming" class="px-3 py-1.5 rounded-lg font-bold border transition-colors ${relFilter === 'upcoming' ? 'bg-violet-500/25 border-violet-400 text-violet-200 shadow' : 'bg-[#14171c] border-violet-500/35 text-violet-300 hover:bg-violet-500/15'}">⏳ Chuẩn bị phát hành (${upcomingAll.length})</button>
+            </div>
           </div>
+
+          ${(upcomingAll.length > 0 && relFilter === 'all' && !q) ? `
+          <!-- Upcoming Showcase Strip -->
+          <section class="rounded-2xl border border-violet-500/35 bg-gradient-to-br from-violet-500/[0.09] via-[#131620] to-indigo-500/[0.06] p-4 sm:p-5 space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-md bg-gradient-to-r from-violet-500 to-indigo-500 text-white text-[10.5px] font-black tracking-wide uppercase">⏳ Chuẩn bị phát hành</span>
+                <span class="text-xs font-bold text-slate-300">${upcomingAll.length} dự án sắp ra mắt bản Việt hóa</span>
+              </div>
+              <button type="button" data-lib-release-filter="upcoming" class="text-xs font-bold text-violet-300 hover:text-violet-200">Xem riêng mục này →</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              ${upcomingAll.slice(0, 6).map((ug) => `
+                <div data-open-game="${ug.id}" class="flex items-center gap-3 p-2.5 rounded-xl bg-[#0e1118]/90 hover:bg-[#171c28] border border-violet-400/25 hover:border-violet-400/60 cursor-pointer transition-all group">
+                  <div class="relative w-24 aspect-video rounded-lg overflow-hidden bg-black shrink-0 border border-white/10">
+                    ${ug.cover ? `<img src="${toFastSrc(ug.cover)}" alt="${escapeHtml(ug.title)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform" />` : `<div class="w-full h-full flex items-center justify-center text-violet-300 text-lg">⏳</div>`}
+                  </div>
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="text-xs font-extrabold text-white line-clamp-1 group-hover:text-violet-200">${escapeHtml(ug.title)}</div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                      <span class="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-violet-200 font-bold">🗓️ ${escapeHtml(ug.releaseEta || 'Sắp công bố')}</span>
+                      ${ug.version ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-bold">${escapeHtml(ug.version)}</span>` : ''}
+                    </div>
+                  </div>
+                </div>`).join('')}
+            </div>
+          </section>` : ''}
 
           <!-- Full-width Search Bar -->
           <div class="relative">
@@ -5442,7 +5667,7 @@
             </aside>
 
             <!-- Right Content -->
-            <div class="space-y-5">
+            <div id="libResultsWrap" class="space-y-5">
               ${(() => {
                 if (list.length === 0) {
                   return `
@@ -5929,11 +6154,19 @@
                   <i data-lucide="download-cloud" class="w-3.5 h-3.5 text-emerald-400"></i>
                   <span>Chọn server tải bản Việt hóa ${dlMirrors.length ? `(${dlMirrors.length} link sẵn sàng)` : ''}</span>
                 </div>
+                ${(IS_LOCKED_PUBLIC && !isUserAccountRegistered() && dlMirrors.length) ? `
+                  <div class="rounded-xl bg-amber-500/10 border border-amber-400/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="text-xs text-amber-200 flex items-center gap-2">
+                      <span>🔒</span>
+                      <span>Vui lòng <strong>tạo 1 tài khoản thành viên miễn phí</strong> trên web để mở khóa &amp; tải link game nhé!</span>
+                    </div>
+                    <button type="button" data-open-register-for-dl="1" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shrink-0 transition-colors">Tạo tài khoản ngay</button>
+                  </div>` : ''}
                 ${dlMirrors.length ? `
                   <div class="flex flex-wrap items-center gap-2.5">
                     ${dlMirrors.map((m) => `
                       <a href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="px-4 py-2.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-2 transition shadow-sm ${m.cls}">
-                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <i data-lucide="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? 'lock' : 'download'}" class="w-4 h-4"></i>
                         <span>${escapeHtml(m.label)}</span>
                         <span class="text-[10px] opacity-80 font-semibold">· ${escapeHtml(m.sub)}</span>
                       </a>`).join('')}
@@ -5943,7 +6176,10 @@
                     <span>Đang cập nhật link tải</span>
                   </div>`}
               </div>
-              ${(installGuideText || installImgs.length) ? `
+              ${(() => {
+                const extraLinks = Array.isArray(g.installLinks) ? g.installLinks.filter((x) => x && x.url && /^https?:\/\//i.test(String(x.url).trim())) : [];
+                if (!installGuideText && !installImgs.length && !extraLinks.length) return '';
+                return `
                 <div class="pt-4 border-t border-[#1e232e] space-y-3">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
@@ -5969,7 +6205,24 @@
                         </figure>
                       `).join('')}
                     </div>` : ''}
-                </div>` : ''}
+                  ${extraLinks.length ? `
+                    <div class="pt-2 space-y-2">
+                      <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+                        <i data-lucide="link" class="w-3.5 h-3.5 text-sky-400"></i>
+                        <span>Link tải thêm &amp; Nguồn tải hướng dẫn (${extraLinks.length})</span>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        ${extraLinks.map((lk) => `
+                          <a href="${escapeHtml(lk.url)}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}"
+                            class="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-200 text-xs font-extrabold inline-flex items-center gap-2 transition shadow-sm">
+                            <i data-lucide="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? 'lock' : 'external-link'}" class="w-3.5 h-3.5"></i>
+                            <span>${escapeHtml(lk.label || 'Mở link tải')}</span>
+                            ${lk.note ? `<span class="text-[10px] text-sky-300/80 font-semibold">· ${escapeHtml(lk.note)}</span>` : ''}
+                          </a>`).join('')}
+                      </div>
+                    </div>` : ''}
+                </div>`;
+              })()}
             </div>`;
             })()}
 
@@ -7343,7 +7596,11 @@
     }
 
     function renderVote() {
-      const allVotes = getVisibleVotes();
+      const rawVisibleVotes = getVisibleVotes();
+      const allVotes = IS_LOCKED_PUBLIC
+        ? rawVisibleVotes.filter((v) => (v.status || 'voting') !== 'done')
+        : rawVisibleVotes;
+      if (IS_LOCKED_PUBLIC && state.voteStatusFilter === 'done') state.voteStatusFilter = 'all';
       const totalVotes = allVotes.reduce((s, v) => s + (Number(v.votes) || 0), 0);
       const filtered = allVotes
         .filter((v) => state.voteEngineFilter === 'ALL' || (v.engine || 'Khác') === state.voteEngineFilter)
@@ -7752,7 +8009,7 @@
                 { k: 'all', l: 'Tất cả' },
                 { k: 'voting', l: 'Đang vote' },
                 { k: 'inprogress', l: 'Đang làm' },
-                { k: 'done', l: 'Đã xong' }
+                ...(!IS_LOCKED_PUBLIC ? [{ k: 'done', l: 'Đã xong (Admin)' }] : [])
               ].map((st) => `
                 <button type="button" data-vote-st-filter="${st.k}" class="px-2.5 py-1.5 rounded-lg font-bold border ${state.voteStatusFilter === st.k ? 'bg-surface-2 border-amber-400 text-amber-300' : 'bg-surface border-subtle text-muted hover:text-white'}">${st.l} <span class="opacity-70">(${countByStatus[st.k]})</span></button>
               `).join('')}
@@ -8051,6 +8308,16 @@
             .filter((it) => it.url)
         : [];
       renderEditorInstallImages();
+      editorInstallLinks = Array.isArray(game.installLinks)
+        ? game.installLinks
+            .map((it) => ({
+              label: String((it && it.label) || '').trim(),
+              url: String((it && it.url) || '').trim(),
+              note: String((it && it.note) || '').trim()
+            }))
+            .filter((it) => it.url)
+        : [];
+      renderEditorInstallLinks();
       document.getElementById('editInstallSteps').value = (game.installSteps || []).join('\n');
       document.getElementById('editLinkR2').value = (game.links && game.links.r2) || '';
       document.getElementById('editLinkDrive').value = (game.links && game.links.drive) || '';
@@ -8058,6 +8325,10 @@
       document.getElementById('editLinkMega').value = (game.links && game.links.mega) || '';
       if (document.getElementById('editLinkMegaUp')) document.getElementById('editLinkMegaUp').value = (game.links && game.links.megaup) || '';
       document.getElementById('editFeatured').checked = !!game.featured;
+      const _upCb = document.getElementById('editIsUpcoming');
+      const _upEta = document.getElementById('editReleaseEta');
+      if (_upCb) _upCb.checked = !!game.isUpcoming;
+      if (_upEta) _upEta.value = game.releaseEta || '';
       const _nsfwCb = document.getElementById('editIsNsfw');
       if (_nsfwCb) _nsfwCb.checked = isNew ? Boolean(state.nsfwMode) : isGameNsfw(game);
       if (typeof syncEditorF95ToggleUi === 'function') syncEditorF95ToggleUi();
@@ -8915,8 +9186,9 @@
                   const mentionsMe = !!(myNameLower && !isMine && (String(m.content || '').toLowerCase().includes('@' + myNameLower) || (m.replyTo && String(m.replyTo.author || '').toLowerCase() === myNameLower)));
                   return `
                     <div class="group relative flex items-start gap-3 px-2.5 ${isCompact ? 'py-0.5' : 'pt-2.5 pb-1 mt-1.5'} rounded-xl hover:bg-white/[0.035] transition-colors ${hasTagAll ? 'bg-rose-500/[0.08] border-l-2 border-rose-400' : (mentionsMe ? 'bg-amber-500/[0.07] border-l-2 border-amber-400' : '')}">
-                      <div class="hidden group-hover:flex items-center gap-0.5 absolute -top-2.5 right-2 z-10 px-1.5 py-0.5 rounded-lg bg-[#1a1f29] border border-[#2f3645] shadow-lg text-[11px] text-slate-300">
-                        <button type="button" data-chat-like="${escapeHtml(m.id)}" title="Thả tim" class="px-1.5 py-0.5 rounded hover:bg-white/10 hover:text-amber-300 transition-colors">👍</button>
+                      <div class="hidden group-hover:flex items-center gap-0.5 absolute -top-3 right-2 z-10 px-1.5 py-0.5 rounded-lg bg-[#1a1f29] border border-[#2f3645] shadow-lg text-[12px] text-slate-300">
+                        ${CHAT_REACTIONS.slice(0, 5).map((ej) => `<button type="button" data-chat-react="${escapeHtml(m.id)}" data-react-emoji="${ej}" title="Thả ${ej}" class="px-1 py-0.5 rounded hover:bg-white/15 hover:scale-125 transition-transform">${ej}</button>`).join('')}
+                        <span class="w-px h-3.5 bg-white/10 mx-0.5"></span>
                         <button type="button" data-chat-reply="${escapeHtml(m.id)}" data-chat-reply-author="${escapeHtml(m.author || 'Game thủ')}" data-chat-reply-preview="${escapeHtml(String(m.content || '').slice(0, 80))}" title="Trả lời" class="px-1.5 py-0.5 rounded hover:bg-white/10 hover:text-indigo-300 transition-colors">↩ Rep</button>
                         <button type="button" data-tag-user="${escapeHtml(m.author || 'Game thủ')}" title="Tag người này" class="px-1.5 py-0.5 rounded hover:bg-white/10 hover:text-emerald-300 font-bold transition-colors">@</button>
                         ${canDel ? `<button type="button" data-chat-del="${escapeHtml(m.id)}" title="Xóa tin" class="px-1.5 py-0.5 rounded hover:bg-rose-500/20 hover:text-rose-300 transition-colors">✕</button>` : ''}
@@ -8931,7 +9203,7 @@
                         ${!isCompact ? `
                         <div class="flex flex-wrap items-center gap-1.5">
                           <button type="button" data-tag-user="${escapeHtml(m.author || 'Game thủ')}" class="text-[13px] font-extrabold hover:underline ${m.isAdmin ? 'text-amber-300' : (isMine ? 'text-emerald-300' : 'text-white')}">${escapeHtml(m.author || 'Game thủ')}</button>
-                          ${m.isAdmin ? '<span class="px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/40 text-[9px] font-black text-amber-300">👑 ADMIN</span>' : ''}
+                          ${m.isAdmin ? '<span class="px-1.5 py-0.5 rounded bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 text-[9px] font-black tracking-wide shadow-sm">👑 ADMIN</span>' : (m.userId && !String(m.userId).startsWith('guest_') ? '<span class="px-1.5 py-0.2 rounded bg-emerald-500/15 border border-emerald-400/30 text-[9px] font-bold text-emerald-300">🎮 THÀNH VIÊN</span>' : '<span class="px-1.5 py-0.2 rounded bg-slate-700/60 text-[9px] font-semibold text-slate-400">👤 KHÁCH</span>')}
                           <span class="text-[10.5px] text-slate-500">${escapeHtml(fmtRelativeTimeVi(m.createdAt))}</span>
                         </div>` : ''}
                         ${m.replyTo && m.replyTo.author ? `
@@ -8940,10 +9212,26 @@
                             <span class="truncate text-slate-400 chat-inline-emote-sm">${formatCommentWithEmotes(m.replyTo.preview || '')}</span>
                           </div>` : ''}
                         <div class="text-[13.5px] text-slate-200 leading-relaxed break-words">${formatChatContentHtml(m.content || '', memberNames)}</div>
-                        ${(m.likes || 0) > 0 ? `
-                          <div class="mt-1">
-                            <button type="button" data-chat-like="${escapeHtml(m.id)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-[10.5px] font-bold text-amber-200 hover:bg-amber-500/25 transition-colors">👍 ${m.likes}</button>
-                          </div>` : ''}
+                        ${(() => {
+                          const rx = (m.reactions && typeof m.reactions === 'object') ? { ...m.reactions } : {};
+                          if ((m.likes || 0) > 0 && !rx['👍']) rx['👍'] = m.likes;
+                          const entries = Object.entries(rx).filter(([, c]) => Number(c) > 0);
+                          const isOpenPicker = state.openChatReactId === m.id;
+                          return `
+                            <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                              ${entries.map(([ej, cnt]) => {
+                                const myActor = curUid ? ('u:' + curUid) : '';
+                                const byArr = (m.reactBy && Array.isArray(m.reactBy[ej])) ? m.reactBy[ej] : [];
+                                const active = !!(myActor && byArr.includes(myActor));
+                                return `<button type="button" data-chat-react="${escapeHtml(m.id)}" data-react-emoji="${ej}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-bold transition-colors ${active ? 'bg-amber-500/25 border-amber-400/60 text-amber-200' : 'bg-white/[0.05] border-white/10 text-slate-200 hover:bg-white/10'}"><span>${ej}</span><span>${cnt}</span></button>`;
+                              }).join('')}
+                              <button type="button" data-toggle-msg-react="${escapeHtml(m.id)}" title="Thả cảm xúc" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-white/[0.04] hover:bg-white/10 border border-white/10 text-[10.5px] text-slate-400 hover:text-amber-300 transition-colors">😊+</button>
+                              ${isOpenPicker ? `
+                                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#1a1f29] border border-amber-400/40 shadow-lg">
+                                  ${CHAT_REACTIONS.map((ej) => `<button type="button" data-chat-react="${escapeHtml(m.id)}" data-react-emoji="${ej}" class="px-1 hover:scale-125 transition-transform text-xs">${ej}</button>`).join('')}
+                                </span>` : ''}
+                            </div>`;
+                        })()}
                       </div>
                     </div>`;
                 }).join(''))}
@@ -8952,12 +9240,44 @@
               <!-- Unified Clean Composer + @Mention Popup -->
               <form id="communityChatForm" data-emote-picker-wrap="1" class="relative p-3 border-t border-[#232730] bg-[#14171c] space-y-2">
                 <div id="chatMentionPopup" class="hidden absolute bottom-full left-3 right-3 sm:right-auto sm:w-72 mb-2 z-30 rounded-xl bg-[#181c24] border border-[#2f3645] shadow-2xl overflow-hidden"></div>
-                <div data-emote-tray="1" class="hidden p-2.5 rounded-xl bg-[#101319] border border-[#2c3240] space-y-2 max-h-48 overflow-y-auto">
-                  <div class="grid grid-cols-8 gap-1.5">
-                    ${DISCORD_MEME_EMOTES.map((em) => `<button type="button" data-insert-emote="${em.code}" title="${escapeHtml(em.name)}" class="discord-emote-btn p-1">${em.svg}</button>`).join('')}
+                <div data-emote-tray="1" class="hidden p-2.5 rounded-xl bg-[#101319] border border-[#2c3240] space-y-2.5">
+                  <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+                    <div class="flex items-center gap-1.5 text-[11px] font-extrabold">
+                      <button type="button" data-chat-picker-tab="emote" class="px-2.5 py-1 rounded-lg transition-colors ${(state.chatPickerTab || 'emote') === 'emote' ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40' : 'text-slate-400 hover:text-white'}">😀 Emote</button>
+                      <button type="button" data-chat-picker-tab="sticker" class="px-2.5 py-1 rounded-lg transition-colors ${state.chatPickerTab === 'sticker' ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/45' : 'text-slate-400 hover:text-white'}">🎨 Sticker (${CHAT_STICKERS.length})</button>
+                      <button type="button" data-chat-picker-tab="gif" class="px-2.5 py-1 rounded-lg transition-colors ${state.chatPickerTab === 'gif' ? 'bg-rose-500/25 text-rose-200 border border-rose-400/45' : 'text-slate-400 hover:text-white'}">🎞️ GIF (${CHAT_GIFS.length})</button>
+                    </div>
+                    <span class="text-[10px] text-slate-400 hidden sm:inline">Bấm Sticker/GIF để gửi ngay</span>
                   </div>
-                  <div class="pt-2 border-t border-white/10 flex flex-wrap gap-1">
-                    ${DISCORD_FUNNY_EMOJIS.map((ej) => `<button type="button" data-insert-emote="${ej}" class="w-7 h-7 rounded-lg hover:bg-white/10 text-sm flex items-center justify-center">${ej}</button>`).join('')}
+                  <div class="max-h-56 overflow-y-auto pr-1">
+                    <div data-chat-picker-panel="emote" class="${(state.chatPickerTab || 'emote') === 'emote' ? '' : 'hidden'} space-y-2">
+                      <div class="grid grid-cols-8 gap-1.5">
+                        ${DISCORD_MEME_EMOTES.map((em) => `<button type="button" data-insert-emote="${em.code}" title="${escapeHtml(em.name)}" class="discord-emote-btn p-1">${em.svg}</button>`).join('')}
+                      </div>
+                      <div class="pt-2 border-t border-white/10 flex flex-wrap gap-1">
+                        ${DISCORD_FUNNY_EMOJIS.map((ej) => `<button type="button" data-insert-emote="${ej}" class="w-7 h-7 rounded-lg hover:bg-white/10 text-sm flex items-center justify-center">${ej}</button>`).join('')}
+                      </div>
+                    </div>
+                    <div data-chat-picker-panel="sticker" class="${state.chatPickerTab === 'sticker' ? '' : 'hidden'} grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      ${CHAT_STICKERS.map((st) => `
+                        <button type="button" data-send-chat-token="[sticker:${st.id}]" class="flex flex-col items-center justify-center gap-0.5 p-2 rounded-xl border bg-gradient-to-br ${st.color} hover:scale-[1.03] transition-transform">
+                          <span class="text-2xl leading-none">${st.emoji}</span>
+                          <span class="text-[10px] font-black uppercase">${escapeHtml(st.label)}</span>
+                        </button>`).join('')}
+                    </div>
+                    <div data-chat-picker-panel="gif" class="${state.chatPickerTab === 'gif' ? '' : 'hidden'} space-y-2.5">
+                      <div class="flex items-center gap-1.5">
+                        <input id="chatCustomGifUrlInput" type="text" placeholder="Dán bất kỳ link ảnh GIF (https://...gif) rồi bấm Gửi GIF..." class="flex-1 bg-[#181c24] border border-[#2c3240] rounded-lg px-2.5 py-1.5 text-[11px] text-white" />
+                        <button type="button" id="chatSendCustomGifBtn" class="px-2.5 py-1.5 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 border border-rose-400/50 text-[11px] font-extrabold text-rose-200 shrink-0">Gửi GIF</button>
+                      </div>
+                      <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                        ${CHAT_GIFS.map((gf) => `
+                          <button type="button" data-send-chat-token="[gif:${escapeHtml(gf.url)}]" title="${escapeHtml(gf.label)}" class="group relative rounded-lg overflow-hidden border border-white/10 hover:border-rose-400/60 bg-black aspect-video">
+                            <img src="${escapeHtml(gf.url)}" alt="${escapeHtml(gf.label)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            <span class="absolute inset-x-0 bottom-0 bg-black/70 text-[9.5px] font-bold text-white px-1 py-0.5 truncate">${escapeHtml(gf.label)}</span>
+                          </button>`).join('')}
+                      </div>
+                    </div>
                   </div>
                 </div>
                 ${state.chatReplyTo ? `
@@ -9258,6 +9578,114 @@
         if (inp) inp.focus();
         return;
       }
+      const libRelBtn = e.target.closest('[data-lib-release-filter]');
+      if (libRelBtn) {
+        state.libReleaseFilter = libRelBtn.getAttribute('data-lib-release-filter') || 'all';
+        state.libPage = 1;
+        render();
+        return;
+      }
+
+      const openHbBtn = e.target.closest('#openHomeBannerEditorBtn');
+      if (openHbBtn && !IS_LOCKED_PUBLIC) {
+        const m = document.getElementById('homeBannerEditorModal');
+        if (m) {
+          document.getElementById('hbEnabledInput').checked = state.ui.homeBannerEnabled !== false;
+          document.getElementById('hbBadgeInput').value = state.ui.homeBannerBadge || '👑 THÔNG BÁO TỪ ADMIN';
+          document.getElementById('hbScheduleInput').value = state.ui.homeBannerSchedule || '';
+          document.getElementById('hbTitleInput').value = state.ui.homeBannerTitle || '';
+          document.getElementById('hbTextInput').value = state.ui.homeBannerText || '';
+          document.getElementById('hbCtaTextInput').value = state.ui.homeBannerCtaText || '';
+          document.getElementById('hbCtaViewInput').value = state.ui.homeBannerCtaView || 'library';
+          m.classList.remove('hidden');
+          m.classList.add('flex');
+        }
+        return;
+      }
+
+      const pickerTabBtn = e.target.closest('[data-chat-picker-tab]');
+      if (pickerTabBtn) {
+        const tab = pickerTabBtn.getAttribute('data-chat-picker-tab') || 'emote';
+        state.chatPickerTab = tab;
+        const tray = pickerTabBtn.closest('[data-emote-tray]');
+        if (tray) {
+          tray.querySelectorAll('[data-chat-picker-tab]').forEach((b) => {
+            const k = b.getAttribute('data-chat-picker-tab');
+            b.className = 'px-2.5 py-1 rounded-lg transition-colors ' + (k === tab
+              ? (tab === 'sticker' ? 'bg-indigo-500/25 text-indigo-200 border border-indigo-400/45' : (tab === 'gif' ? 'bg-rose-500/25 text-rose-200 border border-rose-400/45' : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'))
+              : 'text-slate-400 hover:text-white');
+          });
+          tray.querySelectorAll('[data-chat-picker-panel]').forEach((p) => {
+            p.classList.toggle('hidden', p.getAttribute('data-chat-picker-panel') !== tab);
+          });
+        }
+        return;
+      }
+
+      const sendTokenBtn = e.target.closest('[data-send-chat-token]');
+      if (sendTokenBtn) {
+        const tok = sendTokenBtn.getAttribute('data-send-chat-token') || '';
+        const inp = document.getElementById('chatMessageInput');
+        const form = document.getElementById('communityChatForm');
+        if (tok && inp && form) {
+          inp.value = (inp.value ? inp.value.trim() + ' ' : '') + tok;
+          const tray = form.querySelector('[data-emote-tray]');
+          if (tray) tray.classList.add('hidden');
+          form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }
+        return;
+      }
+
+      const customGifBtn = e.target.closest('#chatSendCustomGifBtn');
+      if (customGifBtn) {
+        const urlInp = document.getElementById('chatCustomGifUrlInput');
+        const rawU = (urlInp && urlInp.value || '').trim();
+        if (!/^https?:\/\//i.test(rawU)) { showToast('Vui lòng dán link GIF hợp lệ (bắt đầu bằng https://)', 'error'); return; }
+        const inp = document.getElementById('chatMessageInput');
+        const form = document.getElementById('communityChatForm');
+        if (inp && form) {
+          inp.value = (inp.value ? inp.value.trim() + ' ' : '') + `[gif:${rawU}]`;
+          if (urlInp) urlInp.value = '';
+          const tray = form.querySelector('[data-emote-tray]');
+          if (tray) tray.classList.add('hidden');
+          form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }
+        return;
+      }
+
+      const toggleMsgReactBtn = e.target.closest('[data-toggle-msg-react]');
+      if (toggleMsgReactBtn) {
+        const mid = toggleMsgReactBtn.getAttribute('data-toggle-msg-react');
+        state.openChatReactId = (state.openChatReactId === mid) ? null : mid;
+        render();
+        return;
+      }
+
+      const chatReactBtn = e.target.closest('[data-chat-react]');
+      if (chatReactBtn) {
+        const mid = chatReactBtn.getAttribute('data-chat-react');
+        const emoji = chatReactBtn.getAttribute('data-react-emoji') || '👍';
+        const rm = state.chatRoom || 'chung';
+        state.openChatReactId = null;
+        if (IS_CLOUD_HOSTED) {
+          fetch('/api/community', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'chat_react', room: rm, id: mid, emoji, deviceId: getOrCreateDeviceId() })
+          }).then((r) => r.ok ? r.json() : null).then((d) => {
+            if (d && Array.isArray(d.messages)) { state.chatMessages[rm] = d.messages; render(); }
+          }).catch(() => {});
+        } else {
+          const m = (state.chatMessages[rm] || []).find((x) => x.id === mid);
+          if (m) {
+            if (!m.reactions || typeof m.reactions !== 'object') m.reactions = {};
+            m.reactions[emoji] = (Number(m.reactions[emoji]) || 0) + 1;
+            render();
+          }
+        }
+        return;
+      }
+
       const chatLikeBtn = e.target.closest('[data-chat-like]');
       if (chatLikeBtn) {
         const mid = chatLikeBtn.getAttribute('data-chat-like');
@@ -9326,8 +9754,26 @@
         return;
       }
 
+      const regForDlBtn = e.target.closest('[data-open-register-for-dl]');
+      if (regForDlBtn) {
+        openUserProfileModal('🔒 Tạo 1 tài khoản thành viên miễn phí trên ROBIN để mở khóa & tải bản Việt hóa ngay!', () => {
+          render();
+          showToast('✓ Tạo tài khoản thành công! Đã mở khóa toàn bộ link tải.');
+        });
+        return;
+      }
+
       const dlLink = e.target.closest('[data-download-game]');
       if (dlLink) {
+        if (IS_LOCKED_PUBLIC && !isUserAccountRegistered()) {
+          e.preventDefault();
+          e.stopPropagation();
+          openUserProfileModal('🔒 Để tải link Việt hóa, bạn vui lòng tạo 1 tài khoản thành viên miễn phí trên ROBIN trước nhé (chỉ mất 5 giây)!', () => {
+            render();
+            showToast('✓ Đã tạo tài khoản & mở khóa link tải! Bấm lại server để tải ngay.');
+          });
+          return;
+        }
         const g = state.games.find((x) => x.id === dlLink.getAttribute('data-download-game'));
         if (g) {
           g.downloads = (g.downloads || 0) + 1;
@@ -10528,7 +10974,7 @@
     });
 
     function normText(s) {
-      return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return String(s || '').toLowerCase().replace(/[đĐ]/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     }
 
     let _liveVoteList = [];
@@ -11535,10 +11981,10 @@
       .toLowerCase();
 
     function matchGameSearch(g, rawQ) {
-      const q = stripVn(rawQ).trim();
+      const q = normText(rawQ).trim();
       if (!q) return true;
-      const hay = stripVn([
-        g.title, g.subtitle, g.engine, g.version,
+      const hay = normText([
+        g.title, g.viTitle, g.subtitle, g.developer, g.engine, g.version, g.releaseEta,
         (g.genres || []).join(' '),
         (g.customTags || []).join(' '),
         g.summary
@@ -12242,6 +12688,9 @@
           installImages: editorInstallImages
             .map((it) => ({ url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() }))
             .filter((it) => it.url),
+          installLinks: editorInstallLinks
+            .map((it) => ({ label: String((it && it.label) || '').trim() || 'Link tải', url: String((it && it.url) || '').trim(), note: String((it && it.note) || '').trim() }))
+            .filter((it) => it.url),
           installSteps: steps.length ? steps : ['Giải nén và chép vào thư mục game'],
           links: {
             r2: document.getElementById('editLinkR2').value.trim(),
@@ -12252,6 +12701,8 @@
           },
           downloadUrl: (document.getElementById('editLinkR2').value.trim() || document.getElementById('editLinkDrive').value.trim() || (document.getElementById('editLinkGofile') ? document.getElementById('editLinkGofile').value.trim() : '') || document.getElementById('editLinkMega').value.trim() || (document.getElementById('editLinkMegaUp') ? document.getElementById('editLinkMegaUp').value.trim() : '')),
           featured: document.getElementById('editFeatured').checked,
+          isUpcoming: !!(document.getElementById('editIsUpcoming') && document.getElementById('editIsUpcoming').checked),
+          releaseEta: document.getElementById('editReleaseEta') ? document.getElementById('editReleaseEta').value.trim() : '',
           isNsfw: !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked),
           hideViews: !(document.getElementById('editShowViews') ? document.getElementById('editShowViews').checked : true),
           hideDownloads: !(document.getElementById('editShowDownloads') ? document.getElementById('editShowDownloads').checked : true),
@@ -12491,21 +12942,114 @@
         return;
       }
     });
+    let _imeComposing = false;
+    let _libSearchTimer = null;
+    document.addEventListener('compositionstart', () => { _imeComposing = true; });
+    document.addEventListener('compositionend', (e) => {
+      _imeComposing = false;
+      if (e.target && (e.target.id === 'libSearchInput' || e.target.id === 'myLibSearchInput')) {
+        e.target.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+
+    function refreshLibResultsPartial() {
+      const wrap = document.getElementById('libResultsWrap');
+      if (!wrap) { render(); return; }
+      const tmp = document.createElement('div');
+      tmp.innerHTML = renderLibrary();
+      const newWrap = tmp.querySelector('#libResultsWrap');
+      const newCnt = tmp.querySelector('#libHeaderCount');
+      const curCnt = document.getElementById('libHeaderCount');
+      if (newWrap) wrap.innerHTML = newWrap.innerHTML;
+      if (newCnt && curCnt) curCnt.textContent = newCnt.textContent;
+      if (window.lucide) lucide.createIcons();
+    }
+
     document.addEventListener('input', (e) => {
+      if (e.isComposing || _imeComposing) return;
       if (e.target && e.target.id === 'myLibSearchInput') {
         state.myLibSearch = e.target.value;
-        const pos = e.target.selectionStart;
-        render();
-        const el = document.getElementById('myLibSearchInput');
-        if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) {} }
+        clearTimeout(_libSearchTimer);
+        _libSearchTimer = setTimeout(() => {
+          const pos = e.target.selectionStart;
+          render();
+          const el = document.getElementById('myLibSearchInput');
+          if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) {} }
+        }, 180);
       }
       if (e.target && e.target.id === 'libSearchInput') {
         state.searchQuery = e.target.value;
-        const pos = e.target.selectionStart;
-        render();
-        const el = document.getElementById('libSearchInput');
-        if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) {} }
+        state.libPage = 1;
+        clearTimeout(_libSearchTimer);
+        _libSearchTimer = setTimeout(refreshLibResultsPartial, 120);
       }
+    });
+
+    let editorInstallLinks = [];
+    function renderEditorInstallLinks() {
+      const box = document.getElementById('editInstallLinksList');
+      const cnt = document.getElementById('editInstallLinksCount');
+      if (cnt) cnt.textContent = String(editorInstallLinks.length);
+      if (!box) return;
+      if (!editorInstallLinks.length) {
+        box.innerHTML = '<div class="text-[11px] text-slate-400 italic py-1">Chưa có link tải thêm nào. Dán bất kỳ link nào ở trên rồi bấm + Thêm.</div>';
+        return;
+      }
+      box.innerHTML = editorInstallLinks.map((lk, idx) => `
+        <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#0f131b] border border-sky-400/25 text-xs">
+          <div class="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
+            <span class="font-bold text-sky-300">${escapeHtml(lk.label || 'Link tải')}</span>
+            ${lk.note ? `<span class="text-[10.5px] text-slate-400">(${escapeHtml(lk.note)})</span>` : ''}
+            <span class="text-[10.5px] text-slate-500 truncate max-w-[260px]">${escapeHtml(lk.url)}</span>
+          </div>
+          <button type="button" data-del-install-link="${idx}" class="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-[10.5px] font-bold">Xóa</button>
+        </div>`).join('');
+    }
+
+    document.getElementById('addInstallLinkBtn')?.addEventListener('click', () => {
+      const lbl = (document.getElementById('addInstallLinkLabelInput')?.value || '').trim();
+      const url = (document.getElementById('addInstallLinkUrlInput')?.value || '').trim();
+      const note = (document.getElementById('addInstallLinkNoteInput')?.value || '').trim();
+      if (!url || !/^https?:\/\//i.test(url)) {
+        showToast('Vui lòng nhập link hợp lệ bắt đầu bằng http:// hoặc https://', 'error');
+        return;
+      }
+      editorInstallLinks.push({ label: lbl || 'Tải tại đây', url, note });
+      document.getElementById('addInstallLinkLabelInput').value = '';
+      document.getElementById('addInstallLinkUrlInput').value = '';
+      document.getElementById('addInstallLinkNoteInput').value = '';
+      renderEditorInstallLinks();
+    });
+
+    document.getElementById('editInstallLinksList')?.addEventListener('click', (e) => {
+      const del = e.target.closest('[data-del-install-link]');
+      if (!del) return;
+      const idx = parseInt(del.getAttribute('data-del-install-link'), 10);
+      if (!Number.isNaN(idx)) {
+        editorInstallLinks.splice(idx, 1);
+        renderEditorInstallLinks();
+      }
+    });
+
+    const closeHbModal = () => {
+      const m = document.getElementById('homeBannerEditorModal');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    };
+    document.getElementById('closeHomeBannerModalBtn')?.addEventListener('click', closeHbModal);
+    document.getElementById('cancelHomeBannerModalBtn')?.addEventListener('click', closeHbModal);
+    document.getElementById('homeBannerEditorForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.ui.homeBannerEnabled = !!document.getElementById('hbEnabledInput').checked;
+      state.ui.homeBannerBadge = document.getElementById('hbBadgeInput').value.trim() || '👑 THÔNG BÁO TỪ ADMIN';
+      state.ui.homeBannerSchedule = document.getElementById('hbScheduleInput').value.trim();
+      state.ui.homeBannerTitle = document.getElementById('hbTitleInput').value.trim() || 'Thông báo từ Admin';
+      state.ui.homeBannerText = document.getElementById('hbTextInput').value.trim();
+      state.ui.homeBannerCtaText = document.getElementById('hbCtaTextInput').value.trim();
+      state.ui.homeBannerCtaView = document.getElementById('hbCtaViewInput').value.trim();
+      persistState();
+      closeHbModal();
+      render();
+      showToast('✓ Đã cập nhật Banner thông báo Trang Chủ!');
     });
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
