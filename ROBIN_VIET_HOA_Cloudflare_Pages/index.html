@@ -922,8 +922,9 @@
             class="w-full bg-surface-2 border border-emerald-500/35 focus:border-emerald-400 focus:outline-none rounded-lg px-2.5 py-2 text-xs text-white placeholder:text-slate-500" />
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-          <div><label class="block text-xs font-semibold text-muted mb-1">Phiên bản</label><input id="editVersion" type="text" class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+          <div><label class="block text-xs font-semibold text-emerald-300/90 mb-1">Phiên bản VH</label><input id="editVersion" type="text" placeholder="VD: v1.0" class="w-full bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" /></div>
+          <div><label class="block text-xs font-semibold text-amber-300/90 mb-1">Bản game mới nhất</label><input id="editLatestVersion" type="text" placeholder="VD: v1.5 (nếu có)" class="w-full bg-surface-2 border border-amber-400/35 focus:border-amber-400 rounded-lg px-2.5 py-2 text-xs text-white" /></div>
           <div>
             <label class="block text-xs font-semibold text-muted mb-1">Trạng thái</label>
             <select id="editStatus" class="w-full bg-surface-2 border border-subtle rounded-lg px-2 py-2 text-xs text-white">
@@ -4938,6 +4939,20 @@
       } catch (_) {}
     }
 
+    function getGameLatestVersionInfo(g) {
+      const patchVer = String((g && g.version) || '').trim();
+      let latestVer = String((g && g.latestVersion) || '').trim();
+      if (!latestVer && typeof getGameF95ThreadUrl === 'function') {
+        const f95Url = getGameF95ThreadUrl(g);
+        const cObj = (f95Url && state.f95LiveDlCache && state.f95LiveDlCache[f95Url]) || null;
+        const liveV = String((cObj && cObj.info && cObj.info.version) || '').trim();
+        if (liveV) latestVer = liveV;
+      }
+      const normV = (v) => String(v || '').toLowerCase().replace(/^v/i, '').replace(/\s+/g, '').trim();
+      const hasNewer = !!(latestVer && (!patchVer || normV(latestVer) !== normV(patchVer)));
+      return { patchVer, latestVer, hasNewer };
+    }
+
     function renderGameCard(g, opts = {}) {
       const canEdit = state.editMode && !IS_LOCKED_PUBLIC;
       const rStats = getGameRatingStats(g.id);
@@ -4951,7 +4966,8 @@
             : ((g.status || '').toLowerCase().includes('cập nhật')
                 ? `<span class="gsl-badge-update">CẬP NHẬT</span>`
                 : `<span class="gsl-badge-active">ĐÃ VIỆT HÓA</span>`));
-      const verBadgeText = String(g.version || '').trim();
+      const vInfo = getGameLatestVersionInfo(g);
+      const verBadgeText = vInfo.patchVer;
       const ratingHtml = renderCardScoreBadgeHtml(g, rStats);
       return `
         <div class="gsl-game-card overflow-hidden flex flex-col group relative cursor-pointer" data-open-game="${g.id}">
@@ -4972,7 +4988,7 @@
             <div class="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/75 to-transparent pointer-events-none"></div>
             <div class="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5 z-10">${statusPill}${isGameHot(g) ? '<span class="px-2 py-0.5 rounded-md bg-gradient-to-r from-orange-500 to-rose-600 text-white text-[10px] font-black tracking-wide shadow-lg border border-amber-300/50">🔥 HOT</span>' : ''}</div>
             <div class="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
-              ${verBadgeText ? `<span title="Phiên bản ${escapeHtml(verBadgeText)}" class="px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-sm border border-emerald-400/50 text-emerald-300 text-[10px] font-black tracking-wide shadow-lg max-w-[92px] truncate">${escapeHtml(verBadgeText)}</span>` : ''}
+              ${verBadgeText ? `<span title="Phiên bản Việt hóa: ${escapeHtml(verBadgeText)}" class="px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-sm border border-emerald-400/55 text-emerald-300 text-[10px] font-black tracking-wide shadow-lg max-w-[100px] truncate">${escapeHtml(verBadgeText)}</span>` : ''}
               <button type="button" data-toggle-bookmark="${g.id}" title="${saved ? 'Đã lưu trong Thư viện' : 'Lưu vào Thư viện'}"
                 class="w-7 h-7 rounded-lg flex items-center justify-center border transition-all ${saved ? 'bg-indigo-500 border-indigo-400 text-white shadow-lg' : 'bg-black/65 border-white/15 text-slate-200 hover:bg-black/90 hover:text-white'}">
                 <i data-lucide="${saved ? 'bookmark-check' : 'bookmark'}" class="w-3.5 h-3.5"></i>
@@ -4989,7 +5005,7 @@
             <div class="space-y-1.5 pt-2 border-t border-[#1e222b] text-xs">
               <div class="flex items-center justify-between gap-2">
                 <div class="shrink-0">${ratingHtml}</div>
-                <div class="font-bold text-slate-200 truncate text-right" title="${escapeHtml(g.version || 'v1.0')}">${escapeHtml(String(g.version || 'v1.0').split('·')[0].trim())}</div>
+                <div class="font-bold truncate text-right ${vInfo.hasNewer ? 'text-amber-300' : 'text-slate-200'}" title="${vInfo.hasNewer ? `Bản game mới nhất: ${escapeHtml(vInfo.latestVer)} (Bản dịch: ${escapeHtml(g.version || 'v1.0')})` : `Phiên bản mới nhất: ${escapeHtml(g.version || 'v1.0')}`}">${vInfo.hasNewer ? `⬆ Mới nhất: ${escapeHtml(vInfo.latestVer)}` : escapeHtml(String(g.version || 'v1.0').split('·')[0].trim())}</div>
               </div>
               <div class="flex items-center justify-between gap-2 text-[11.5px] text-muted">
                 <span class="truncate">${escapeHtml(g.releaseFull || g.releaseDate || '2026')}</span>
@@ -6142,6 +6158,12 @@
                 <div class="space-y-1">
                   <div class="text-xs font-bold uppercase tracking-wider text-emerald-400">Bản Việt Hóa Chính Thức</div>
                   <h3 class="text-lg font-extrabold text-white">${escapeHtml(g.title)} (${escapeHtml(g.version || 'v1.0')})</h3>
+                  ${(() => {
+                    const _dv = getGameLatestVersionInfo(g);
+                    return _dv.hasNewer
+                      ? `<div class="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/45 text-[11px] font-bold text-amber-200"><span>🔔 Game đã có bản mới nhất:</span><strong class="text-white">${escapeHtml(_dv.latestVer)}</strong><span class="text-amber-300/80">(Bản dịch hiện tại: ${escapeHtml(_dv.patchVer || 'v1.0')})</span></div>`
+                      : '';
+                  })()}
                   <p class="text-xs text-muted">${escapeHtml(g.updateNote || 'Đã kiểm duyệt chéo & vá đầy đủ font tiếng Việt.')}</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0 self-start">
@@ -8265,6 +8287,8 @@
       document.getElementById('editReleaseFull').value = game.releaseFull || '';
       document.getElementById('editTranslator').value = game.translator || 'ROBIN VIỆT HÓA';
       document.getElementById('editVersion').value = game.version || 'v1.0';
+      const _lvInp = document.getElementById('editLatestVersion');
+      if (_lvInp) _lvInp.value = game.latestVersion || '';
       window._editorPickedChangelog = null;
       const _chList = document.getElementById('editChangelogVersionsList');
       if (_chList) _chList.innerHTML = '';
@@ -12665,6 +12689,7 @@
           releaseFull: document.getElementById('editReleaseFull').value.trim(),
           translator: document.getElementById('editTranslator').value.trim() || 'ROBIN VIỆT HÓA',
           version: document.getElementById('editVersion').value.trim() || 'v1.0',
+          latestVersion: document.getElementById('editLatestVersion') ? document.getElementById('editLatestVersion').value.trim() : '',
           status: document.getElementById('editStatus').value,
           badgeText: document.getElementById('editBadgeText') ? document.getElementById('editBadgeText').value.trim() : '',
           engine: document.getElementById('editEngine').value.trim() || 'Khác',
