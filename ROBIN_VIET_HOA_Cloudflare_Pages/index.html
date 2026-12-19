@@ -1083,10 +1083,10 @@
               <span class="text-[10.5px] font-bold text-slate-400"><span id="editInstallLinksCount">0</span> link thêm</span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              <input id="addInstallLinkLabelInput" type="text" placeholder="Tên nút (VD: Tải game gốc tại đây)" class="sm:col-span-4 bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" />
+              <input id="addInstallLinkLabelInput" type="text" placeholder="Tên nút (VD: Tải game gốc)" class="sm:col-span-3 bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" />
               <input id="addInstallLinkUrlInput" type="text" placeholder="Dán bất kỳ link https://... nào" class="sm:col-span-5 bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" />
               <input id="addInstallLinkNoteInput" type="text" placeholder="Ghi chú (tùy chọn)" class="sm:col-span-2 bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" />
-              <button id="addInstallLinkBtn" type="button" class="sm:col-span-1 px-2.5 py-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-xs font-extrabold text-sky-200 transition">+ Thêm</button>
+              <button id="addInstallLinkBtn" type="button" class="sm:col-span-2 px-3 py-2 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/50 text-xs font-extrabold text-sky-200 whitespace-nowrap transition">+ Thêm link</button>
             </div>
             <div id="editInstallLinksList" class="space-y-1.5"></div>
           </div>
@@ -6212,23 +6212,10 @@
                   </div>
                   ${installGuideText ? `
                     <div class="rounded-xl bg-[#0e1117] border border-[#232936] p-3.5 sm:p-4 text-xs sm:text-sm text-slate-200/95 leading-relaxed space-y-2">
-                      ${formatRichText(installGuideText)}
-                    </div>` : ''}
-                  ${installImgs.length ? `
-                    <div class="grid ${installImgs.length === 1 ? 'grid-cols-1 max-w-2xl' : 'grid-cols-1 sm:grid-cols-2'} gap-3">
-                      ${installImgs.map((im, idx) => `
-                        <figure class="rounded-xl overflow-hidden bg-[#0b0e14] border border-[#232936] hover:border-emerald-400/50 transition group">
-                          <button type="button" data-install-img-idx="${idx}" class="relative block w-full aspect-video bg-black overflow-hidden cursor-zoom-in">
-                            <img src="${toFastSrc(im.url)}" alt="${escapeHtml(im.caption || `Hướng dẫn cài bước ${idx + 1}`)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" />
-                            <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/15 text-[10.5px] font-extrabold text-emerald-300">Ảnh ${idx + 1}</span>
-                            <span class="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-black/75 border border-white/15 text-[10.5px] font-bold text-white opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1"><i data-lucide="zoom-in" class="w-3 h-3"></i>Phóng to</span>
-                          </button>
-                          ${im.caption ? `<figcaption class="px-3 py-2 text-xs text-slate-300 border-t border-[#1e232e] bg-[#10141c]">${escapeHtml(im.caption)}</figcaption>` : ''}
-                        </figure>
-                      `).join('')}
+                      ${formatRichText(installGuideText).replace(/(^|[\s(>])(https?:\/\/[^\s<)&quot;&#39;]+)/gi, (m, pre, u) => `${pre}<a href="${u}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="text-sky-400 hover:text-sky-300 underline break-all font-semibold">${u}</a>`)}
                     </div>` : ''}
                   ${extraLinks.length ? `
-                    <div class="pt-2 space-y-2">
+                    <div class="pt-1 space-y-2">
                       <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
                         <i data-lucide="link" class="w-3.5 h-3.5 text-sky-400"></i>
                         <span>Link tải thêm &amp; Nguồn tải hướng dẫn (${extraLinks.length})</span>
@@ -6242,6 +6229,19 @@
                             ${lk.note ? `<span class="text-[10px] text-sky-300/80 font-semibold">· ${escapeHtml(lk.note)}</span>` : ''}
                           </a>`).join('')}
                       </div>
+                    </div>` : ''}
+                  ${installImgs.length ? `
+                    <div class="grid ${installImgs.length === 1 ? 'grid-cols-1 max-w-2xl' : 'grid-cols-1 sm:grid-cols-2'} gap-3">
+                      ${installImgs.map((im, idx) => `
+                        <figure class="rounded-xl overflow-hidden bg-[#0b0e14] border border-[#232936] hover:border-emerald-400/50 transition group">
+                          <button type="button" data-install-img-idx="${idx}" class="relative block w-full aspect-video bg-black overflow-hidden cursor-zoom-in">
+                            <img src="${toFastSrc(im.url)}" alt="${escapeHtml(im.caption || `Hướng dẫn cài bước ${idx + 1}`)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+                            <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/15 text-[10.5px] font-extrabold text-emerald-300">Ảnh ${idx + 1}</span>
+                            <span class="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-black/75 border border-white/15 text-[10.5px] font-bold text-white opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1"><i data-lucide="zoom-in" class="w-3 h-3"></i>Phóng to</span>
+                          </button>
+                          ${im.caption ? `<figcaption class="px-3 py-2 text-xs text-slate-300 border-t border-[#1e232e] bg-[#10141c]">${escapeHtml(im.caption)}</figcaption>` : ''}
+                        </figure>
+                      `).join('')}
                     </div>` : ''}
                 </div>`;
               })()}
@@ -12713,9 +12713,21 @@
           installImages: editorInstallImages
             .map((it) => ({ url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() }))
             .filter((it) => it.url),
-          installLinks: editorInstallLinks
-            .map((it) => ({ label: String((it && it.label) || '').trim() || 'Link tải', url: String((it && it.url) || '').trim(), note: String((it && it.note) || '').trim() }))
-            .filter((it) => it.url),
+          installLinks: (() => {
+            const list = Array.isArray(editorInstallLinks) ? [...editorInstallLinks] : [];
+            const pUrl = (document.getElementById('addInstallLinkUrlInput')?.value || '').trim();
+            if (pUrl && /^https?:\/\//i.test(pUrl) && !list.some((x) => x && x.url === pUrl)) {
+              const pLbl = (document.getElementById('addInstallLinkLabelInput')?.value || '').trim() || 'Link tải thêm';
+              const pNote = (document.getElementById('addInstallLinkNoteInput')?.value || '').trim();
+              list.push({ label: pLbl, url: pUrl, note: pNote });
+              if (document.getElementById('addInstallLinkUrlInput')) document.getElementById('addInstallLinkUrlInput').value = '';
+              if (document.getElementById('addInstallLinkLabelInput')) document.getElementById('addInstallLinkLabelInput').value = '';
+              if (document.getElementById('addInstallLinkNoteInput')) document.getElementById('addInstallLinkNoteInput').value = '';
+            }
+            return list
+              .map((it) => ({ label: String((it && it.label) || '').trim() || 'Link tải', url: String((it && it.url) || '').trim(), note: String((it && it.note) || '').trim() }))
+              .filter((it) => it.url);
+          })(),
           installSteps: steps.length ? steps : ['Giải nén và chép vào thư mục game'],
           links: {
             r2: document.getElementById('editLinkR2').value.trim(),
