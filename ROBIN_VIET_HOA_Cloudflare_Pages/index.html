@@ -6240,7 +6240,7 @@
                 ${dlMirrors.length ? `
                   <div class="flex flex-wrap items-center gap-2.5">
                     ${dlMirrors.map((m) => `
-                      <a href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="px-4 py-2.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-2 transition shadow-sm ${m.cls}">
+                      <a href="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '#login-required' : escapeHtml(m.url)}" ${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '' : 'target="_blank" rel="noopener noreferrer"'} data-download-game="${g.id}" class="px-4 py-2.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-2 transition shadow-sm ${m.cls}">
                         <i data-lucide="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? 'lock' : 'download'}" class="w-4 h-4"></i>
                         <span>${escapeHtml(m.label)}</span>
                         <span class="text-[10px] opacity-80 font-semibold">· ${escapeHtml(m.sub)}</span>
@@ -6265,7 +6265,7 @@
                   </div>
                   ${installGuideText ? `
                     <div class="rounded-xl bg-[#0e1117] border border-[#232936] p-3.5 sm:p-4 text-xs sm:text-sm text-slate-200/95 leading-relaxed space-y-2">
-                      ${formatRichText(installGuideText).replace(/(^|[\s(>])(https?:\/\/[^\s<)&quot;&#39;]+)/gi, (m, pre, u) => `${pre}<a href="${u}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="text-sky-400 hover:text-sky-300 underline break-all font-semibold">${u}</a>`)}
+                      ${formatRichText(installGuideText).replace(/(^|[\s(>])(https?:\/\/[^\s<)&quot;&#39;]+)/gi, (m, pre, u) => (IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? `${pre}<a href="#login-required" data-download-game="${g.id}" class="text-amber-300 hover:text-amber-200 underline font-semibold">🔒 [Tạo tài khoản miễn phí để mở link]</a>` : `${pre}<a href="${u}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="text-sky-400 hover:text-sky-300 underline break-all font-semibold">${u}</a>`)}
                     </div>` : ''}
                   ${extraLinks.length ? `
                     <div class="pt-1 space-y-2">
@@ -6275,7 +6275,7 @@
                       </div>
                       <div class="flex flex-wrap items-center gap-2">
                         ${extraLinks.map((lk) => `
-                          <a href="${escapeHtml(lk.url)}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}"
+                          <a href="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '#login-required' : escapeHtml(lk.url)}" ${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '' : 'target="_blank" rel="noopener noreferrer"'} data-download-game="${g.id}"
                             class="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-200 text-xs font-extrabold inline-flex items-center gap-2 transition shadow-sm">
                             <i data-lucide="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? 'lock' : 'external-link'}" class="w-3.5 h-3.5"></i>
                             <span>${escapeHtml(lk.label || 'Mở link tải')}</span>
@@ -6567,7 +6567,7 @@
                   if (!mirrors.length) return '';
                   return `<div class="pt-2.5 border-t border-[#1e232e] flex flex-wrap items-center gap-2">
                     <span class="text-[11px] font-bold text-muted mr-1">Link tải:</span>
-                    ${mirrors.map((m) => `<a href="${escapeHtml(m.url)}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="px-3 py-1.5 rounded-lg border text-xs font-extrabold inline-flex items-center gap-1.5 transition ${m.cls}"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>${escapeHtml(m.label)}</span></a>`).join('')}
+                    ${mirrors.map((m) => `<a href="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '#login-required' : escapeHtml(m.url)}" ${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '' : 'target="_blank" rel="noopener noreferrer"'} data-download-game="${g.id}" class="px-3 py-1.5 rounded-lg border text-xs font-extrabold inline-flex items-center gap-1.5 transition ${m.cls}"><i data-lucide="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? 'lock' : 'download'}" class="w-3.5 h-3.5"></i><span>${escapeHtml(m.label)}</span></a>`).join('')}
                   </div>`;
                 })()}
               </div>`).join('')}
@@ -6761,7 +6761,7 @@
                         const lk = (g.links && typeof g.links === 'object') ? g.links : {};
                         const urls = [lk.r2, lk.drive, lk.gofile, lk.mega, lk.megaup, g.downloadUrl].map((u) => String(u || '').trim()).filter((u) => /^https?:\/\//i.test(u));
                         if (!urls.length) return '';
-                        if (urls.length === 1) return `<a href="${escapeHtml(urls[0])}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>Tải Patch</span></a>`;
+                        if (urls.length === 1) return `<a href="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '#login-required' : escapeHtml(urls[0])}" ${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '' : 'target="_blank" rel="noopener noreferrer"'} data-download-game="${g.id}" class="px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"><i data-lucide="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? 'lock' : 'download'}" class="w-3.5 h-3.5"></i><span>Tải Patch</span></a>`;
                         return `<button type="button" data-detail-tab="install" class="px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>Tải Patch (${urls.length} link)</span></button>`;
                       })()}
                       ${g.steamUrl ? `<a href="${escapeHtml(g.steamUrl)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-[#1b1f27] hover:bg-[#252b36] border border-[#2a303c] text-xs font-semibold text-white flex items-center gap-1.5"><i data-lucide="shopping-bag" class="w-3.5 h-3.5 text-sky-400"></i><span>Steam / Store</span></a>` : ''}
@@ -12572,7 +12572,7 @@
       // Tu dong ghi nhat ky khi user bam tai game hoac luu thu vien
       document.addEventListener('click', (ev) => {
         const dlLink = ev.target.closest('a[href]');
-        if (dlLink && state.view === 'detail' && /drive\.google|gofile\.io|mega\.nz|megaup|r2\.dev|mediafire|fshare|pixeldrain|1fichier|\.zip|\.rar|\.7z|\.exe/i.test(dlLink.getAttribute('href') || '')) {
+        if (dlLink && !ev.defaultPrevented && !(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) && state.view === 'detail' && /drive\.google|gofile\.io|mega\.nz|megaup|r2\.dev|mediafire|fshare|pixeldrain|1fichier|\.zip|\.rar|\.7z|\.exe/i.test(dlLink.getAttribute('href') || '')) {
           const g = state.games.find((x) => x.id === state.selectedGameId);
           if (g) {
             trackGameMetric(g, 'download');
