@@ -6073,15 +6073,7 @@
               <div class="text-sm text-slate-200/90 leading-relaxed space-y-3">
                 ${formatRichText(g.summary || 'Chưa có mô tả chi tiết cho tựa game này.')}
               </div>
-              ${(() => {
-                const mc = getGameMetricCounts(g);
-                return `<div class="flex flex-wrap items-center gap-2 pb-1">
-                  ${isGameHot(g) ? '<span class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-orange-500 to-rose-600 text-white text-xs font-black shadow border border-amber-300/40">🔥 GAME HOT</span>' : ''}
-                  ${!g.hideViews ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-400/30 text-xs font-bold text-sky-200">👁 <span id="detailLiveViewsVal">${fmtNum(mc.views)}</span> mắt xem</span>` : ''}
-                  ${!g.hideDownloads ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-400/30 text-xs font-bold text-emerald-300">⬇ <span id="detailLiveDownloadsVal">${fmtNum(mc.downloads)}</span> lượt tải</span>` : ''}
-                  <button type="button" data-open-bug-report="${escapeHtml(g.id)}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/45 text-xs font-extrabold text-rose-200 transition-all shadow-sm">🐞 Báo Lỗi / Cập Nhật</button>
-                </div>`;
-              })()}
+
               <div id="detailDevMetaBox">${renderDetailDevMetaHtml(g)}</div>
               ${(g.genres || []).length ? `
                 <div class="flex flex-wrap gap-1.5 pt-3 border-t border-[#232730]">
@@ -13198,18 +13190,22 @@
 
       const header = `🎮 **[VIỆT HÓA] ${title.toUpperCase()}**${viTitle ? ` — *${viTitle}*` : ''} (${ver})`;
       const tagLine = is18 ? '🔞 *Nội dung dành cho người trưởng thành (18+)*' : '✅ *Bản Việt Hóa Miễn Phí bởi ROBIN VIỆT HÓA*';
+      const playtime = String((g && g.playtimeSpec) || '').trim();
+      const cleanedSum = rawSum.replace(/\n*📋\s*THÔNG TIN GAME\s*$/i, '').trim();
+      const hasFullInfoBlock = /THÔNG TIN GAME[\s\S]{12,}/i.test(cleanedSum);
       const bodyParts = [header, tagLine, ''];
-      if (rawSum) {
-        bodyParts.push(rawSum);
+      if (cleanedSum) {
+        bodyParts.push(cleanedSum);
       } else {
         bodyParts.push(`Bản Việt hóa hoàn chỉnh cho **${title}** đã chính thức có mặt trên ROBIN VIỆT HÓA — dịch trọn vẹn cốt truyện, giao diện và vá full font tiếng Việt có dấu sắc nét.`);
       }
-      if (!/THÔNG TIN GAME/i.test(rawSum)) {
+      if (!hasFullInfoBlock) {
         bodyParts.push('');
-        bodyParts.push('📋 **Thông tin game**');
+        bodyParts.push('📋 **THÔNG TIN GAME**');
         if (genres) bodyParts.push(`• **Thể loại:** ${genres}`);
         if (dev) bodyParts.push(`• **Phát triển:** ${dev}`);
         bodyParts.push(`• **Engine:** ${eng} | **Phiên bản VH:** ${ver}`);
+        if (playtime) bodyParts.push(`• **Thời lượng chơi:** ${playtime}`);
       }
       bodyParts.push('');
       bodyParts.push(`⬇️ **Tải bản Việt hóa & xem hướng dẫn cài tại web:**`);
@@ -13466,6 +13462,7 @@
         developer: document.getElementById('editDeveloper')?.value?.trim() || '',
         engine: document.getElementById('editEngine')?.value?.trim() || 'PC',
         version: document.getElementById('editVersion')?.value?.trim() || 'v1.0',
+        playtimeSpec: document.getElementById('editPlaytimeSpec')?.value?.trim() || '',
         genres: (document.getElementById('editGenres')?.value || '').split(',').map((s) => s.trim()).filter(Boolean),
         summary: document.getElementById('editSummary')?.value?.trim() || '',
         isNsfw: !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked)

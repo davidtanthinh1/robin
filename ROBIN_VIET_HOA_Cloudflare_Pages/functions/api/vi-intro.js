@@ -236,7 +236,7 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
     '3. "score", "scoreType" ("steam"|"metacritic"|"f95"|"vndb"|""), "ratingLabel": Giữ nguyên điểm F95Zone thực tế nếu form đã có; chỉ điền khi có nguồn xác thực (VD: "92%", "steam", "92% Rất tích cực · 1,240 đánh giá Steam"). Không chắc để "".',
     '4. "developer", "releaseDate" (DD/MM/YYYY), "size" (VD: "2.4 GB"), "engine" (tra SteamDB / PCGamingWiki / Wikipedia; chuẩn hóa ngắn gọn: "Unity", "UE5", "UE4", "Godot", "GameMaker", "Ren\'Py", "RPG Maker", "RE Engine", "Anvil", "KiriKiri", "Wolf RPG", "HTML5 / JS"): Chỉ điền khi xác thực, không chắc để "".',
     '5. "features": 5–7 thẻ tiếng Việt ngắn gọn cách nhau bằng dấu phẩy.',
-    '6. "fullIntro": Bài giới thiệu tiếng Việt mượt mà (1–2 đoạn ~80–130 từ, sẵn sàng đăng web & Discord, game 18+ diễn đạt tinh tế lịch sự), tiếp theo dòng trống + "✨ ĐIỂM NỔI BẬT" (3–4 gạch đầu dòng •) + dòng trống + "📋 THÔNG TIN GAME".',
+    '6. "fullIntro": Bài giới thiệu tiếng Việt mượt mà (1–2 đoạn ~80–130 từ, sẵn sàng đăng web & Discord, game 18+ diễn đạt tinh tế lịch sự), tiếp theo dòng trống + "✨ ĐIỂM NỔI BẬT" (3–4 gạch đầu dòng •). KHÔNG cần tự viết mục "📋 THÔNG TIN GAME" (hệ thống sẽ tự gắn chuẩn ở cuối).',
     '',
     'Trả về DUY NHẤT JSON:',
     '```json',
@@ -269,6 +269,20 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
           ? rawSt
           : (!cleanStr(parsed.score) && vndb && vndb.score ? 'vndb' : '');
         const finalRatingLabel = cleanStr(parsed.ratingLabel) || (!cleanStr(parsed.score) && vndb && vndb.ratingLabel ? vndb.ratingLabel : '');
+        const finalDev = cleanStr(parsed.developer) || info.developer || '';
+        const finalEng = normalizeEngineName(parsed.engine) || (info.engine && !/^khác$/i.test(info.engine) ? info.engine : '');
+        const finalFeat = cleanStr(parsed.features);
+        const finalGenres = info.genres || finalFeat || (info.isNsfw ? '18+ · Visual Novel · Cốt truyện' : 'Nhập vai · Phiêu lưu');
+        const strippedIntro = fullIntro.replace(/\n*📋\s*THÔNG TIN GAME[\s\S]*$/i, '').trim();
+        const infoLines = [
+          '📋 THÔNG TIN GAME',
+          `• Thể loại: ${finalGenres}`,
+          finalDev ? `• Phát triển: ${finalDev}` : '',
+          finalEng ? `• Engine: ${finalEng}` : '',
+          finalPlaytime ? `• Thời lượng chơi: ${finalPlaytime}` : '',
+          info.version ? `• Phiên bản Việt hóa: ${info.version}` : ''
+        ].filter(Boolean).join('\n');
+        const composedIntro = strippedIntro ? `${strippedIntro}\n\n${infoLines}` : infoLines;
         return {
           ok: true,
           model: res.model,
@@ -283,8 +297,8 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
           releaseDate: cleanStr(parsed.releaseDate) || (vndb && vndb.releaseDate ? vndb.releaseDate : ''),
           engine: normalizeEngineName(parsed.engine),
           size: cleanStr(parsed.size),
-          features: cleanStr(parsed.features),
-          fullIntro
+          features: finalFeat,
+          fullIntro: composedIntro
         };
       }
     }
