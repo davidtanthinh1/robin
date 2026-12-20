@@ -5056,6 +5056,7 @@
           <div class="p-4 flex flex-col flex-1 justify-between gap-2.5 bg-surface">
             <div>
               <h3 class="text-[15px] font-extrabold text-white leading-snug line-clamp-2 group-hover:text-amber-300 transition-colors">${escapeHtml(g.title)}</h3>
+              ${(() => { const vt = getDisplayViTitle(g); return vt ? `<div class="text-xs font-bold text-amber-300/90 line-clamp-1 mt-0.5" title="${escapeHtml(vt)}">${escapeHtml(vt)}</div>` : ''; })()}
               <div class="text-xs text-muted line-clamp-1 mt-1">${escapeHtml(g.developer || 'ROBIN VIỆT HÓA')}</div>
             </div>
             <div class="space-y-1.5 pt-2 border-t border-[#1e222b] text-xs">
@@ -5081,6 +5082,14 @@
         </div>`;
     }
 
+    function getDisplayViTitle(g) {
+      const vt = String((g && g.viTitle) || '').trim();
+      const t = String((g && g.title) || '').trim();
+      if (!vt) return '';
+      if (vt.toLowerCase() === t.toLowerCase()) return '';
+      return vt;
+    }
+
     function renderGameListRow(g) {
       const rStats = getGameRatingStats(g.id);
       const saved = getLibEntry(g.id);
@@ -5096,6 +5105,7 @@
               <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-surface-2 border border-subtle text-slate-300">${escapeHtml(g.version || 'v1.0')}</span>
               <span class="text-[11px] text-muted">${escapeHtml(g.engine || 'PC')}</span>
             </div>
+            ${(() => { const vt = getDisplayViTitle(g); return vt ? `<div class="text-xs font-bold text-amber-300/90 truncate mt-0.5">${escapeHtml(vt)}</div>` : ''; })()}
             <p class="text-xs text-muted line-clamp-1 mt-1">${escapeHtml(getPlainExcerpt(g.summary || g.updateNote || ''))}</p>
             <div class="flex flex-wrap items-center gap-3 mt-1.5 text-[11px] text-muted">
               <span>${escapeHtml(g.developer || 'ROBIN VIỆT HÓA')}</span>
@@ -6733,7 +6743,15 @@
 
                   <div class="w-full max-w-full min-w-0 flex-1 space-y-3 pt-1">
                     <div>
-                      <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight">${escapeHtml(g.title)}</h1>
+                      <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight break-words">${escapeHtml(g.title)}</h1>
+                      ${(() => {
+                        const vt = getDisplayViTitle(g);
+                        if (!vt) return '';
+                        return `<div class="mt-1.5 flex items-center gap-2 min-w-0">
+                          <span class="shrink-0 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[10px] font-black tracking-wider text-amber-300 uppercase">VIỆT HÓA</span>
+                          <p class="text-sm sm:text-base font-bold text-amber-200/95 leading-snug break-words min-w-0">${escapeHtml(vt)}</p>
+                        </div>`;
+                      })()}
                       <div class="flex flex-wrap items-center gap-2 mt-2 text-xs">
                         <span class="font-semibold text-slate-200 flex items-center gap-1.5">
                           <span class="w-4 h-4 rounded-full bg-amber-500/20 text-amber-400 inline-flex items-center justify-center text-[9px] font-black">R</span>
