@@ -11440,25 +11440,14 @@
         ];
         setVal('editSummary', fallbackLines.join('\n'));
         if (IS_CLOUD_HOSTED) {
-          fetch('/api/vi-intro', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              title: gTitle,
-              developer: gDev,
-              genres: gGenre,
-              engine: document.getElementById('editEngine')?.value?.trim() || '',
-              version: document.getElementById('editVersion')?.value?.trim() || '',
-              releaseDate: gRel,
-              rawDesc: gDesc,
-              isNsfw: !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked)
-            })
-          }).then((r) => r && r.ok ? r.json() : null).then((d) => {
-            if (d && d.ok && d.fullIntro) {
-              setVal('editSummary', d.fullIntro);
-              showToast('✨ Đã tự động dịch & viết sẵn phần giới thiệu tiếng Việt!');
-            }
-          }).catch(() => {});
+          setTimeout(() => {
+            generateViIntroForEditor(gDesc).then((finalIntro) => {
+              if (finalIntro) {
+                setVal('editSummary', finalIntro);
+                showToast('✨ Đã tự động dịch & viết sẵn phần giới thiệu tiếng Việt!');
+              }
+            }).catch(() => {});
+          }, 80);
         }
       };
 
@@ -13192,29 +13181,61 @@
       }
     }
 
+    async function browserTranslateToVi(rawText) {
+      const clean = String(rawText || '').replace(/\s*\[Edited from [^\]]+\]/gi, '').trim();
+      if (!clean) return '';
+      try {
+        const u = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q=${encodeURIComponent(clean.slice(0, 1400))}`;
+        const r = await fetch(u);
+        if (r && r.ok) {
+          const data = await r.json();
+          if (Array.isArray(data) && Array.isArray(data[0])) {
+            return data[0].map((seg) => (Array.isArray(seg) ? seg[0] : '')).join('').trim();
+          }
+        }
+      } catch (_) {}
+      return '';
+    }
+
+    async function generateViIntroForEditor(rawDescOverride) {
+      const sumEl = document.getElementById('editSummary');
+      const rawDesc = (typeof rawDescOverride === 'string' ? rawDescOverride : (sumEl ? sumEl.value : '')).trim();
+      const payload = {
+        title: document.getElementById('editTitle')?.value?.trim() || '',
+        developer: document.getElementById('editDeveloper')?.value?.trim() || '',
+        genres: (document.getElementById('editGenres')?.value || '').trim(),
+        engine: document.getElementById('editEngine')?.value?.trim() || '',
+        version: document.getElementById('editVersion')?.value?.trim() || '',
+        releaseDate: document.getElementById('editReleaseFull')?.value?.trim() || '',
+        rawDesc,
+        isNsfw: !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked)
+      };
+      const res = await fetch('/api/vi-intro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const d = res && res.ok ? await res.json() : null;
+      if (d && d.ok && d.fullIntro) {
+        let finalIntro = d.fullIntro;
+        if (!d.translated && d.baseDesc) {
+          const clientVi = await browserTranslateToVi(d.baseDesc);
+          if (clientVi) finalIntro = finalIntro.replace(d.baseDesc, clientVi);
+        }
+        return finalIntro;
+      }
+      return '';
+    }
+
     document.getElementById('autoViIntroBtn')?.addEventListener('click', async () => {
       const btn = document.getElementById('autoViIntroBtn');
       const sumEl = document.getElementById('editSummary');
       if (!sumEl) return;
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang dịch & viết...'; }
       try {
-        const res = await fetch('/api/vi-intro', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: document.getElementById('editTitle')?.value?.trim() || '',
-            developer: document.getElementById('editDeveloper')?.value?.trim() || '',
-            genres: (document.getElementById('editGenres')?.value || '').trim(),
-            engine: document.getElementById('editEngine')?.value?.trim() || '',
-            version: document.getElementById('editVersion')?.value?.trim() || '',
-            releaseDate: document.getElementById('editReleaseFull')?.value?.trim() || '',
-            rawDesc: sumEl.value.trim(),
-            isNsfw: !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked)
-          })
-        });
-        const d = res && res.ok ? await res.json() : null;
-        if (d && d.ok && d.fullIntro) {
-          sumEl.value = d.fullIntro;
+        const finalIntro = await generateViIntroForEditor(sumEl.value.trim());
+        if (finalIntro) {
+          sumEl.value = finalIntro;
           showToast('✨ Đã dịch & viết xong phần giới thiệu tiếng Việt chuẩn web + Discord!');
         } else {
           showToast('Không thể tạo giới thiệu tự động lúc này.', 'error');
