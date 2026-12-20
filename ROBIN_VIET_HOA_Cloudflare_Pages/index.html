@@ -907,9 +907,23 @@
           <div id="editShotsGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2 max-h-44 overflow-y-auto pr-1"></div>
         </div>
 
+        <div class="w-full max-w-full min-w-0 rounded-xl bg-gradient-to-r from-amber-500/12 via-indigo-500/10 to-emerald-500/10 border border-amber-400/35 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <div class="text-xs font-extrabold text-amber-200 flex items-center gap-1.5"><span>✨</span><span>Gemini AI — Chuẩn Hóa Toàn Bộ Thông Tin Game</span></div>
+            <p class="text-[11px] text-slate-300/90 mt-0.5 leading-snug">Tự tra cứu Google &amp; điền chính xác: <b>Tên Tiếng Việt sát nghĩa</b>, <b>Thời lượng chơi</b>, <b>Đánh giá chuẩn</b>, Engine, Dung lượng, Thẻ &amp; Bài giới thiệu Web/Discord.</p>
+          </div>
+          <button id="aiEnrichAllBtn" type="button" class="w-full sm:w-auto shrink-0 px-3.5 py-2 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 active:scale-[0.99] border border-amber-400/60 text-xs font-extrabold text-amber-100 whitespace-nowrap transition">✨ Gemini AI Điền Chuẩn Toàn Bộ</button>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div><label class="block text-xs font-semibold text-muted mb-1">Tên Game</label><input id="editTitle" type="text" required class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-sm text-white" /></div>
-          <div><label class="block text-xs font-semibold text-muted mb-1">Tên Tiếng Việt / Phụ đề</label><input id="editViTitle" type="text" class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-sm text-white" /></div>
+          <div class="min-w-0"><label class="block text-xs font-semibold text-muted mb-1">Tên Game</label><input id="editTitle" type="text" required class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-sm text-white" /></div>
+          <div class="min-w-0">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <label class="block text-xs font-semibold text-muted">Tên Tiếng Việt / Phụ đề</label>
+              <button id="autoViTitleBtn" type="button" class="px-2 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/45 text-[10.5px] font-extrabold text-amber-200 whitespace-nowrap transition">✨ Dịch tựa TV</button>
+            </div>
+            <input id="editViTitle" type="text" placeholder="Tự dịch tựa Việt hóa tương đồng nhất với game..." class="w-full bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-sm text-white" />
+          </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -11441,15 +11455,17 @@
         setVal('editSummary', fallbackLines.join('\n'));
         if (IS_CLOUD_HOSTED) {
           setTimeout(() => {
-            generateViIntroForEditor(gDesc).then((resIntro) => {
-              if (resIntro && resIntro.text) {
-                setVal('editSummary', resIntro.text);
-                showToast(resIntro.mode === 'gemini'
-                  ? '✨ Gemini AI đã tự động viết sẵn bài giới thiệu tiếng Việt!'
-                  : '✨ Đã tự động dịch & viết sẵn phần giới thiệu tiếng Việt!');
+            generateViIntroForEditor(gDesc, { task: 'full' }).then((resIntro) => {
+              if (resIntro) {
+                const updated = applyGeminiEnrichResult(resIntro, { forceAll: false });
+                if (updated.length) {
+                  showToast(resIntro.mode === 'gemini'
+                    ? `✨ Gemini AI${resIntro.grounded ? ' (Google Search)' : ''} đã chuẩn hóa: ${updated.join(', ')}!`
+                    : '✨ Đã tự động dịch & viết sẵn phần giới thiệu tiếng Việt!');
+                }
               }
             }).catch(() => {});
-          }, 80);
+          }, 120);
         }
       };
 
@@ -13199,16 +13215,111 @@
       return '';
     }
 
-    async function generateViIntroForEditor(rawDescOverride) {
+    function applyGeminiEnrichResult(d, opts = {}) {
+      if (!d) return [];
+      const forceAll = !!opts.forceAll;
+      const updated = [];
+      const curTitle = (document.getElementById('editTitle')?.value || '').trim();
+
+      // 1. Tên Tiếng Việt / Phụ đề sát nghĩa game nhất
+      const viEl = document.getElementById('editViTitle');
+      if (viEl && d.viTitle) {
+        const curVi = viEl.value.trim();
+        const isGenericVi = !curVi || /bản việt hóa(\s*full)?$/i.test(curVi) || curVi.toLowerCase() === curTitle.toLowerCase();
+        if (forceAll || isGenericVi) {
+          viEl.value = d.viTitle;
+          updated.push('Tên TV');
+        }
+      }
+
+      // 2. Thời lượng chơi thực tế
+      const ptEl = document.getElementById('editPlaytimeSpec');
+      if (ptEl && d.playtime) {
+        const curPt = ptEl.value.trim();
+        if (forceAll || !curPt || /đang cập nhật|chưa có/i.test(curPt)) {
+          ptEl.value = d.playtime;
+          updated.push('Thời lượng');
+        }
+      }
+
+      // 3. Điểm đánh giá chuẩn (không ghi đè điểm F95Zone/Steam thực tế đã có trừ khi thiếu hoặc người dùng bấm chuẩn hóa lại khi chưa có nhãn chuẩn)
+      const scEl = document.getElementById('editScore');
+      const stEl = document.getElementById('editScoreType');
+      const rlEl = document.getElementById('editRatingLabel');
+      if (scEl && d.score) {
+        const curSc = scEl.value.trim();
+        const curSt = stEl ? stEl.value : 'auto';
+        const curRl = rlEl ? rlEl.value.trim() : '';
+        const hasVerifiedF95 = curSt === 'f95' && curSc && /đánh giá|thích|f95/i.test(curRl);
+        const isMissingScore = !curSc || curSc === '--' || curSc === '0';
+        if (isMissingScore || (forceAll && !hasVerifiedF95)) {
+          scEl.value = d.score;
+          if (stEl && d.scoreType) stEl.value = d.scoreType;
+          if (rlEl && d.ratingLabel) rlEl.value = d.ratingLabel;
+          updated.push('Đánh giá');
+        } else if (rlEl && !curRl && d.ratingLabel) {
+          rlEl.value = d.ratingLabel;
+          updated.push('Nhãn đánh giá');
+        }
+      }
+
+      // 4. Nhà phát triển / Ngày phát hành / Engine / Dung lượng (chỉ điền khi thiếu hoặc là placeholder)
+      const devEl = document.getElementById('editDeveloper');
+      if (devEl && d.developer && (!devEl.value.trim() || devEl.value.trim() === '--')) {
+        devEl.value = d.developer;
+        updated.push('Dev');
+      }
+      const relEl = document.getElementById('editReleaseFull');
+      if (relEl && d.releaseDate && (!relEl.value.trim() || relEl.value.trim() === '--')) {
+        relEl.value = d.releaseDate;
+        updated.push('Ngày phát hành');
+      }
+      const engEl = document.getElementById('editEngine');
+      if (engEl && d.engine && (!engEl.value.trim() || /^khác$/i.test(engEl.value.trim()))) {
+        engEl.value = d.engine;
+        updated.push('Engine');
+      }
+      const szEl = document.getElementById('editSize');
+      if (szEl && d.size && (!szEl.value.trim() || /^--\s*mb$/i.test(szEl.value.trim()) || szEl.value.trim() === '--')) {
+        szEl.value = d.size;
+        updated.push('Dung lượng');
+      }
+
+      // 5. Thẻ Đặc Điểm & Thể Loại tiếng Việt
+      const featEl = document.getElementById('editFeatures');
+      if (featEl && d.features && (forceAll || !featEl.value.trim())) {
+        featEl.value = d.features;
+        updated.push('Thẻ đặc điểm');
+      }
+
+      // 6. Bài giới thiệu tiếng Việt chuẩn web + Discord
+      const sumEl = document.getElementById('editSummary');
+      if (sumEl && (d.text || d.fullIntro)) {
+        sumEl.value = d.text || d.fullIntro;
+        updated.push('Giới thiệu');
+      }
+      return updated;
+    }
+
+    async function generateViIntroForEditor(rawDescOverride, opts = {}) {
       const sumEl = document.getElementById('editSummary');
       const rawDesc = (typeof rawDescOverride === 'string' ? rawDescOverride : (sumEl ? sumEl.value : '')).trim();
+      const checkedGenres = Array.from(document.querySelectorAll('#editGenresBox input[type="checkbox"]:checked')).map((cb) => cb.value);
+      const featStr = (document.getElementById('editFeatures')?.value || '').trim();
       const payload = {
+        task: opts.task || 'full',
         title: document.getElementById('editTitle')?.value?.trim() || '',
         developer: document.getElementById('editDeveloper')?.value?.trim() || '',
-        genres: (document.getElementById('editGenres')?.value || '').trim(),
+        genres: checkedGenres.length ? checkedGenres.join(' · ') : featStr,
         engine: document.getElementById('editEngine')?.value?.trim() || '',
         version: document.getElementById('editVersion')?.value?.trim() || '',
         releaseDate: document.getElementById('editReleaseFull')?.value?.trim() || '',
+        sourceUrl: document.getElementById('editSteamUrl')?.value?.trim() || '',
+        score: document.getElementById('editScore')?.value?.trim() || '',
+        scoreType: document.getElementById('editScoreType')?.value || 'auto',
+        ratingLabel: document.getElementById('editRatingLabel')?.value?.trim() || '',
+        playtime: document.getElementById('editPlaytimeSpec')?.value?.trim() || '',
+        size: document.getElementById('editSize')?.value?.trim() || '',
         rawDesc,
         isNsfw: !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked)
       };
@@ -13218,16 +13329,69 @@
         body: JSON.stringify(payload)
       });
       const d = res && res.ok ? await res.json() : null;
-      if (d && d.ok && d.fullIntro) {
-        let finalIntro = d.fullIntro;
-        if (!d.translated && d.baseDesc) {
+      if (d && d.ok) {
+        let finalIntro = d.fullIntro || '';
+        if (finalIntro && !d.translated && d.baseDesc) {
           const clientVi = await browserTranslateToVi(d.baseDesc);
           if (clientVi) finalIntro = finalIntro.replace(d.baseDesc, clientVi);
         }
-        return { text: finalIntro, mode: d.mode || 'translate' };
+        return {
+          ...d,
+          text: finalIntro,
+          mode: d.mode || 'translate'
+        };
       }
       return null;
     }
+
+    document.getElementById('aiEnrichAllBtn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('aiEnrichAllBtn');
+      const titleVal = (document.getElementById('editTitle')?.value || '').trim();
+      if (!titleVal) { showToast('Bạn nhập Tên Game trước khi bấm chuẩn hóa nhé!', 'error'); return; }
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Gemini AI đang tra cứu & chuẩn hóa...'; }
+      try {
+        const res = await generateViIntroForEditor(undefined, { task: 'full' });
+        if (res) {
+          const updated = applyGeminiEnrichResult(res, { forceAll: true });
+          if (updated.length) {
+            showToast(res.mode === 'gemini'
+              ? `✨ Gemini AI${res.grounded ? ' (Google Search)' : ''} đã chuẩn hóa: ${updated.join(', ')}!`
+              : '✨ Đã dịch & chuẩn hóa bài giới thiệu tiếng Việt!');
+          } else {
+            showToast('Thông tin hiện tại đã đầy đủ rồi!');
+          }
+        } else {
+          showToast('Không thể kết nối Gemini AI lúc này, thử lại sau nhé.', 'error');
+        }
+      } catch (_) {
+        showToast('Lỗi kết nối khi gọi Gemini AI.', 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '✨ Gemini AI Điền Chuẩn Toàn Bộ'; }
+      }
+    });
+
+    document.getElementById('autoViTitleBtn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('autoViTitleBtn');
+      const titleVal = (document.getElementById('editTitle')?.value || '').trim();
+      const viEl = document.getElementById('editViTitle');
+      if (!titleVal || !viEl) { showToast('Nhập Tên Game trước đã nhé!', 'error'); return; }
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang dịch...'; }
+      try {
+        const res = await generateViIntroForEditor(undefined, { task: 'viTitle' });
+        if (res && res.viTitle) {
+          viEl.value = res.viTitle;
+          showToast(res.mode === 'gemini'
+            ? `✨ Gemini AI đã Việt hóa tựa game: ${res.viTitle}`
+            : `✨ Đã dịch tựa game: ${res.viTitle}`);
+        } else {
+          showToast('Chưa dịch được tựa game lúc này.', 'error');
+        }
+      } catch (_) {
+        showToast('Lỗi kết nối khi dịch tựa game.', 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '✨ Dịch tựa TV'; }
+      }
+    });
 
     document.getElementById('autoViIntroBtn')?.addEventListener('click', async () => {
       const btn = document.getElementById('autoViIntroBtn');
@@ -13235,11 +13399,11 @@
       if (!sumEl) return;
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang dịch & viết...'; }
       try {
-        const resIntro = await generateViIntroForEditor(sumEl.value.trim());
+        const resIntro = await generateViIntroForEditor(sumEl.value.trim(), { task: 'full' });
         if (resIntro && resIntro.text) {
-          sumEl.value = resIntro.text;
+          const updated = applyGeminiEnrichResult(resIntro, { forceAll: false });
           showToast(resIntro.mode === 'gemini'
-            ? '✨ Gemini AI đã biên tập xong bài giới thiệu tiếng Việt cực mượt!'
+            ? `✨ Gemini AI${resIntro.grounded ? ' (Google Search)' : ''} đã chuẩn hóa: ${updated.join(', ')}!`
             : '✨ Đã dịch & viết xong phần giới thiệu tiếng Việt chuẩn web + Discord!');
         } else {
           showToast('Không thể tạo giới thiệu tự động lúc này.', 'error');
