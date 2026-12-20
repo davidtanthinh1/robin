@@ -6759,7 +6759,7 @@
                       <span class="text-xs font-semibold text-muted mr-1">Liên kết:</span>
                       ${(() => {
                         const lk = (g.links && typeof g.links === 'object') ? g.links : {};
-                        const urls = [lk.r2, lk.drive, lk.gofile, lk.mega, lk.megaup, g.downloadUrl].map((u) => String(u || '').trim()).filter((u) => /^https?:\/\//i.test(u));
+                        const urls = Array.from(new Set([lk.r2, lk.drive, lk.gofile, lk.mega, lk.megaup, g.downloadUrl].map((u) => String(u || '').trim()).filter((u) => /^https?:\/\//i.test(u))));
                         if (!urls.length) return '';
                         if (urls.length === 1) return `<a href="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '#login-required' : escapeHtml(urls[0])}" ${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '' : 'target="_blank" rel="noopener noreferrer"'} data-download-game="${g.id}" class="px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"><i data-lucide="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? 'lock' : 'download'}" class="w-3.5 h-3.5"></i><span>Tải Patch</span></a>`;
                         return `<button type="button" data-detail-tab="install" class="px-3 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>Tải Patch (${urls.length} link)</span></button>`;
