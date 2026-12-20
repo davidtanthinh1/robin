@@ -7,6 +7,24 @@ const SAFETY_SETTINGS = [
   { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
 ];
 
+const TITLE_STYLE_GUIDE = [
+  'BẮT BUỘC CHỌN NGÔN NGỮ ĐẶT TÊN THEO ĐÚNG BỐI CẢNH & THỂ LOẠI GAME:',
+  '• Tu tiên / Tiên hiệp / Huyền huyễn / Thần thoại Á Đông: Hán-Việt mang tiên khí, đạo gia, huyền bí (VD: Thiên Mạc, Trường Sinh, Vấn Đạo, Thần Châm).',
+  '• Cổ trang / Kiếm hiệp / Lịch sử / Samurai / Tam Quốc: Hán-Việt cổ phong, trang trọng, hào sảng (VD: Hội Quyển, Giang Hồ, Phong Vân, Dật Kiếm).',
+  '• Hiện đại / Đô thị / Học đường / Đời thường / Mô phỏng: Thuần Việt tự nhiên, trẻ trung, gần gũi — CẤM dùng Hán-Việt cổ nghe bị sến.',
+  '• Giả tưởng phương Tây (Fantasy / Trung cổ / Souls-like / JRPG sử thi): Chất sử thi, kỳ ảo, oai hùng (VD: Biên Niên Sử, Lời Nguyền, Dư Âm, Vương Quốc).',
+  '• Sci-Fi / Cyberpunk / Hậu tận thế / Sinh tồn / Mecha: Ngắn gọn, sắc lạnh, đậm chất công nghệ hoặc hoang tàn.',
+  '• Kinh dị / Trinh thám / Tâm lý / Bí ẩn: Lạnh gáy, ám ảnh, giàu sức gợi.',
+  '• Anime / JRPG đô thị / Hành động cá tính: Năng động, đúng tinh thần nhân vật (VD: "Persona 5 Royal" -> "Đạo Chích Bóng Ma").',
+  '• Game 18+ (AVN / Eroge / Visual Novel / RPG 18+):',
+  '  - Tình cảm / Học đường / Harem / Đời thường 18+: Mềm mại, có duyên, gợi cảm xúc & lôi cuốn tinh tế (VD: "My Bully Is My Lover" -> "Kẻ Bắt Nạt Hóa Người Tình", "Lovelorn Sanatorium 3" -> "Trại An Dưỡng Kẻ Thất Tình 3").',
+  '  - Tâm lý nặng / Dark / Corruption / NTR / Thế giới ngầm 18+: Sắc sảo, kịch tính, gợi mê hoặc hoặc bóng tối một cách sang trọng (VD: "My Bimbo Dream: Kingpin" -> "Giấc Mơ Phù Phiếm: Ông Trùm Thế Giới Ngầm") — TUYỆT ĐỐI KHÔNG dùng từ ngữ thô tục, phản cảm trên tiêu đề.',
+  '  - Hài hước / Isekai / Monster Girl / Fantasy 18+: Vui tươi, dí dỏm, giữ đúng chất phiêu lưu nhẹ nhàng (VD: "My Pig Princess" -> "Công Chúa Heo Của Tôi").',
+  'QUY TẮC ĐỘ DÀI & TỈ MỈ:',
+  '• Ưu tiên 2–5 chữ (tối đa 6 chữ). CHỈ dùng dấu ":" khi tên gốc có sẵn 2 vế dấu ":"; TUYỆT ĐỐI KHÔNG tự bịa thêm vế phụ dài dòng kiểu "Kẻ Cắp Mặt Nạ: Dạ Khúc Tự Do".',
+  '• Chọn từ đắt giá, tinh tế (VD: "Đạo Chích" thay vì "Kẻ Cắp"); CẤM dịch máy móc từng chữ ("Bản Hoàng Gia", "Phiên Bản Đầy Đủ", "— Bản Việt Hóa Full") và KHÔNG lặp lại tên tiếng Anh phía trước.'
+].join('\n');
+
 function extractJsonObject(rawText) {
   const s = String(rawText || '').trim();
   if (!s) return null;
@@ -205,21 +223,16 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
   if (onlyTitle) {
     const prompt = [
       'Bạn là giám đốc biên tập Việt hóa game PC của cộng đồng "ROBIN VIỆT HÓA".',
-      'Hãy đặt tên tiếng Việt / phụ đề Việt hóa THẬT NGẮN GỌN, TỈ MỈ, TINH TẾ và đắt giá cho tựa game sau.',
-      'QUY TẮC BẮT BUỘC:',
-      '- NGẮN GỌN & CÔ ĐỌNG: Ưu tiên 2–5 chữ (tối đa 6 chữ). CHỈ dùng dấu ":" khi tên tiếng Anh gốc có sẵn 2 vế dấu ":". TUYỆT ĐỐI KHÔNG tự bịa thêm vế phụ dài dòng kiểu "Kẻ Cắp Mặt Nạ: Dạ Khúc Tự Do".',
-      '- CHỌN TỪ SANG & TINH TẾ: Cân nhắc sắc thái từng chữ — dùng từ gợi hình, đắt giá đúng thể loại (VD: "Đạo Chích Bóng Ma" thay vì "Kẻ Cắp Mặt Nạ"; kiếm hiệp/cổ trang dùng Hán-Việt chuẩn; tâm lý/VN dùng từ mềm mại có duyên; kinh dị sắc lạnh).',
-      '- CẤM dịch máy móc từng chữ ("Bản Hoàng Gia", "Phiên Bản Cao Cấp", "Bản Việt Hóa Full") và KHÔNG lặp lại tên tiếng Anh phía trước.',
-      '- VD mẫu chuẩn mực:',
-      '  • "Persona 5 Royal" -> Đạo Chích Bóng Ma',
-      '  • "The Scroll of Taiwu: Beyond The Dome" -> Thái Ngô Hội Quyển: Vượt Khỏi Thiên Mạc',
-      '  • "My Bully Is My Lover" -> Kẻ Bắt Nạt Hóa Người Tình',
-      '  • "My Pig Princess" -> Công Chúa Heo Của Tôi',
-      '- Chỉ trả về DUY NHẤT 1 dòng tên tiếng Việt, không ngoặc kép, không giải thích.',
+      'Hãy phân tích kỹ BỐI CẢNH, THỂ LOẠI và TÔNG MÀU của tựa game dưới đây rồi đặt tên tiếng Việt / phụ đề Việt hóa thật ngắn gọn, tỉ mỉ, tinh tế và đắt giá.',
+      '',
+      TITLE_STYLE_GUIDE,
+      '',
+      'Chỉ trả về DUY NHẤT 1 dòng tên tiếng Việt, không ngoặc kép, không giải thích.',
       '',
       `Tên game: ${info.title}`,
-      info.genres ? `Thể loại: ${summarizeGenresShort(info.genres, info.isNsfw)}` : '',
-      info.baseDesc ? `Mô tả ngắn: ${info.baseDesc.slice(0, 450)}` : ''
+      info.isNsfw ? 'Phân loại: Game 18+' : 'Phân loại: Game PC',
+      info.genres ? `Thể loại/Tag: ${summarizeGenresShort(info.genres, info.isNsfw)}` : '',
+      info.baseDesc ? `Mô tả bối cảnh: ${info.baseDesc.slice(0, 550)}` : ''
     ].filter(Boolean).join('\n');
 
     const titlePlan = [
@@ -262,7 +275,8 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
     info.baseDesc ? `- Mô tả gốc:\n${info.baseDesc.slice(0, 1600)}` : '- Mô tả gốc: (chưa có, hãy tra cứu cốt truyện & gameplay thực tế)',
     '',
     'QUY TẮC BẮT BUỘC:',
-    '1. "viTitle": Đặt tên/phụ đề tiếng Việt NGẮN GỌN, TỈ MỈ, TINH TẾ (ưu tiên 2–5 chữ, tối đa 6 chữ; CHỈ dùng dấu ":" khi tên gốc có sẵn 2 vế; TUYỆT ĐỐI KHÔNG tự bịa thêm vế phụ dài dòng kiểu "Kẻ Cắp Mặt Nạ: Dạ Khúc Tự Do"). Chọn từ sang, đắt giá đúng thể loại (VD: "Persona 5 Royal" -> "Đạo Chích Bóng Ma", "My Bully Is My Lover" -> "Kẻ Bắt Nạt Hóa Người Tình"). Cấm dịch máy móc ("Bản Hoàng Gia", "Phiên Bản Đầy Đủ") và không lặp tên tiếng Anh phía trước.',
+    '1. "viTitle": Đặt tên/phụ đề tiếng Việt theo đúng bộ quy tắc bối cảnh & thể loại dưới đây:',
+    TITLE_STYLE_GUIDE,
     '2. "playtime": TUYỆT ĐỐI KHÔNG đoán mò! Nếu có VNDB ở trên thì dùng đúng số đó; hoặc chỉ điền khi Google Search trả về con số thống kê thực tế từ HowLongToBeat / VNDB / Steam. Nếu KHÔNG có số liệu thật, bắt buộc để "".',
     '3. "score", "scoreType" ("steam"|"metacritic"|"f95"|"vndb"|""), "ratingLabel": Giữ nguyên điểm F95Zone thực tế nếu form đã có; chỉ điền khi có nguồn xác thực (VD: "92%", "steam", "92% Rất tích cực · 1,240 đánh giá Steam"). Không chắc để "".',
     '4. "developer", "releaseDate" (DD/MM/YYYY), "size" (VD: "2.4 GB"), "engine": Tra đúng Game Engine từ SteamDB / PCGamingWiki / Wikipedia (VD: "Unity", "UE5", "UE4", "GFD Engine", "RE Engine", "Godot", "Ren\'Py", "RPG Maker", "KiriKiri", "Wolf RPG", "Anvil", "HTML5 / JS"). TUYỆT ĐỐI KHÔNG điền phần mềm chống crack/DRM như Denuvo, Easy Anti-Cheat hay BattlEye vào ô Engine! Không chắc để "".',
