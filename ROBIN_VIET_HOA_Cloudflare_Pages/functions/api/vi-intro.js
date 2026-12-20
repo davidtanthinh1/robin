@@ -1,5 +1,12 @@
 const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
+const SAFETY_SETTINGS = [
+  { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
+  { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
+  { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
+  { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
+];
+
 function extractJsonObject(rawText) {
   const s = String(rawText || '').trim();
   if (!s) return null;
@@ -18,15 +25,25 @@ function extractJsonObject(rawText) {
   return null;
 }
 
-async function callGemini(apiKey, prompt, useSearch = true, maxOutputTokens = 1600) {
-  const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
-  for (const model of models) {
-    const attempts = useSearch ? [true, false] : [false];
+async function callGemini(apiKey, prompt, useSearch = true, maxOutputTokens = 1800) {
+  const models = [
+    'gemini-4-hydrogen',
+    'gemini-3.8-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.6-flash',
+    'gemini-2.5-flash-lite'
+  ];
+  let lastError = '';
+
+  for (let mIdx = 0; mIdx < models.length; mIdx++) {
+    const model = models[mIdx];
+    const attempts = (useSearch && mIdx < 3) ? [true, false] : [false];
     for (const withTools of attempts) {
       try {
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         const payload = {
           contents: [{ parts: [{ text: prompt }] }],
+          safetySettings: SAFETY_SETTINGS,
           generationConfig: {
             temperature: 0.45,
             maxOutputTokens
@@ -40,7 +57,18 @@ async function callGemini(apiKey, prompt, useSearch = true, maxOutputTokens = 16
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        if (!r || !r.ok) continue;
+        if (!r || !r.ok) {
+          const status = r ? r.status : 0;
+          let errMsg = '';
+          try {
+            const errJson = await r.json();
+            errMsg = (errJson && errJson.error && errJson.error.message) || '';
+          } catch (_) {}
+          lastError = `${model} (${status}): ${errMsg.slice(0, 120)}`;
+          // If model itself is 404/deprecated, skip non-tool retry and try next model immediately
+          if (status === 404) break;
+          continue;
+        }
         const data = await r.json();
         const cand = data && data.candidates && data.candidates[0];
         const parts = cand && cand.content && Array.isArray(cand.content.parts) ? cand.content.parts : [];
@@ -49,13 +77,17 @@ async function callGemini(apiKey, prompt, useSearch = true, maxOutputTokens = 16
           (Array.isArray(cand.groundingMetadata.groundingChunks) && cand.groundingMetadata.groundingChunks.length > 0) ||
           (Array.isArray(cand.groundingMetadata.webSearchQueries) && cand.groundingMetadata.webSearchQueries.length > 0)
         ));
-        if (text && text.length >= 20) {
-          return { ok: true, model, grounded, text };
+        if (text && text.length >= 12) {
+          return { ok: true, model, grounded, text, error: '' };
         }
-      } catch (_) {}
+        const fin = (cand && cand.finishReason) || (data && data.promptFeedback && data.promptFeedback.blockReason) || 'EMPTY';
+        lastError = `${model} (${fin})`;
+      } catch (e) {
+        lastError = `${model}: ${String((e && e.message) || e).slice(0, 100)}`;
+      }
     }
   }
-  return { ok: false, model: '', grounded: false, text: '' };
+  return { ok: false, model: '', grounded: false, text: '', error: lastError };
 }
 
 async function enrichGameWithGemini(apiKey, info) {
@@ -76,12 +108,12 @@ async function enrichGameWithGemini(apiKey, info) {
       info.baseDesc ? `Mô tả ngắn: ${info.baseDesc.slice(0, 600)}` : ''
     ].filter(Boolean).join('\n');
 
-    const res = await callGemini(apiKey, prompt, false, 120);
+    const res = await callGemini(apiKey, prompt, false, 160);
     if (res.ok && res.text) {
       const cleanTitle = res.text.split('\n')[0].replace(/^["'“”*•\-\s]+|["'“”*\s]+$/g, '').trim();
       if (cleanTitle) return { ok: true, model: res.model, grounded: res.grounded, viTitle: cleanTitle };
     }
-    return { ok: false };
+    return { ok: false, error: res.error || '' };
   }
 
   const prompt = [
@@ -114,7 +146,7 @@ async function enrichGameWithGemini(apiKey, info) {
     '6. "engine": Engine thực tế (chọn chuẩn như: "Unity", "Ren\'Py", "UE5", "UE4", "RPG Maker", "Godot", "RE Engine", "Anvil", "KiriKiri", "Wolf RPG", "HTML5 / JS"). Không chắc để "".',
     '7. "size": Dung lượng cài đặt thực tế nếu tra được trên Steam / F95Zone (VD: "2.4 GB" hoặc "850 MB"). Không chắc để "".',
     '8. "features": 5–7 thẻ đặc điểm & thể loại tiếng Việt ngắn gọn, ngăn cách bằng dấu phẩy (VD: "Visual Novel, Cốt Truyện, Hài Hước, Nhiều Kết Cục, Full Tiếng Việt, Đã Vá Font").',
-    '9. "fullIntro": Bài giới thiệu tiếng Việt cực cuốn, tự nhiên (không dịch máy), sẵn sàng đăng web và copy thẳng lên Discord (tránh từ thô tục bị AutoMod chặn; game 18+ diễn đạt tinh tế, gợi cảm nhưng lịch sự). Cấu trúc gồm:',
+    '9. "fullIntro": Bài giới thiệu tiếng Việt cực cuốn, tự nhiên (không dịch máy), sẵn sàng đăng web và copy thẳng lên Discord (tránh từ thô tục bị AutoMod chặn; game 18+ diễn đạt tinh tế, lịch sự). Cấu trúc gồm:',
     '   - 1–2 đoạn ngắn (tổng ~80–140 từ) giới thiệu cốt truyện & sức hút thực tế của game.',
     '   - Dòng trống + tiêu đề "✨ ĐIỂM NỔI BẬT" kèm 3–4 gạch đầu dòng (•) nêu điểm hay của game và bản Việt hóa ROBIN VIỆT HÓA.',
     '   - Dòng trống + tiêu đề "📋 THÔNG TIN GAME" kèm các dòng ngắn: Thể loại, Phát triển, Engine, Thời lượng chơi (nếu có), Phiên bản Việt hóa.',
@@ -137,7 +169,7 @@ async function enrichGameWithGemini(apiKey, info) {
     '```'
   ].filter(Boolean).join('\n');
 
-  const res = await callGemini(apiKey, prompt, true, 1800);
+  const res = await callGemini(apiKey, prompt, true, 2000);
   if (res.ok && res.text) {
     const parsed = extractJsonObject(res.text);
     if (parsed && typeof parsed === 'object') {
@@ -164,12 +196,11 @@ async function enrichGameWithGemini(apiKey, info) {
         };
       }
     }
-    // Fallback if Gemini returned plain intro text instead of JSON
     if (res.text.length >= 60 && !res.text.trim().startsWith('{')) {
       return { ok: true, model: res.model, grounded: res.grounded, fullIntro: res.text.trim() };
     }
   }
-  return { ok: false };
+  return { ok: false, error: res.error || '' };
 }
 
 async function translateChunk(chunk) {
@@ -270,9 +301,11 @@ export async function onRequestPost({ request, env }) {
       .replace(/\s*\[Edited from [^\]]+\]/gi, '')
       .trim();
 
-    // Tier 0: Gemini AI Pro Fact-Check & Vietnamese Localization Suite (with Google Search Grounding)
+    let aiError = '';
     const geminiKey = String((env && env.GEMINI_API_KEY) || '').trim();
-    if (geminiKey) {
+    if (!geminiKey) {
+      aiError = 'Chưa nạp GEMINI_API_KEY trên Cloudflare Pages';
+    } else {
       const aiRes = await enrichGameWithGemini(geminiKey, {
         task, title, developer, genres, engine, version, releaseDate,
         sourceUrl, score, scoreType, ratingLabel, playtime, size, baseDesc, isNsfw
@@ -298,20 +331,20 @@ export async function onRequestPost({ request, env }) {
           fullIntro: aiRes.fullIntro || ''
         });
       }
+      aiError = aiRes.error || 'Gemini không phản hồi';
     }
 
-    // Fallback: viTitle-only translation if Gemini unavailable
     if (task === 'viTitle') {
       const trTitle = await translateChunk(title);
       return Response.json({
         ok: true,
         mode: 'translate',
+        aiError,
         translated: trTitle.ok,
         viTitle: trTitle.ok ? trTitle.text : title
       });
     }
 
-    // Fallback: 3-tier server translation for intro
     let viDesc = '';
     let translated = true;
     if (baseDesc) {
@@ -348,6 +381,7 @@ export async function onRequestPost({ request, env }) {
     return Response.json({
       ok: true,
       mode: 'translate',
+      aiError,
       translated,
       baseDesc,
       viDesc,
