@@ -4923,9 +4923,15 @@
       return downloads >= minDl && views >= minVw;
     }
 
+    const _lastDlTrackTs = {};
     async function trackGameMetric(g, metric) {
       if (!g || !g.id) return;
       const key = metric === 'download' ? 'downloads' : 'views';
+      if (metric === 'download') {
+        const nowTs = Date.now();
+        if (_lastDlTrackTs[g.id] && (nowTs - _lastDlTrackTs[g.id]) < 2000) return;
+        _lastDlTrackTs[g.id] = nowTs;
+      }
       if (metric === 'view') {
         try {
           const lk = 'robin_viewed_ts_' + g.id;
@@ -9868,10 +9874,11 @@
           });
           return;
         }
+        e.__robinDlTracked = true;
         const g = state.games.find((x) => x.id === dlLink.getAttribute('data-download-game'));
         if (g) {
-          g.downloads = (g.downloads || 0) + 1;
-          persistStatsOnly();
+          trackGameMetric(g, 'download');
+          logUserActivity('download_click', g.title, 'Bấm link tải: ' + (dlLink.textContent || '').trim().slice(0, 80));
           setTimeout(() => render(), 150);
         }
       }
@@ -12572,7 +12579,7 @@
       // Tu dong ghi nhat ky khi user bam tai game hoac luu thu vien
       document.addEventListener('click', (ev) => {
         const dlLink = ev.target.closest('a[href]');
-        if (dlLink && !ev.defaultPrevented && !(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) && state.view === 'detail' && /drive\.google|gofile\.io|mega\.nz|megaup|r2\.dev|mediafire|fshare|pixeldrain|1fichier|\.zip|\.rar|\.7z|\.exe/i.test(dlLink.getAttribute('href') || '')) {
+        if (dlLink && !ev.__robinDlTracked && !dlLink.hasAttribute('data-download-game') && !ev.defaultPrevented && !(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) && state.view === 'detail' && /drive\.google|gofile\.io|mega\.nz|megaup|r2\.dev|mediafire|fshare|pixeldrain|1fichier|\.zip|\.rar|\.7z|\.exe/i.test(dlLink.getAttribute('href') || '')) {
           const g = state.games.find((x) => x.id === state.selectedGameId);
           if (g) {
             trackGameMetric(g, 'download');

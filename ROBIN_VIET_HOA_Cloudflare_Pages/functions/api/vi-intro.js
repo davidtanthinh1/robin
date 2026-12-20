@@ -35,12 +35,73 @@ async function fetchWithTimeout(url, options, timeoutMs) {
   }
 }
 
+function normTitleCmp(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+async function fetchVndbFacts(title) {
+  const cleanTitle = String(title || '').replace(/\s*\((?:season\s*\d+|final|completed|ch\.?\s*\d+|ep\.?\s*\d+|v[\d.]+)\)\s*/gi, ' ').trim();
+  if (!cleanTitle || cleanTitle.length < 3) return null;
+  try {
+    const r = await fetchWithTimeout('https://api.vndb.org/kana/vn', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': BROWSER_UA },
+      body: JSON.stringify({
+        filters: ['search', '=', cleanTitle],
+        fields: 'id,title,alttitle,length_minutes,length_votes,rating,votecount,released',
+        results: 5
+      })
+    }, 3500);
+    if (!r || !r.ok) return null;
+    const data = await r.json();
+    const list = Array.isArray(data && data.results) ? data.results : [];
+    if (!list.length) return null;
+
+    const target = normTitleCmp(cleanTitle);
+    const fullTarget = normTitleCmp(title);
+    let best = null;
+    for (const item of list) {
+      const nt = normTitleCmp(item && item.title);
+      if (!nt) continue;
+      if (nt === fullTarget || nt === target) {
+        best = item;
+        break;
+      }
+      if (!best && (nt.includes(target) || target.includes(nt)) && Math.abs(nt.length - target.length) <= 10) {
+        best = item;
+      }
+    }
+    if (!best) return null;
+
+    let playtime = '';
+    if (best.length_minutes && best.length_minutes >= 20 && best.length_votes && best.length_votes >= 2) {
+      const hrs = Math.round((best.length_minutes / 60) * 2) / 2;
+      const hrsStr = Number.isInteger(hrs) ? String(hrs) : hrs.toFixed(1);
+      playtime = `khoảng ${hrsStr} giờ (VNDB · ${best.length_votes} báo cáo)`;
+    }
+    let score = '';
+    let ratingLabel = '';
+    if (best.rating && best.votecount && best.votecount >= 5) {
+      const s10 = (best.rating / 10).toFixed(1);
+      score = s10;
+      ratingLabel = `${s10}/10 VNDB · ${best.votecount} đánh giá`;
+    }
+    let releaseDate = '';
+    if (best.released && /^\d{4}-\d{2}-\d{2}$/.test(best.released)) {
+      const [y, m, d] = best.released.split('-');
+      releaseDate = `${d}/${m}/${y}`;
+    }
+    return { vndbId: best.id || '', playtime, score, ratingLabel, releaseDate };
+  } catch (_) {
+    return null;
+  }
+}
+
 async function callGemini(apiKey, prompt, plan, maxOutputTokens = 1600) {
   let lastError = '';
   const startedAt = Date.now();
 
   for (const step of plan) {
-    // Hard server budget: never exceed 22s total so Cloudflare Workers never hangs
     if (Date.now() - startedAt > 21000) break;
     const { model, withTools, timeoutMs } = step;
     try {
@@ -93,7 +154,7 @@ async function callGemini(apiKey, prompt, plan, maxOutputTokens = 1600) {
   return { ok: false, model: '', grounded: false, text: '', error: lastError };
 }
 
-async function enrichGameWithGemini(apiKey, info) {
+async function enrichGameWithGemini(apiKey, info, vndb) {
   const onlyTitle = info.task === 'viTitle';
   if (onlyTitle) {
     const prompt = [
@@ -122,6 +183,13 @@ async function enrichGameWithGemini(apiKey, info) {
     return { ok: false, error: res.error || '' };
   }
 
+  const vndbContext = vndb ? [
+    'Dữ liệu THỰC TẾ vừa xác thực từ VNDB API:',
+    vndb.playtime ? `- Thời lượng chơi VNDB (CHÍNH XÁC): ${vndb.playtime}` : '',
+    vndb.ratingLabel ? `- Đánh giá VNDB: ${vndb.ratingLabel}` : '',
+    vndb.releaseDate ? `- Ngày phát hành VNDB: ${vndb.releaseDate}` : ''
+  ].filter(Boolean).join('\n') : '';
+
   const prompt = [
     'Bạn là chuyên gia dữ liệu game & biên tập viên chính của nhóm Việt hóa game PC "ROBIN VIỆT HÓA".',
     'Tra cứu thông tin THỰC TẾ, CHÍNH XÁC về tựa game dưới đây (Steam, HowLongToBeat, VNDB, Metacritic, F95Zone) và trả về DUY NHẤT 1 khối JSON hợp lệ.',
@@ -138,11 +206,12 @@ async function enrichGameWithGemini(apiKey, info) {
     info.playtime ? `- Thời lượng hiện có: ${info.playtime}` : '',
     info.size ? `- Dung lượng hiện có: ${info.size}` : '',
     info.isNsfw ? '- Phân loại: Game 18+' : '- Phân loại: Game PC',
+    vndbContext,
     info.baseDesc ? `- Mô tả gốc:\n${info.baseDesc.slice(0, 1400)}` : '- Mô tả gốc: (chưa có, hãy tra cứu cốt truyện thực tế)',
     '',
-    'QUY TẮC BẮT BUỘC (KHÔNG BỊA SỐ):',
+    'QUY TẮC BẮT BUỘC (TUYỆT ĐỐI KHÔNG ĐƯỢC ĐOÁN MÒ HAY BỊA SỐ):',
     '1. "viTitle": Dịch tên game sang tiếng Việt thật hay, tương đồng sát nghĩa với game (KHÔNG ghi "— Bản Việt Hóa Full").',
-    '2. "playtime": Thời lượng chơi thực tế tra cứu được (VD: "khoảng 4–6 giờ", "khoảng 25–40 giờ"). Không chắc để "".',
+    '2. "playtime": TUYỆT ĐỐI KHÔNG tự ước lượng! Nếu có dữ liệu VNDB ở trên hãy dùng đúng số đó; hoặc chỉ điền khi Google Search trả về con số thực tế rõ ràng từ HowLongToBeat / VNDB / Steam. Nếu KHÔNG tìm thấy số liệu thống kê thực tế, BẮT BUỘC để chuỗi rỗng "".',
     '3. "score", "scoreType" ("steam"|"metacritic"|"f95"|"vndb"|""), "ratingLabel": Giữ nguyên điểm F95Zone thực tế nếu form đã có; chỉ điền khi có nguồn xác thực (VD: "92%", "steam", "92% Rất tích cực · 1,240 đánh giá Steam"). Không chắc để "".',
     '4. "developer", "releaseDate" (DD/MM/YYYY), "engine", "size" (VD: "2.4 GB"): Chỉ điền khi xác thực, không chắc để "".',
     '5. "features": 5–7 thẻ tiếng Việt ngắn gọn cách nhau bằng dấu phẩy.',
@@ -170,17 +239,27 @@ async function enrichGameWithGemini(apiKey, info) {
       if (fullIntro.length >= 40 || cleanStr(parsed.viTitle)) {
         const validScoreTypes = new Set(['auto', 'metacritic', 'f95', 'steam', 'vndb', '']);
         const rawSt = cleanStr(parsed.scoreType).toLowerCase();
+        // Priority: verified VNDB playtime > grounded Gemini playtime > empty (never allow ungrounded guessed playtime!)
+        const finalPlaytime = (vndb && vndb.playtime)
+          ? vndb.playtime
+          : (res.grounded ? cleanStr(parsed.playtime) : '');
+        const finalScore = cleanStr(parsed.score) || (vndb && vndb.score ? vndb.score : '');
+        const finalScoreType = validScoreTypes.has(rawSt) && rawSt
+          ? rawSt
+          : (!cleanStr(parsed.score) && vndb && vndb.score ? 'vndb' : '');
+        const finalRatingLabel = cleanStr(parsed.ratingLabel) || (!cleanStr(parsed.score) && vndb && vndb.ratingLabel ? vndb.ratingLabel : '');
         return {
           ok: true,
           model: res.model,
           grounded: res.grounded,
+          vndbMatched: !!(vndb && (vndb.playtime || vndb.score)),
           viTitle: cleanStr(parsed.viTitle),
-          playtime: cleanStr(parsed.playtime),
-          score: cleanStr(parsed.score),
-          scoreType: validScoreTypes.has(rawSt) ? rawSt : '',
-          ratingLabel: cleanStr(parsed.ratingLabel),
+          playtime: finalPlaytime,
+          score: finalScore,
+          scoreType: finalScoreType,
+          ratingLabel: finalRatingLabel,
           developer: cleanStr(parsed.developer),
-          releaseDate: cleanStr(parsed.releaseDate),
+          releaseDate: cleanStr(parsed.releaseDate) || (vndb && vndb.releaseDate ? vndb.releaseDate : ''),
           engine: cleanStr(parsed.engine),
           size: cleanStr(parsed.size),
           features: cleanStr(parsed.features),
@@ -189,7 +268,14 @@ async function enrichGameWithGemini(apiKey, info) {
       }
     }
     if (res.text.length >= 60 && !res.text.trim().startsWith('{')) {
-      return { ok: true, model: res.model, grounded: res.grounded, fullIntro: res.text.trim() };
+      return {
+        ok: true,
+        model: res.model,
+        grounded: res.grounded,
+        vndbMatched: !!(vndb && (vndb.playtime || vndb.score)),
+        playtime: (vndb && vndb.playtime) || '',
+        fullIntro: res.text.trim()
+      };
     }
   }
   return { ok: false, error: res.error || '' };
@@ -293,6 +379,8 @@ export async function onRequestPost({ request, env }) {
       .replace(/\s*\[Edited from [^\]]+\]/gi, '')
       .trim();
 
+    const vndb = (task === 'full') ? await fetchVndbFacts(title) : null;
+
     let aiError = '';
     const geminiKey = String((env && env.GEMINI_API_KEY) || '').trim();
     if (!geminiKey) {
@@ -301,13 +389,14 @@ export async function onRequestPost({ request, env }) {
       const aiRes = await enrichGameWithGemini(geminiKey, {
         task, title, developer, genres, engine, version, releaseDate,
         sourceUrl, score, scoreType, ratingLabel, playtime, size, baseDesc, isNsfw
-      });
+      }, vndb);
       if (aiRes.ok) {
         return Response.json({
           ok: true,
           mode: 'gemini',
           model: aiRes.model,
           grounded: !!aiRes.grounded,
+          vndbMatched: !!aiRes.vndbMatched,
           translated: true,
           baseDesc,
           viTitle: aiRes.viTitle || '',
@@ -354,6 +443,7 @@ export async function onRequestPost({ request, env }) {
       viDesc = `${title}${developer ? ` do ${developer} phát triển` : ''}${releaseDate ? ` (${releaseDate})` : ''} là tựa game ${genres || 'nhập vai · cốt truyện'} cực cuốn, mang đến trải nghiệm giàu cảm xúc cùng nhiều tình tiết hấp dẫn cho người chơi.`;
     }
 
+    const finalPt = (vndb && vndb.playtime) || playtime;
     const lines = [
       viDesc,
       '',
@@ -366,7 +456,7 @@ export async function onRequestPost({ request, env }) {
       `• Thể loại: ${genres || (isNsfw ? '18+ · Visual Novel · Cốt truyện' : 'Nhập vai · Phiêu lưu')}`,
       developer ? `• Phát triển: ${developer}` : '',
       engine ? `• Engine: ${engine}` : '',
-      playtime ? `• Thời lượng chơi: ${playtime}` : '',
+      finalPt ? `• Thời lượng chơi: ${finalPt}` : '',
       version ? `• Phiên bản Việt hóa: ${version}` : ''
     ].filter((l, i, arr) => l !== '' || (i > 0 && arr[i - 1] !== ''));
 
@@ -375,6 +465,7 @@ export async function onRequestPost({ request, env }) {
       mode: 'translate',
       aiError,
       translated,
+      playtime: (vndb && vndb.playtime) || '',
       baseDesc,
       viDesc,
       fullIntro: lines.join('\n')
