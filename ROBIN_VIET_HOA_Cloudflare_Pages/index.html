@@ -13323,11 +13323,19 @@
         rawDesc,
         isNsfw: !!(document.getElementById('editIsNsfw') && document.getElementById('editIsNsfw').checked)
       };
-      const res = await fetch('/api/vi-intro', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 26000);
+      let res = null;
+      try {
+        res = await fetch('/api/vi-intro', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal
+        });
+      } finally {
+        clearTimeout(timer);
+      }
       const d = res && res.ok ? await res.json() : null;
       if (d && d.ok) {
         let finalIntro = d.fullIntro || '';

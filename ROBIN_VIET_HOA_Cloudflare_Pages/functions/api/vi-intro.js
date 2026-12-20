@@ -25,66 +25,69 @@ function extractJsonObject(rawText) {
   return null;
 }
 
-async function callGemini(apiKey, prompt, useSearch = true, maxOutputTokens = 1800) {
-  const models = [
-    'gemini-4-hydrogen',
-    'gemini-3.8-flash',
-    'gemini-3.5-flash-lite',
-    'gemini-3.6-flash',
-    'gemini-2.5-flash-lite'
-  ];
-  let lastError = '';
+async function fetchWithTimeout(url, options, timeoutMs) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
-  for (let mIdx = 0; mIdx < models.length; mIdx++) {
-    const model = models[mIdx];
-    const attempts = (useSearch && mIdx < 3) ? [true, false] : [false];
-    for (const withTools of attempts) {
-      try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const payload = {
-          contents: [{ parts: [{ text: prompt }] }],
-          safetySettings: SAFETY_SETTINGS,
-          generationConfig: {
-            temperature: 0.45,
-            maxOutputTokens
-          }
-        };
-        if (withTools) {
-          payload.tools = [{ google_search: {} }];
+async function callGemini(apiKey, prompt, plan, maxOutputTokens = 1600) {
+  let lastError = '';
+  const startedAt = Date.now();
+
+  for (const step of plan) {
+    // Hard server budget: never exceed 22s total so Cloudflare Workers never hangs
+    if (Date.now() - startedAt > 21000) break;
+    const { model, withTools, timeoutMs } = step;
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        safetySettings: SAFETY_SETTINGS,
+        generationConfig: {
+          temperature: 0.4,
+          maxOutputTokens
         }
-        const r = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (!r || !r.ok) {
-          const status = r ? r.status : 0;
-          let errMsg = '';
-          try {
-            const errJson = await r.json();
-            errMsg = (errJson && errJson.error && errJson.error.message) || '';
-          } catch (_) {}
-          lastError = `${model} (${status}): ${errMsg.slice(0, 120)}`;
-          // If model itself is 404/deprecated, skip non-tool retry and try next model immediately
-          if (status === 404) break;
-          continue;
-        }
-        const data = await r.json();
-        const cand = data && data.candidates && data.candidates[0];
-        const parts = cand && cand.content && Array.isArray(cand.content.parts) ? cand.content.parts : [];
-        const text = parts.map((p) => p.text || '').join('').trim();
-        const grounded = !!(withTools && cand && cand.groundingMetadata && (
-          (Array.isArray(cand.groundingMetadata.groundingChunks) && cand.groundingMetadata.groundingChunks.length > 0) ||
-          (Array.isArray(cand.groundingMetadata.webSearchQueries) && cand.groundingMetadata.webSearchQueries.length > 0)
-        ));
-        if (text && text.length >= 12) {
-          return { ok: true, model, grounded, text, error: '' };
-        }
-        const fin = (cand && cand.finishReason) || (data && data.promptFeedback && data.promptFeedback.blockReason) || 'EMPTY';
-        lastError = `${model} (${fin})`;
-      } catch (e) {
-        lastError = `${model}: ${String((e && e.message) || e).slice(0, 100)}`;
+      };
+      if (withTools) {
+        payload.tools = [{ google_search: {} }];
       }
+      const r = await fetchWithTimeout(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }, timeoutMs || 10000);
+
+      if (!r || !r.ok) {
+        const status = r ? r.status : 0;
+        let errMsg = '';
+        try {
+          const errJson = await r.json();
+          errMsg = (errJson && errJson.error && errJson.error.message) || '';
+        } catch (_) {}
+        lastError = `${model} (${status}): ${errMsg.slice(0, 110)}`;
+        continue;
+      }
+      const data = await r.json();
+      const cand = data && data.candidates && data.candidates[0];
+      const parts = cand && cand.content && Array.isArray(cand.content.parts) ? cand.content.parts : [];
+      const text = parts.map((p) => p.text || '').join('').trim();
+      const grounded = !!(withTools && cand && cand.groundingMetadata && (
+        (Array.isArray(cand.groundingMetadata.groundingChunks) && cand.groundingMetadata.groundingChunks.length > 0) ||
+        (Array.isArray(cand.groundingMetadata.webSearchQueries) && cand.groundingMetadata.webSearchQueries.length > 0)
+      ));
+      if (text && text.length >= 8) {
+        return { ok: true, model, grounded, text, error: '' };
+      }
+      const fin = (cand && cand.finishReason) || (data && data.promptFeedback && data.promptFeedback.blockReason) || 'EMPTY';
+      lastError = `${model} (${fin})`;
+    } catch (e) {
+      const isAbort = e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')));
+      lastError = isAbort ? `${model} (quá thời gian ${Math.round((timeoutMs || 10000) / 1000)}s)` : `${model}: ${String((e && e.message) || e).slice(0, 90)}`;
     }
   }
   return { ok: false, model: '', grounded: false, text: '', error: lastError };
@@ -95,81 +98,70 @@ async function enrichGameWithGemini(apiKey, info) {
   if (onlyTitle) {
     const prompt = [
       'Bạn là chuyên gia Việt hóa tên game PC cho cộng đồng "ROBIN VIỆT HÓA".',
-      'Hãy dịch / chuyển ngữ tên game sau sang tiếng Việt thật hay, tự nhiên, sát nghĩa gốc và đúng sắc thái thể loại game.',
-      'QUY TẮC BẮT BUỘC:',
-      '- KHÔNG dùng kiểu máy móc như "Tên Game — Bản Việt Hóa Full" hay "Tên Game (Việt Hóa)".',
-      '- Nếu là tựa game có nghĩa rõ (VD: "Lovelorn Sanatorium 3" -> "Trại An Dưỡng Kẻ Thất Tình 3", "My Bimbo Dream: Kingpin" -> "Giấc Mơ Phù Phiếm: Ông Trùm Thế Giới Ngầm", "STEINS;GATE RE:BOOT" -> "Cổng Thời Gian: Tái Khởi Động", "Wandering Sword" -> "Dật Kiếm Phong Vân Quyết"), hãy dịch trọn vẹn, súc tích, nghe sang và cuốn hút.',
-      '- Nếu là tên riêng / thương hiệu không nên dịch chữ (VD: Persona 5 Royal), giữ tên gốc kèm phụ đề tiếng Việt chuẩn (VD: "Persona 5 Royal — Đạo Chích Bóng Đêm").',
-      '- Chỉ trả về DUY NHẤT 1 dòng tên tiếng Việt ngắn gọn, không ngoặc kép, không giải thích.',
+      'Dịch tựa game sau sang tiếng Việt thật hay, sát nghĩa gốc và đúng sắc thái game.',
+      'QUY TẮC:',
+      '- KHÔNG dùng kiểu máy móc "Tên Game — Bản Việt Hóa Full".',
+      '- Dịch trọn vẹn, ngắn gọn, sang và cuốn (VD: "Lovelorn Sanatorium 3" -> "Trại An Dưỡng Kẻ Thất Tình 3", "My Bimbo Dream: Kingpin" -> "Giấc Mơ Phù Phiếm: Ông Trùm Thế Giới Ngầm").',
+      '- Chỉ trả về DUY NHẤT 1 dòng tên tiếng Việt, không ngoặc kép, không giải thích.',
       '',
       `Tên game: ${info.title}`,
-      info.developer ? `Nhà phát triển: ${info.developer}` : '',
       info.genres ? `Thể loại: ${info.genres}` : '',
-      info.baseDesc ? `Mô tả ngắn: ${info.baseDesc.slice(0, 600)}` : ''
+      info.baseDesc ? `Mô tả ngắn: ${info.baseDesc.slice(0, 350)}` : ''
     ].filter(Boolean).join('\n');
 
-    const res = await callGemini(apiKey, prompt, false, 160);
+    const titlePlan = [
+      { model: 'gemini-3.5-flash-lite', withTools: false, timeoutMs: 6500 },
+      { model: 'gemini-3.8-flash', withTools: false, timeoutMs: 7500 },
+      { model: 'gemini-4-hydrogen', withTools: false, timeoutMs: 8000 }
+    ];
+    const res = await callGemini(apiKey, prompt, titlePlan, 100);
     if (res.ok && res.text) {
       const cleanTitle = res.text.split('\n')[0].replace(/^["'“”*•\-\s]+|["'“”*\s]+$/g, '').trim();
-      if (cleanTitle) return { ok: true, model: res.model, grounded: res.grounded, viTitle: cleanTitle };
+      if (cleanTitle) return { ok: true, model: res.model, grounded: false, viTitle: cleanTitle };
     }
     return { ok: false, error: res.error || '' };
   }
 
   const prompt = [
     'Bạn là chuyên gia dữ liệu game & biên tập viên chính của nhóm Việt hóa game PC "ROBIN VIỆT HÓA".',
-    'Hãy sử dụng Google Search để tra cứu thông tin THỰC TẾ, CHÍNH XÁC 100% về tựa game dưới đây (từ Steam, HowLongToBeat, VNDB, Metacritic, OpenCritic, F95Zone, SteamDB) và trả về DUY NHẤT một khối JSON hợp lệ.',
+    'Tra cứu thông tin THỰC TẾ, CHÍNH XÁC về tựa game dưới đây (Steam, HowLongToBeat, VNDB, Metacritic, F95Zone) và trả về DUY NHẤT 1 khối JSON hợp lệ.',
     '',
-    'Dữ liệu hiện có trên form:',
+    'Dữ liệu hiện có:',
     `- Tên game: ${info.title}`,
-    info.developer ? `- Nhà phát triển hiện có: ${info.developer}` : '',
-    info.releaseDate ? `- Ngày phát hành hiện có: ${info.releaseDate}` : '',
-    info.engine ? `- Engine hiện có: ${info.engine}` : '',
-    info.version ? `- Phiên bản Việt hóa: ${info.version}` : '',
-    info.genres ? `- Thể loại / Tag: ${info.genres}` : '',
-    info.sourceUrl ? `- Link trang gốc: ${info.sourceUrl}` : '',
-    info.score ? `- Điểm hiện có trên form: ${info.score} (loại: ${info.scoreType || 'auto'}, nhãn: ${info.ratingLabel || ''})` : '',
-    info.playtime ? `- Thời lượng chơi hiện có: ${info.playtime}` : '',
+    info.developer ? `- Nhà phát triển: ${info.developer}` : '',
+    info.releaseDate ? `- Ngày phát hành: ${info.releaseDate}` : '',
+    info.engine ? `- Engine: ${info.engine}` : '',
+    info.version ? `- Phiên bản VH: ${info.version}` : '',
+    info.genres ? `- Thể loại/Tag: ${info.genres}` : '',
+    info.sourceUrl ? `- Link gốc: ${info.sourceUrl}` : '',
+    info.score ? `- Điểm hiện có: ${info.score} (${info.scoreType || 'auto'}, ${info.ratingLabel || ''})` : '',
+    info.playtime ? `- Thời lượng hiện có: ${info.playtime}` : '',
     info.size ? `- Dung lượng hiện có: ${info.size}` : '',
-    info.isNsfw ? '- Phân loại: Game 18+ (người trưởng thành)' : '- Phân loại: Game PC thường',
-    info.baseDesc ? `- Mô tả gốc:\n${info.baseDesc.slice(0, 1800)}` : '- Mô tả gốc: (chưa có, hãy tra cứu cốt truyện thực tế của game)',
+    info.isNsfw ? '- Phân loại: Game 18+' : '- Phân loại: Game PC',
+    info.baseDesc ? `- Mô tả gốc:\n${info.baseDesc.slice(0, 1400)}` : '- Mô tả gốc: (chưa có, hãy tra cứu cốt truyện thực tế)',
     '',
-    'QUY TẮC CHÍNH XÁC TUYỆT ĐỐI (KHÔNG ĐƯỢC BỊA DỮ LIỆU):',
-    '1. "viTitle": Dịch tựa game sang tiếng Việt thật hay, tương đồng sát nghĩa với nội dung & chất game nhất (VD: "STEINS;GATE RE:BOOT" -> "Cổng Thời Gian: Tái Khởi Động", "Lovelorn Sanatorium 3" -> "Trại An Dưỡng Kẻ Thất Tình 3", "My Bimbo Dream: Kingpin" -> "Giấc Mơ Phù Phiếm: Ông Trùm Thế Giới Ngầm"). TUYỆT ĐỐI KHÔNG ghi "Tên Game — Bản Việt Hóa Full".',
-    '2. "playtime": Thời lượng chơi THỰC TẾ đã tra cứu từ HowLongToBeat / VNDB / Steam / F95Zone, viết gọn bằng tiếng Việt (VD: "khoảng 4–6 giờ", "khoảng 25–40 giờ (chính tuyến + phụ)"). Nếu không tìm được nguồn đáng tin cậy, trả về chuỗi rỗng "".',
-    '3. "score", "scoreType", "ratingLabel":',
-    '   - Nếu form đã có điểm thực tế từ F95Zone (scoreType="f95" và có điểm hợp lệ) mà bạn không tìm thấy số mới hơn chính xác hơn, giữ nguyên điểm F95Zone đó.',
-    '   - Nếu tra được điểm thực tế chuẩn xác từ Steam (VD: scoreType="steam", score="91%", ratingLabel="91% Rất tích cực · 1,240 đánh giá Steam"), Metacritic (scoreType="metacritic", score="88", ratingLabel="Metacritic 88/100"), VNDB (scoreType="vndb", score="8.1", ratingLabel="8.1/10 trên VNDB"), hoặc F95Zone (scoreType="f95", score="4.6", ratingLabel="4.6/5 trên F95Zone"), hãy điền chuẩn xác.',
-    '   - Nếu không có nguồn điểm xác thực, trả về "" cho cả 3 trường.',
-    '4. "developer": Tên nhà phát triển chính xác (nếu không chắc giữ nguyên dữ liệu hiện có hoặc "").',
-    '5. "releaseDate": Ngày phát hành gốc định dạng DD/MM/YYYY (nếu chỉ biết năm ghi YYYY, không chắc để "").',
-    '6. "engine": Engine thực tế (chọn chuẩn như: "Unity", "Ren\'Py", "UE5", "UE4", "RPG Maker", "Godot", "RE Engine", "Anvil", "KiriKiri", "Wolf RPG", "HTML5 / JS"). Không chắc để "".',
-    '7. "size": Dung lượng cài đặt thực tế nếu tra được trên Steam / F95Zone (VD: "2.4 GB" hoặc "850 MB"). Không chắc để "".',
-    '8. "features": 5–7 thẻ đặc điểm & thể loại tiếng Việt ngắn gọn, ngăn cách bằng dấu phẩy (VD: "Visual Novel, Cốt Truyện, Hài Hước, Nhiều Kết Cục, Full Tiếng Việt, Đã Vá Font").',
-    '9. "fullIntro": Bài giới thiệu tiếng Việt cực cuốn, tự nhiên (không dịch máy), sẵn sàng đăng web và copy thẳng lên Discord (tránh từ thô tục bị AutoMod chặn; game 18+ diễn đạt tinh tế, lịch sự). Cấu trúc gồm:',
-    '   - 1–2 đoạn ngắn (tổng ~80–140 từ) giới thiệu cốt truyện & sức hút thực tế của game.',
-    '   - Dòng trống + tiêu đề "✨ ĐIỂM NỔI BẬT" kèm 3–4 gạch đầu dòng (•) nêu điểm hay của game và bản Việt hóa ROBIN VIỆT HÓA.',
-    '   - Dòng trống + tiêu đề "📋 THÔNG TIN GAME" kèm các dòng ngắn: Thể loại, Phát triển, Engine, Thời lượng chơi (nếu có), Phiên bản Việt hóa.',
+    'QUY TẮC BẮT BUỘC (KHÔNG BỊA SỐ):',
+    '1. "viTitle": Dịch tên game sang tiếng Việt thật hay, tương đồng sát nghĩa với game (KHÔNG ghi "— Bản Việt Hóa Full").',
+    '2. "playtime": Thời lượng chơi thực tế tra cứu được (VD: "khoảng 4–6 giờ", "khoảng 25–40 giờ"). Không chắc để "".',
+    '3. "score", "scoreType" ("steam"|"metacritic"|"f95"|"vndb"|""), "ratingLabel": Giữ nguyên điểm F95Zone thực tế nếu form đã có; chỉ điền khi có nguồn xác thực (VD: "92%", "steam", "92% Rất tích cực · 1,240 đánh giá Steam"). Không chắc để "".',
+    '4. "developer", "releaseDate" (DD/MM/YYYY), "engine", "size" (VD: "2.4 GB"): Chỉ điền khi xác thực, không chắc để "".',
+    '5. "features": 5–7 thẻ tiếng Việt ngắn gọn cách nhau bằng dấu phẩy.',
+    '6. "fullIntro": Bài giới thiệu tiếng Việt mượt mà (1–2 đoạn ~80–130 từ, sẵn sàng đăng web & Discord, game 18+ diễn đạt tinh tế lịch sự), tiếp theo dòng trống + "✨ ĐIỂM NỔI BẬT" (3–4 gạch đầu dòng •) + dòng trống + "📋 THÔNG TIN GAME".',
     '',
-    'Trả về DUY NHẤT JSON đúng cấu trúc sau (không thêm văn bản giải thích bên ngoài JSON):',
+    'Trả về DUY NHẤT JSON:',
     '```json',
-    '{',
-    '  "viTitle": "",',
-    '  "playtime": "",',
-    '  "score": "",',
-    '  "scoreType": "",',
-    '  "ratingLabel": "",',
-    '  "developer": "",',
-    '  "releaseDate": "",',
-    '  "engine": "",',
-    '  "size": "",',
-    '  "features": "",',
-    '  "fullIntro": ""',
-    '}',
+    '{"viTitle":"","playtime":"","score":"","scoreType":"","ratingLabel":"","developer":"","releaseDate":"","engine":"","size":"","features":"","fullIntro":""}',
     '```'
   ].filter(Boolean).join('\n');
 
-  const res = await callGemini(apiKey, prompt, true, 2000);
+  const fullPlan = [
+    { model: 'gemini-3.5-flash-lite', withTools: true, timeoutMs: 11000 },
+    { model: 'gemini-3.8-flash', withTools: true, timeoutMs: 11000 },
+    { model: 'gemini-3.5-flash-lite', withTools: false, timeoutMs: 7500 },
+    { model: 'gemini-4-hydrogen', withTools: false, timeoutMs: 9000 }
+  ];
+
+  const res = await callGemini(apiKey, prompt, fullPlan, 1600);
   if (res.ok && res.text) {
     const parsed = extractJsonObject(res.text);
     if (parsed && typeof parsed === 'object') {
@@ -206,7 +198,7 @@ async function enrichGameWithGemini(apiKey, info) {
 async function translateChunk(chunk) {
   try {
     const u1 = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q=${encodeURIComponent(chunk)}`;
-    const r1 = await fetch(u1, { headers: { 'User-Agent': BROWSER_UA, 'Accept': 'application/json' } });
+    const r1 = await fetchWithTimeout(u1, { headers: { 'User-Agent': BROWSER_UA, 'Accept': 'application/json' } }, 4500);
     if (r1 && r1.ok) {
       const data = await r1.json();
       if (Array.isArray(data) && Array.isArray(data[0])) {
@@ -218,7 +210,7 @@ async function translateChunk(chunk) {
 
   try {
     const u2 = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=vi&q=${encodeURIComponent(chunk)}`;
-    const r2 = await fetch(u2, { headers: { 'User-Agent': BROWSER_UA, 'Accept': 'application/json' } });
+    const r2 = await fetchWithTimeout(u2, { headers: { 'User-Agent': BROWSER_UA, 'Accept': 'application/json' } }, 4500);
     if (r2 && r2.ok) {
       const data = await r2.json();
       let tr = '';
@@ -234,7 +226,7 @@ async function translateChunk(chunk) {
   try {
     const sub = chunk.slice(0, 480);
     const u3 = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(sub)}&langpair=en|vi`;
-    const r3 = await fetch(u3, { headers: { 'User-Agent': BROWSER_UA, 'Accept': 'application/json' } });
+    const r3 = await fetchWithTimeout(u3, { headers: { 'User-Agent': BROWSER_UA, 'Accept': 'application/json' } }, 4500);
     if (r3 && r3.ok) {
       const data = await r3.json();
       const tr = String((data && data.responseData && data.responseData.translatedText) || '').trim();
