@@ -11441,10 +11441,12 @@
         setVal('editSummary', fallbackLines.join('\n'));
         if (IS_CLOUD_HOSTED) {
           setTimeout(() => {
-            generateViIntroForEditor(gDesc).then((finalIntro) => {
-              if (finalIntro) {
-                setVal('editSummary', finalIntro);
-                showToast('✨ Đã tự động dịch & viết sẵn phần giới thiệu tiếng Việt!');
+            generateViIntroForEditor(gDesc).then((resIntro) => {
+              if (resIntro && resIntro.text) {
+                setVal('editSummary', resIntro.text);
+                showToast(resIntro.mode === 'gemini'
+                  ? '✨ Gemini AI đã tự động viết sẵn bài giới thiệu tiếng Việt!'
+                  : '✨ Đã tự động dịch & viết sẵn phần giới thiệu tiếng Việt!');
               }
             }).catch(() => {});
           }, 80);
@@ -13222,9 +13224,9 @@
           const clientVi = await browserTranslateToVi(d.baseDesc);
           if (clientVi) finalIntro = finalIntro.replace(d.baseDesc, clientVi);
         }
-        return finalIntro;
+        return { text: finalIntro, mode: d.mode || 'translate' };
       }
-      return '';
+      return null;
     }
 
     document.getElementById('autoViIntroBtn')?.addEventListener('click', async () => {
@@ -13233,10 +13235,12 @@
       if (!sumEl) return;
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang dịch & viết...'; }
       try {
-        const finalIntro = await generateViIntroForEditor(sumEl.value.trim());
-        if (finalIntro) {
-          sumEl.value = finalIntro;
-          showToast('✨ Đã dịch & viết xong phần giới thiệu tiếng Việt chuẩn web + Discord!');
+        const resIntro = await generateViIntroForEditor(sumEl.value.trim());
+        if (resIntro && resIntro.text) {
+          sumEl.value = resIntro.text;
+          showToast(resIntro.mode === 'gemini'
+            ? '✨ Gemini AI đã biên tập xong bài giới thiệu tiếng Việt cực mượt!'
+            : '✨ Đã dịch & viết xong phần giới thiệu tiếng Việt chuẩn web + Discord!');
         } else {
           showToast('Không thể tạo giới thiệu tự động lúc này.', 'error');
         }
