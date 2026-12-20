@@ -8385,7 +8385,7 @@
       document.getElementById('editSize').value = game.fileSize || '-- MB';
       document.getElementById('editProgress').value = game.progress ?? 100;
       document.getElementById('editDate').value = game.releaseDate || '';
-      document.getElementById('editDownloads').value = game.downloads ?? 0;
+      document.getElementById('editDownloads').value = getGameMetricCounts(game).downloads ?? (game.downloads ?? 0);
       document.getElementById('editUpdateNote').value = game.updateNote || '';
       document.getElementById('editSummary').value = game.summary || '';
       document.getElementById('editPlatformSpec').value = game.platformSpec || game.platform || 'PC (Steam)';
@@ -12873,6 +12873,16 @@
           })()
         };
         if (idx >= 0) state.games[idx] = updated; else state.games.unshift(updated);
+        if (!state.gameMetrics) state.gameMetrics = {};
+        const _curGm = state.gameMetrics[updated.id] || { views: Number(updated.views) || 0, downloads: 0 };
+        state.gameMetrics[updated.id] = { views: _curGm.views || 0, downloads: updated.downloads };
+        if (IS_CLOUD_HOSTED && !IS_LOCKED_PUBLIC) {
+          fetch('/api/community', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Admin-Pass': getStoredAdminPass() },
+            body: JSON.stringify({ action: 'admin_set_game_metrics', gameId: updated.id, downloads: updated.downloads })
+          }).catch(() => {});
+        }
         persistState(); closeGameEditor(); render(); showToast('Đã lưu thông tin game!');
       });
       bind('deleteGameInEditorBtn', 'click', () => {

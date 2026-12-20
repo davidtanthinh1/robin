@@ -268,6 +268,27 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ mode: 'cloud', gameMetrics });
   }
 
+  if (body.action === 'admin_set_game_metrics' && body.gameId) {
+    const adminPass = request.headers.get('X-Admin-Pass') || '';
+    if (!env.ADMIN_PASS || adminPass !== env.ADMIN_PASS) {
+      return Response.json({ error: 'unauthorized' }, { status: 401 });
+    }
+    const gid = String(body.gameId).slice(0, 120);
+    const rawM = await env.ROBIN_KV.get('game_metrics', 'json');
+    const gameMetrics = (rawM && typeof rawM === 'object') ? rawM : {};
+    if (!gameMetrics[gid] || typeof gameMetrics[gid] !== 'object') {
+      gameMetrics[gid] = { views: 0, downloads: 0 };
+    }
+    if (body.downloads !== undefined && body.downloads !== null) {
+      gameMetrics[gid].downloads = Math.max(0, parseInt(body.downloads, 10) || 0);
+    }
+    if (body.views !== undefined && body.views !== null) {
+      gameMetrics[gid].views = Math.max(0, parseInt(body.views, 10) || 0);
+    }
+    await env.ROBIN_KV.put('game_metrics', JSON.stringify(gameMetrics));
+    return Response.json({ mode: 'cloud', gameMetrics });
+  }
+
   if (body.action === 'toggle_vote' && body.voteId) {
     const vid = String(body.voteId);
     const item = votes.find((x) => x.id === vid);
