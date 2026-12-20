@@ -205,26 +205,29 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
   if (onlyTitle) {
     const prompt = [
       'Bạn là giám đốc biên tập Việt hóa game PC của cộng đồng "ROBIN VIỆT HÓA".',
-      'Hãy đặt tên tiếng Việt / phụ đề Việt hóa thật đắt giá, giàu chất văn học và đúng linh hồn tựa game sau.',
+      'Hãy đặt tên tiếng Việt / phụ đề Việt hóa THẬT NGẮN GỌN, TỈ MỈ, TINH TẾ và đắt giá cho tựa game sau.',
       'QUY TẮC BẮT BUỘC:',
-      '- TUYỆT ĐỐI KHÔNG dịch máy móc từng chữ (CẤM các kiểu "Bản Hoàng Gia", "Phiên Bản Cao Cấp", "Bản Việt Hóa Full", "Tên Game — Bản Việt Hóa").',
-      '- Nếu tựa game là tên riêng / thương hiệu nổi tiếng khó dịch nghĩa đen (VD: "Persona 5 Royal"), hãy đặt phụ đề gợi đúng chủ đề hoặc biểu tượng cốt truyện (VD: "Đạo Chích Bóng Ma").',
-      '- Nếu tựa game dịch trọn ý được, hãy Việt hóa tự nhiên, sang, đúng sắc thái thể loại (kiếm hiệp/tiên hiệp dùng Hán-Việt chuẩn; tâm lý/VN mềm mại; kinh dị sắc lạnh).',
-      '  VD chuẩn: "Persona 5 Royal" -> "Đạo Chích Bóng Ma"; "The Scroll of Taiwu: Beyond The Dome" -> "Thái Ngô Hội Quyển: Vượt Khỏi Thiên Mạc"; "Lovelorn Sanatorium 3" -> "Trại An Dưỡng Kẻ Thất Tình 3".',
-      '- Chỉ trả về DUY NHẤT 1 dòng tên/phụ đề tiếng Việt (không ngoặc kép, không lặp lại tên tiếng Anh phía trước, không giải thích).',
+      '- NGẮN GỌN & CÔ ĐỌNG: Ưu tiên 2–5 chữ (tối đa 6 chữ). CHỈ dùng dấu ":" khi tên tiếng Anh gốc có sẵn 2 vế dấu ":". TUYỆT ĐỐI KHÔNG tự bịa thêm vế phụ dài dòng kiểu "Kẻ Cắp Mặt Nạ: Dạ Khúc Tự Do".',
+      '- CHỌN TỪ SANG & TINH TẾ: Cân nhắc sắc thái từng chữ — dùng từ gợi hình, đắt giá đúng thể loại (VD: "Đạo Chích Bóng Ma" thay vì "Kẻ Cắp Mặt Nạ"; kiếm hiệp/cổ trang dùng Hán-Việt chuẩn; tâm lý/VN dùng từ mềm mại có duyên; kinh dị sắc lạnh).',
+      '- CẤM dịch máy móc từng chữ ("Bản Hoàng Gia", "Phiên Bản Cao Cấp", "Bản Việt Hóa Full") và KHÔNG lặp lại tên tiếng Anh phía trước.',
+      '- VD mẫu chuẩn mực:',
+      '  • "Persona 5 Royal" -> Đạo Chích Bóng Ma',
+      '  • "The Scroll of Taiwu: Beyond The Dome" -> Thái Ngô Hội Quyển: Vượt Khỏi Thiên Mạc',
+      '  • "My Bully Is My Lover" -> Kẻ Bắt Nạt Hóa Người Tình',
+      '  • "My Pig Princess" -> Công Chúa Heo Của Tôi',
+      '- Chỉ trả về DUY NHẤT 1 dòng tên tiếng Việt, không ngoặc kép, không giải thích.',
       '',
       `Tên game: ${info.title}`,
       info.genres ? `Thể loại: ${summarizeGenresShort(info.genres, info.isNsfw)}` : '',
       info.baseDesc ? `Mô tả ngắn: ${info.baseDesc.slice(0, 450)}` : ''
     ].filter(Boolean).join('\n');
 
-    // Fast-first plan for title translation (~2s response) with separate quota pools
     const titlePlan = [
+      { model: 'gemini-3.6-flash', withTools: false, timeoutMs: 9000 },
       { model: 'gemini-3.5-flash-lite', withTools: false, timeoutMs: 6500 },
-      { model: 'gemini-3.6-flash', withTools: false, timeoutMs: 8000 },
       { model: 'gemini-2.5-flash-lite', withTools: false, timeoutMs: 7000 }
     ];
-    const res = await callGemini(apiKey, prompt, titlePlan, 120, 0.7);
+    const res = await callGemini(apiKey, prompt, titlePlan, 100, 0.65);
     if (res.ok && res.text) {
       const cleanTitle = res.text.split('\n')[0].replace(/^["'“”*•\-\s]+|["'“”*\s]+$/g, '').trim();
       if (cleanTitle) return { ok: true, model: res.model, grounded: false, viTitle: cleanTitle };
@@ -241,7 +244,7 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
 
   const prompt = [
     'Bạn là biên tập viên kỳ cựu & cây bút review game chuyên sâu của cộng đồng Việt hóa "ROBIN VIỆT HÓA".',
-    'Nhiệm vụ: Tra cứu dữ liệu THỰC TẾ, CHÍNH XÁC về tựa game (Steam, SteamDB, PCGamingWiki, Wikipedia, HowLongToBeat, VNDB, Metacritic, F95Zone) VÀ viết một bài giới thiệu thật sự hấp dẫn, chi tiết, đọc xong là người chơi nắm trọn cái hay và biết ngay có hợp gu để tải về chơi hay không — sau đó trả về DUY NHẤT 1 khối JSON hợp lệ.',
+    'Nhiệm vụ: Tra cứu dữ liệu THỰC TẾ, CHÍNH XÁC về tựa game (Steam, SteamDB, PCGamingWiki, Wikipedia, HowLongToBeat, VNDB, Metacritic, F95Zone) VÀ viết một bài giới thiệu thật sự hấp dẫn, chi tiết, trình bày mạch lạc có đề mục icon rõ ràng để người chơi đọc là nắm trọn và muốn tải ngay — sau đó trả về DUY NHẤT 1 khối JSON hợp lệ.',
     '',
     'Dữ liệu hiện có:',
     `- Tên game: ${info.title}`,
@@ -259,17 +262,17 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
     info.baseDesc ? `- Mô tả gốc:\n${info.baseDesc.slice(0, 1600)}` : '- Mô tả gốc: (chưa có, hãy tra cứu cốt truyện & gameplay thực tế)',
     '',
     'QUY TẮC BẮT BUỘC:',
-    '1. "viTitle": Đặt tên/phụ đề tiếng Việt thật đắt giá, đúng linh hồn game. TUYỆT ĐỐI CẤM dịch máy móc từng chữ (như "Bản Hoàng Gia", "Phiên Bản Cao Cấp", "— Bản Việt Hóa Full") và không lặp lại tên tiếng Anh phía trước. Với thương hiệu khó dịch nghĩa đen (VD: "Persona 5 Royal"), đặt phụ đề gợi đúng chủ đề cốt truyện (VD: "Đạo Chích Bóng Ma").',
+    '1. "viTitle": Đặt tên/phụ đề tiếng Việt NGẮN GỌN, TỈ MỈ, TINH TẾ (ưu tiên 2–5 chữ, tối đa 6 chữ; CHỈ dùng dấu ":" khi tên gốc có sẵn 2 vế; TUYỆT ĐỐI KHÔNG tự bịa thêm vế phụ dài dòng kiểu "Kẻ Cắp Mặt Nạ: Dạ Khúc Tự Do"). Chọn từ sang, đắt giá đúng thể loại (VD: "Persona 5 Royal" -> "Đạo Chích Bóng Ma", "My Bully Is My Lover" -> "Kẻ Bắt Nạt Hóa Người Tình"). Cấm dịch máy móc ("Bản Hoàng Gia", "Phiên Bản Đầy Đủ") và không lặp tên tiếng Anh phía trước.',
     '2. "playtime": TUYỆT ĐỐI KHÔNG đoán mò! Nếu có VNDB ở trên thì dùng đúng số đó; hoặc chỉ điền khi Google Search trả về con số thống kê thực tế từ HowLongToBeat / VNDB / Steam. Nếu KHÔNG có số liệu thật, bắt buộc để "".',
     '3. "score", "scoreType" ("steam"|"metacritic"|"f95"|"vndb"|""), "ratingLabel": Giữ nguyên điểm F95Zone thực tế nếu form đã có; chỉ điền khi có nguồn xác thực (VD: "92%", "steam", "92% Rất tích cực · 1,240 đánh giá Steam"). Không chắc để "".',
     '4. "developer", "releaseDate" (DD/MM/YYYY), "size" (VD: "2.4 GB"), "engine": Tra đúng Game Engine từ SteamDB / PCGamingWiki / Wikipedia (VD: "Unity", "UE5", "UE4", "GFD Engine", "RE Engine", "Godot", "Ren\'Py", "RPG Maker", "KiriKiri", "Wolf RPG", "Anvil", "HTML5 / JS"). TUYỆT ĐỐI KHÔNG điền phần mềm chống crack/DRM như Denuvo, Easy Anti-Cheat hay BattlEye vào ô Engine! Không chắc để "".',
     '5. "features": 5–7 thẻ tiếng Việt ngắn gọn, đúng chất game, cách nhau bằng dấu phẩy.',
-    '6. "fullIntro": Viết một bài giới thiệu game THẬT SỰ CUỐN HÚT, CHI TIẾT (~250–340 từ), để người chơi đọc 1 lần là nắm trọn cốt truyện, lối chơi và quyết định ngay có nên tải hay không:',
+    '6. "fullIntro": Viết một bài giới thiệu game THẬT SỰ CUỐN HÚT, CHI TIẾT (~250–340 từ), trình bày đúng 4 đề mục kèm icon sau (ngăn cách nhau bởi 1 dòng trống):',
     '   - CẤM TUYỆT ĐỐI văn mẫu "mùi AI" sáo rỗng: CẤM "Chào mừng các bạn đến với...", "Trò chơi đưa bạn nhập vai vào...", "Bước vào thế giới đầy...", "Hứa hẹn mang đến...", "Đồ họa sắc nét, âm thanh sống động", "Cốt truyện chiều sâu đầy cảm xúc", "Hệ thống lựa chọn phong phú mở ra nhiều ngã rẽ".',
-    '   - Đoạn 1 (Móc câu + Bối cảnh & Cốt truyện — ~75–95 từ): Mở thẳng bằng tình huống hoặc xung đột đắt giá nhất của game. Nêu rõ nhân vật chính là ai, bối cảnh diễn ra ở đâu và biến cố nào đẩy câu chuyện đi tiếp.',
-    '   - Đoạn 2 (Vào game sẽ chơi thế nào? — ~85–115 từ): Mô tả cụ thể trải nghiệm cầm chuột/tay cầm: vòng lặp lối chơi cốt lõi (chiến đấu, khám phá, xây dựng, lựa chọn nhánh, quản lý mối quan hệ...), nhịp độ nhanh hay chậm, cảm giác nghệ thuật/âm nhạc và điều khiến game khác biệt với phần còn lại. Với game 18+, viết tinh tế, trưởng thành, nhấn mạnh chiều sâu tâm lý, kịch tính và sức hút nhân vật thay vì thô tục.',
-    '   - Dòng trống + "✨ ĐIỂM NỔI BẬT" kèm 4–5 gạch đầu dòng (•): mỗi ý PHẢI nêu chi tiết cụ thể, độc quyền của riêng tựa game này (nhắc tên hệ thống, cơ chế, phong cách mỹ thuật hoặc điểm ăn tiền thật sự — không viết câu chung chung dán vào game nào cũng đúng).',
-    '   - Dòng trống + "🎯 PHÙ HỢP VỚI AI?" kèm 2–3 gạch đầu dòng (•) thực tế, thẳng thắn: chỉ rõ game này "chân ái" với kiểu game thủ nào và lưu ý ngắn nếu có (VD: thiên về đọc thoại, độ khó cao, nhịp mở đầu chậm, hoặc nội dung 18+ thiên cốt truyện) để người đọc chốt tải ngay.',
+    '   - Mục 1 — dòng tiêu đề "📖 GIỚI THIỆU GAME", xuống dòng viết 1 đoạn (~75–95 từ): mở thẳng bằng tình huống hoặc xung đột đắt giá nhất, nêu rõ nhân vật chính là ai, bối cảnh ở đâu và biến cố mở màn.',
+    '   - Mục 2 — dòng tiêu đề "🕹️ GAMEPLAY & LỐI CHƠI", xuống dòng viết 1 đoạn (~85–115 từ): mô tả cụ thể trải nghiệm cầm chuột/tay cầm — vòng lặp lối chơi cốt lõi, cơ chế đặc trưng, nhịp độ, cảm giác nghệ thuật/âm nhạc và cái chất khác biệt. Với game 18+, viết tinh tế, trưởng thành, nhấn mạnh sức hút tâm lý/kịch tính thay vì thô tục.',
+    '   - Mục 3 — dòng tiêu đề "✨ ĐIỂM NỔI BẬT", xuống dòng viết 4–5 gạch đầu dòng (•): mỗi ý PHẢI nêu chi tiết cụ thể, độc quyền của riêng tựa game này (tên hệ thống, cơ chế, bối cảnh hoặc điểm ăn tiền thật sự).',
+    '   - Mục 4 — dòng tiêu đề "🎯 PHÙ HỢP VỚI AI?", xuống dòng viết 2–3 gạch đầu dòng (•) thẳng thắn, thực tế: chỉ rõ game này hợp gu kiểu game thủ nào và lưu ý nhẹ nếu có để người đọc chốt tải ngay.',
     '   - KHÔNG tự viết mục "📋 THÔNG TIN GAME" (hệ thống sẽ tự gắn chuẩn ở cuối).',
     '',
     'Trả về DUY NHẤT JSON:',
@@ -278,7 +281,6 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
     '```'
   ].filter(Boolean).join('\n');
 
-  // Balanced quality + Free-Tier quota resilience (multi-model fallback with & without Search Grounding)
   const fullPlan = [
     { model: 'gemini-3.6-flash', withTools: true, timeoutMs: 14000 },
     { model: 'gemini-3.5-flash-lite', withTools: true, timeoutMs: 11000 },
@@ -296,7 +298,6 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
       if (fullIntro.length >= 40 || cleanStr(parsed.viTitle)) {
         const validScoreTypes = new Set(['auto', 'metacritic', 'f95', 'steam', 'vndb', '']);
         const rawSt = cleanStr(parsed.scoreType).toLowerCase();
-        // Priority: verified VNDB playtime > grounded Gemini playtime > empty (never allow ungrounded guessed playtime!)
         const finalPlaytime = (vndb && vndb.playtime)
           ? vndb.playtime
           : (res.grounded ? cleanStr(parsed.playtime) : '');
@@ -446,7 +447,8 @@ export async function onRequestPost({ request, env }) {
     const isNsfw = !!body.isNsfw;
 
     const baseDesc = rawDesc
-      .split(/【ĐIỂM NỔI BẬT|✨ ĐIỂM NỔI BẬT/i)[0]
+      .split(/【ĐIỂM NỔI BẬT|✨\s*ĐIỂM NỔI BẬT|🎯\s*PHÙ HỢP VỚI AI/i)[0]
+      .replace(/^\s*(?:📖\s*GIỚI THIỆU GAME|🕹️?\s*GAMEPLAY\s*&\s*LỐI CHƠI)\s*$/gim, '')
       .replace(/\s*\[Edited from [^\]]+\]/gi, '')
       .trim();
 
@@ -518,6 +520,7 @@ export async function onRequestPost({ request, env }) {
     const finalPt = (vndb && vndb.playtime) || playtime;
     const shortGenres = summarizeGenresShort(genres, isNsfw);
     const lines = [
+      '📖 GIỚI THIỆU GAME',
       viDesc,
       '',
       '✨ ĐIỂM NỔI BẬT BẢN VIỆT HÓA ROBIN VIỆT HÓA',

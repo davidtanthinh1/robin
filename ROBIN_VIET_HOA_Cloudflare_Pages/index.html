@@ -13195,7 +13195,9 @@
       const hasFullInfoBlock = /THÔNG TIN GAME[\s\S]{12,}/i.test(cleanedSum);
       const bodyParts = [header, tagLine, ''];
       if (cleanedSum) {
-        bodyParts.push(cleanedSum);
+        const discordFormattedSum = cleanedSum
+          .replace(/^(📖|🕹️?|✨|🎯|📋)\s*(?!\*\*)(.+)$/gm, '$1 **$2**');
+        bodyParts.push(discordFormattedSum);
       } else {
         bodyParts.push(`Bản Việt hóa hoàn chỉnh cho **${title}** đã chính thức có mặt trên ROBIN VIỆT HÓA — dịch trọn vẹn cốt truyện, giao diện và vá full font tiếng Việt có dấu sắc nét.`);
       }
