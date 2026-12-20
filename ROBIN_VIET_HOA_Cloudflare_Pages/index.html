@@ -13445,7 +13445,9 @@
       if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span><span>Đang quét version...</span>'; }
       if (manual) showToast('🔄 Đang tự động quét bản game mới nhất (F95Zone & Steam)...');
       let updatedCount = 0;
+      let pinnedCount = 0;
       let checkedCount = 0;
+      const normVerPin = (s) => String(s || '').toLowerCase().replace(/^v/, '').replace(/[^a-z0-9.]/g, '');
       try {
         const candidates = (state.games || []).filter((g) => {
           if (!g) return false;
@@ -13464,8 +13466,37 @@
                 const r = await fetch(`/api/game-news?detail=1&url=${encodeURIComponent(f95Url)}&_v=4`);
                 if (r && r.ok) {
                   const d = await r.json();
-                  if (d && d.f95Info && d.f95Info.version) {
-                    foundVer = String(d.f95Info.version).trim();
+                  const infoObj = (d && d.f95Info) || null;
+                  const dlGroups = (d && Array.isArray(d.f95Downloads)) ? d.f95Downloads : [];
+                  if (infoObj && infoObj.version) {
+                    foundVer = String(infoObj.version).trim();
+                  }
+                  if (!state.f95LiveDlCache) state.f95LiveDlCache = {};
+                  state.f95LiveDlCache[f95Url] = {
+                    loading: false,
+                    at: Date.now(),
+                    info: infoObj,
+                    downloads: dlGroups,
+                    error: (d && d.error) || ''
+                  };
+                  // Tu dong ghim kho link ban F95Zone (giu toi da 15 phien ban, khong xoa ban cu)
+                  if (dlGroups.length) {
+                    const liveVer = foundVer || String(g.version || 'Bản gốc').trim();
+                    if (!Array.isArray(g.f95Archive)) g.f95Archive = [];
+                    const exIdx = g.f95Archive.findIndex((a) => a && normVerPin(a.version) === normVerPin(liveVer));
+                    const snap = {
+                      version: liveVer,
+                      threadUpdated: (infoObj && infoObj.threadUpdated) || '',
+                      savedAt: new Date().toLocaleDateString('vi-VN'),
+                      downloads: dlGroups
+                    };
+                    if (exIdx < 0) {
+                      g.f95Archive.unshift(snap);
+                      if (g.f95Archive.length > 15) g.f95Archive = g.f95Archive.slice(0, 15);
+                      pinnedCount++;
+                    } else if (manual) {
+                      g.f95Archive[exIdx] = snap;
+                    }
                   }
                 }
               } else {
@@ -13487,12 +13518,15 @@
           }));
         }
         try { localStorage.setItem(LAST_KEY, String(Date.now())); } catch (_) {}
-        if (updatedCount > 0) {
+        if (updatedCount > 0 || pinnedCount > 0) {
           persistState();
           render();
-          showToast(`✓ Đã tự động cập nhật bản mới nhất cho ${updatedCount}/${checkedCount} game lên web!`);
+          const parts = [];
+          if (updatedCount > 0) parts.push(`cập nhật bản mới cho ${updatedCount} game`);
+          if (pinnedCount > 0) parts.push(`tự ghim kho link F95Zone cho ${pinnedCount} game`);
+          showToast(`✓ Quét xong ${checkedCount} game: ${parts.join(' & ')}!`);
         } else if (manual) {
-          showToast(`✓ Đã quét xong ${checkedCount} game — tất cả phiên bản mới nhất đều đã đồng bộ!`);
+          showToast(`✓ Đã quét xong ${checkedCount} game — phiên bản mới nhất & kho ghim F95Zone đều đã đồng bộ!`);
         }
       } finally {
         _verSyncRunning = false;
