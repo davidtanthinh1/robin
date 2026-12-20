@@ -1912,13 +1912,13 @@
           };
           // Tu dong ghim luu (Archive) link ban F95Zone vao kho rieng cua game (giu lai ngay ca khi F95Zone xoa ban cu)
           if (dlGroups.length && g) {
+            const targetGame = state.games.find((x) => x.id === g.id) || g;
             const liveVer = String((infoObj && infoObj.version) || g.version || 'Bản gốc').trim();
             if (infoObj && infoObj.version && targetGame && targetGame.latestVersion !== String(infoObj.version).trim()) {
               targetGame.latestVersion = String(infoObj.version).trim();
               if (!IS_LOCKED_PUBLIC) persistState();
             }
             const normV = (s) => String(s || '').toLowerCase().replace(/^v/, '').replace(/[^a-z0-9.]/g, '');
-            const targetGame = state.games.find((x) => x.id === g.id) || g;
             if (!Array.isArray(targetGame.f95Archive)) targetGame.f95Archive = [];
             const exIdx = targetGame.f95Archive.findIndex((a) => a && normV(a.version) === normV(liveVer));
             const snap = {
