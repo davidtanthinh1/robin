@@ -1890,6 +1890,10 @@
           // Tu dong ghim luu (Archive) link ban F95Zone vao kho rieng cua game (giu lai ngay ca khi F95Zone xoa ban cu)
           if (dlGroups.length && g) {
             const liveVer = String((infoObj && infoObj.version) || g.version || 'Bản gốc').trim();
+            if (infoObj && infoObj.version && targetGame && targetGame.latestVersion !== String(infoObj.version).trim()) {
+              targetGame.latestVersion = String(infoObj.version).trim();
+              if (!IS_LOCKED_PUBLIC) persistState();
+            }
             const normV = (s) => String(s || '').toLowerCase().replace(/^v/, '').replace(/[^a-z0-9.]/g, '');
             const targetGame = state.games.find((x) => x.id === g.id) || g;
             if (!Array.isArray(targetGame.f95Archive)) targetGame.f95Archive = [];
@@ -4941,18 +4945,39 @@
       } catch (_) {}
     }
 
+    function formatShortVersionBadge(rawVer) {
+      const s = String(rawVer || '').trim();
+      if (!s) return '';
+      // Split off trailing "· Cập nhật ..." / "- Cập nhật ..."
+      const primary = s.split(/[·|]/)[0].trim();
+      // If it contains a clear version number (v1.04, 0.9.5, Build 123, Ch.5, Ep.3, Final...)
+      const verMatch = primary.match(/(?:^|\s)((?:v|ver\.?|build|ep\.?|ch\.?|act\s*)\s*\d+(?:\.\d+){0,3}[a-z]?|\d+\.\d+(?:\.\d+){0,2}[a-z]?)/i);
+      if (verMatch && verMatch[1]) {
+        const tok = verMatch[1].trim();
+        return /^\d/.test(tok) ? ('v' + tok) : tok;
+      }
+      // If it's purely a date like "Cập nhật 10/12/2026" -> compact "📅 10/12/2026"
+      const dateMatch = s.match(/(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4})/);
+      if (dateMatch && dateMatch[1]) {
+        return '📅 ' + dateMatch[1];
+      }
+      return primary.length > 16 ? (primary.slice(0, 15) + '…') : primary;
+    }
+
     function getGameLatestVersionInfo(g) {
-      const patchVer = String((g && g.version) || '').trim();
-      let latestVer = String((g && g.latestVersion) || '').trim();
-      if (!latestVer && typeof getGameF95ThreadUrl === 'function') {
+      const rawPatch = String((g && g.version) || '').trim();
+      const patchVer = formatShortVersionBadge(rawPatch);
+      let rawLatest = String((g && g.latestVersion) || '').trim();
+      if (!rawLatest && typeof getGameF95ThreadUrl === 'function') {
         const f95Url = getGameF95ThreadUrl(g);
         const cObj = (f95Url && state.f95LiveDlCache && state.f95LiveDlCache[f95Url]) || null;
         const liveV = String((cObj && cObj.info && cObj.info.version) || '').trim();
-        if (liveV) latestVer = liveV;
+        if (liveV) rawLatest = liveV;
       }
-      const normV = (v) => String(v || '').toLowerCase().replace(/^v/i, '').replace(/\s+/g, '').trim();
+      const latestVer = formatShortVersionBadge(rawLatest);
+      const normV = (v) => String(v || '').toLowerCase().replace(/^v/i, '').replace(/📅/g, '').replace(/[^a-z0-9.]/g, '').trim();
       const hasNewer = !!(latestVer && (!patchVer || normV(latestVer) !== normV(patchVer)));
-      return { patchVer, latestVer, hasNewer };
+      return { patchVer, rawPatch, latestVer, rawLatest, hasNewer };
     }
 
     function renderGameCard(g, opts = {}) {
@@ -5007,7 +5032,7 @@
             <div class="space-y-1.5 pt-2 border-t border-[#1e222b] text-xs">
               <div class="flex items-center justify-between gap-2">
                 <div class="shrink-0">${ratingHtml}</div>
-                <div class="font-bold truncate text-right ${vInfo.hasNewer ? 'text-amber-300' : 'text-slate-200'}" title="${vInfo.hasNewer ? `Bản game mới nhất: ${escapeHtml(vInfo.latestVer)} (Bản dịch: ${escapeHtml(g.version || 'v1.0')})` : `Phiên bản mới nhất: ${escapeHtml(g.version || 'v1.0')}`}">${vInfo.hasNewer ? `⬆ Mới nhất: ${escapeHtml(vInfo.latestVer)}` : escapeHtml(String(g.version || 'v1.0').split('·')[0].trim())}</div>
+                <div class="font-bold truncate text-right ${vInfo.hasNewer ? 'text-amber-300' : 'text-slate-200'}" title="${vInfo.hasNewer ? `Bản game mới nhất: ${escapeHtml(vInfo.rawLatest || vInfo.latestVer)} (Bản dịch: ${escapeHtml(g.version || 'v1.0')})` : `Phiên bản hiện tại: ${escapeHtml(g.version || 'v1.0')}`}">${vInfo.hasNewer ? `⬆ Mới nhất: ${escapeHtml(vInfo.latestVer)}` : escapeHtml(vInfo.patchVer || 'v1.0')}</div>
               </div>
               <div class="flex items-center justify-between gap-2 text-[11.5px] text-muted">
                 <span class="truncate">${escapeHtml(g.releaseFull || g.releaseDate || '2026')}</span>
@@ -5590,9 +5615,12 @@
                 <option value="alpha" ${state.libSort === 'alpha' ? 'selected' : ''}>Tên A → Z</option>
               </select>
             </div>
-            <button type="button" data-nav="vote" class="px-4 py-2 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-bold text-white flex items-center gap-1.5 transition-colors">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Đề Xuất Game</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              ${!IS_LOCKED_PUBLIC ? `<button type="button" id="adminSyncVersionsBtn" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-xs font-extrabold text-amber-200 flex items-center gap-1.5 transition-colors"><span>🔄</span><span>Quét bản mới nhất</span></button>` : ''}
+              <button type="button" data-nav="vote" class="px-4 py-2 rounded-xl bg-[#14171c] hover:bg-[#1b1f27] border border-[#232730] text-xs font-bold text-white flex items-center gap-1.5 transition-colors">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Đề Xuất Game</span>
+              </button>
+            </div>
           </div>
 
           <!-- 2-Column Layout: Left Sticky Filter Sidebar + Right Game Grid -->
@@ -9604,6 +9632,12 @@
         if (inp) inp.focus();
         return;
       }
+      const syncVerBtn = e.target.closest('#adminSyncVersionsBtn');
+      if (syncVerBtn && !IS_LOCKED_PUBLIC) {
+        autoSyncAllGameVersions(true);
+        return;
+      }
+
       const libRelBtn = e.target.closest('[data-lib-release-filter]');
       if (libRelBtn) {
         state.libReleaseFilter = libRelBtn.getAttribute('data-lib-release-filter') || 'all';
@@ -13069,6 +13103,78 @@
         renderEditorInstallLinks();
       }
     });
+
+    let _verSyncRunning = false;
+    async function autoSyncAllGameVersions(manual = false) {
+      if (_verSyncRunning || !IS_CLOUD_HOSTED || IS_LOCKED_PUBLIC) return;
+      const LAST_KEY = 'robin_auto_ver_sync_ts';
+      if (!manual) {
+        try {
+          const lastTs = parseInt(localStorage.getItem(LAST_KEY) || '0', 10);
+          if (lastTs && (Date.now() - lastTs) < 6 * 3600 * 1000) return;
+        } catch (_) {}
+      }
+      _verSyncRunning = true;
+      const btn = document.getElementById('adminSyncVersionsBtn');
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span><span>Đang quét version...</span>'; }
+      if (manual) showToast('🔄 Đang tự động quét bản game mới nhất (F95Zone & Steam)...');
+      let updatedCount = 0;
+      let checkedCount = 0;
+      try {
+        const candidates = (state.games || []).filter((g) => {
+          if (!g) return false;
+          const hasF95 = typeof getGameF95ThreadUrl === 'function' && !!getGameF95ThreadUrl(g);
+          const hasSteam = /store\.steampowered\.com\/app\/(\d+)/i.test(String(g.steamUrl || ''));
+          return hasF95 || hasSteam;
+        });
+        const BATCH = 3;
+        for (let i = 0; i < candidates.length; i += BATCH) {
+          const slice = candidates.slice(i, i + BATCH);
+          await Promise.all(slice.map(async (g) => {
+            try {
+              const f95Url = typeof getGameF95ThreadUrl === 'function' ? getGameF95ThreadUrl(g) : '';
+              let foundVer = '';
+              if (f95Url) {
+                const r = await fetch(`/api/game-news?detail=1&url=${encodeURIComponent(f95Url)}&_v=4`);
+                if (r && r.ok) {
+                  const d = await r.json();
+                  if (d && d.f95Info && d.f95Info.version) {
+                    foundVer = String(d.f95Info.version).trim();
+                  }
+                }
+              } else {
+                const sm = String(g.steamUrl || '').match(/store\.steampowered\.com\/app\/(\d+)/i);
+                if (sm && sm[1]) {
+                  const r = await fetch(`/api/version-check?steamAppId=${encodeURIComponent(sm[1])}`);
+                  if (r && r.ok) {
+                    const d = await r.json();
+                    if (d && d.ok && d.version) foundVer = String(d.version).trim();
+                  }
+                }
+              }
+              checkedCount++;
+              if (foundVer && g.latestVersion !== foundVer) {
+                g.latestVersion = foundVer;
+                updatedCount++;
+              }
+            } catch (_) {}
+          }));
+        }
+        try { localStorage.setItem(LAST_KEY, String(Date.now())); } catch (_) {}
+        if (updatedCount > 0) {
+          persistState();
+          render();
+          showToast(`✓ Đã tự động cập nhật bản mới nhất cho ${updatedCount}/${checkedCount} game lên web!`);
+        } else if (manual) {
+          showToast(`✓ Đã quét xong ${checkedCount} game — tất cả phiên bản mới nhất đều đã đồng bộ!`);
+        }
+      } finally {
+        _verSyncRunning = false;
+        const b2 = document.getElementById('adminSyncVersionsBtn');
+        if (b2) { b2.disabled = false; b2.innerHTML = '<span>🔄</span><span>Quét bản mới nhất</span>'; }
+      }
+    }
+    setTimeout(() => { if (!IS_LOCKED_PUBLIC && IS_CLOUD_HOSTED) autoSyncAllGameVersions(false); }, 4500);
 
     const closeHbModal = () => {
       const m = document.getElementById('homeBannerEditorModal');
