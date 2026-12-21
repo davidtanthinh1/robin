@@ -188,7 +188,7 @@ async function callGemini(apiKey, prompt, plan, maxOutputTokens = 3000, temperat
   const startedAt = Date.now();
 
   for (const step of plan) {
-    if (Date.now() - startedAt > 36000) break;
+    if (Date.now() - startedAt > 42000) break;
     const { model, withTools, timeoutMs } = step;
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -217,7 +217,7 @@ async function callGemini(apiKey, prompt, plan, maxOutputTokens = 3000, temperat
           errMsg = (errJson && errJson.error && errJson.error.message) || '';
         } catch (_) {}
         lastError = `${model} (${status}): ${errMsg.slice(0, 80)}`;
-        skippedErrors.push(lastError);
+        skippedErrors.push(`${model} (${status})`);
         continue;
       }
       const data = await r.json();
@@ -260,10 +260,10 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
     ].filter(Boolean).join('\n');
 
     const titlePlan = [
-      { model: 'gemini-3.6-flash', withTools: false, timeoutMs: 14000 },
-      { model: 'gemini-3.8-flash', withTools: false, timeoutMs: 12000 },
-      { model: 'gemini-3.5-flash-lite', withTools: false, timeoutMs: 7000 },
-      { model: 'gemini-2.5-flash-lite', withTools: false, timeoutMs: 7000 }
+      { model: 'gemini-4-hydrogen', withTools: false, timeoutMs: 18000 },
+      { model: 'gemini-3-flash-preview', withTools: false, timeoutMs: 16000 },
+      { model: 'gemini-3.5-flash-lite', withTools: false, timeoutMs: 8000 },
+      { model: 'gemini-2.5-flash-lite', withTools: false, timeoutMs: 8000 }
     ];
     const res = await callGemini(apiKey, prompt, titlePlan, 1024, 0.65);
     if (res.ok && res.text) {
@@ -321,10 +321,10 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
   ].filter(Boolean).join('\n');
 
   const fullPlan = [
-    { model: 'gemini-3.6-flash', withTools: false, timeoutMs: 20000 },
-    { model: 'gemini-3.8-flash', withTools: false, timeoutMs: 18000 },
-    { model: 'gemini-3.5-flash-lite', withTools: false, timeoutMs: 10000 },
-    { model: 'gemini-2.5-flash-lite', withTools: false, timeoutMs: 9000 }
+    { model: 'gemini-4-hydrogen', withTools: false, timeoutMs: 24000 },
+    { model: 'gemini-3-flash-preview', withTools: false, timeoutMs: 20000 },
+    { model: 'gemini-3.5-flash-lite', withTools: false, timeoutMs: 12000 },
+    { model: 'gemini-2.5-flash-lite', withTools: false, timeoutMs: 10000 }
   ];
 
   const res = await callGemini(apiKey, prompt, fullPlan, 4096, 0.65);
