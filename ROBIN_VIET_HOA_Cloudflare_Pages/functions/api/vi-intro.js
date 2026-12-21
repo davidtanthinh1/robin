@@ -57,6 +57,27 @@ function normTitleCmp(s) {
   return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+function cleanViTitle(rawVi, engTitle) {
+  let t = String(rawVi || '').split('\n')[0].replace(/^["'“”*•\-\s]+|["'“”*\s]+$/g, '').trim();
+  if (!t) return '';
+  const eng = String(engTitle || '').trim();
+  if (eng) {
+    // Strip exact leading English title + separator (e.g. "Persona 3 Reload: ..." or "Persona 3 Reload — ...")
+    const esc = eng.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    t = t.replace(new RegExp('^' + esc + '\\s*[:—–\\-]\\s*', 'i'), '').trim();
+    // Strip leading franchise prefix if AI wrote e.g. "Persona 3 Remake: Tái Khởi Sắc Xanh"
+    const words = eng.split(/\s+/).filter(Boolean);
+    if (words.length >= 2) {
+      const prefix2 = words.slice(0, 2).join(' ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = t.match(new RegExp('^' + prefix2 + '[^:]{0,18}:\\s*(.+)$', 'i'));
+      if (m && m[1] && m[1].trim().length >= 4) {
+        t = m[1].trim();
+      }
+    }
+  }
+  return t;
+}
+
 function normalizeEngineName(raw) {
   const s = String(raw || '').trim();
   if (!s || /^(khác|other|unknown|n\/a|--|none|chưa rõ)$/i.test(s)) return '';
@@ -163,6 +184,7 @@ async function fetchVndbFacts(title) {
 
 async function callGemini(apiKey, prompt, plan, maxOutputTokens = 3000, temperature = 0.65) {
   let lastError = '';
+  const skippedErrors = [];
   const startedAt = Date.now();
 
   for (const step of plan) {
@@ -194,7 +216,8 @@ async function callGemini(apiKey, prompt, plan, maxOutputTokens = 3000, temperat
           const errJson = await r.json();
           errMsg = (errJson && errJson.error && errJson.error.message) || '';
         } catch (_) {}
-        lastError = `${model} (${status}): ${errMsg.slice(0, 110)}`;
+        lastError = `${model} (${status}): ${errMsg.slice(0, 80)}`;
+        skippedErrors.push(lastError);
         continue;
       }
       const data = await r.json();
@@ -206,16 +229,17 @@ async function callGemini(apiKey, prompt, plan, maxOutputTokens = 3000, temperat
         (Array.isArray(cand.groundingMetadata.webSearchQueries) && cand.groundingMetadata.webSearchQueries.length > 0)
       ));
       if (text && text.length >= 8) {
-        return { ok: true, model, grounded, text, error: '' };
+        return { ok: true, model, grounded, text, error: '', fallbackReason: skippedErrors.join(' | ') };
       }
       const fin = (cand && cand.finishReason) || (data && data.promptFeedback && data.promptFeedback.blockReason) || 'EMPTY';
-      lastError = `${model} (${fin})`;
+      lastError = `${model} (${fin})`; skippedErrors.push(lastError);
     } catch (e) {
       const isAbort = e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')));
-      lastError = isAbort ? `${model} (quá thời gian ${Math.round((timeoutMs || 14000) / 1000)}s)` : `${model}: ${String((e && e.message) || e).slice(0, 90)}`;
+      lastError = isAbort ? `${model} (quá thời gian ${Math.round((timeoutMs || 14000) / 1000)}s)` : `${model}: ${String((e && e.message) || e).slice(0, 80)}`;
+      skippedErrors.push(lastError);
     }
   }
-  return { ok: false, model: '', grounded: false, text: '', error: lastError };
+  return { ok: false, model: '', grounded: false, text: '', error: skippedErrors.join(' | ') || lastError };
 }
 
 async function enrichGameWithGemini(apiKey, info, vndb) {
@@ -243,8 +267,8 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
     ];
     const res = await callGemini(apiKey, prompt, titlePlan, 1024, 0.65);
     if (res.ok && res.text) {
-      const cleanTitle = res.text.split('\n')[0].replace(/^["'“”*•\-\s]+|["'“”*\s]+$/g, '').trim();
-      if (cleanTitle) return { ok: true, model: res.model, grounded: false, viTitle: cleanTitle };
+      const cleanTitle = cleanViTitle(res.text, info.title);
+      if (cleanTitle) return { ok: true, model: res.model, grounded: false, fallbackReason: res.fallbackReason || '', viTitle: cleanTitle };
     }
     return { ok: false, error: res.error || '' };
   }
@@ -338,8 +362,9 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
           ok: true,
           model: res.model,
           grounded: res.grounded,
+          fallbackReason: res.fallbackReason || '',
           vndbMatched: !!(vndb && (vndb.playtime || vndb.score)),
-          viTitle: cleanStr(parsed.viTitle),
+          viTitle: cleanViTitle(parsed.viTitle, info.title),
           playtime: finalPlaytime,
           score: finalScore,
           scoreType: finalScoreType,
@@ -483,6 +508,7 @@ export async function onRequestPost({ request, env }) {
           mode: 'gemini',
           model: aiRes.model,
           grounded: !!aiRes.grounded,
+          fallbackReason: aiRes.fallbackReason || '',
           vndbMatched: !!aiRes.vndbMatched,
           translated: true,
           baseDesc,

@@ -13396,7 +13396,7 @@
           const updated = applyGeminiEnrichResult(res, { forceAll: true });
           if (updated.length) {
             showToast(res.mode === 'gemini'
-              ? `✨ Gemini AI (${res.model || 'Gemini'}${res.grounded ? ' · Google Search' : ''}) đã chuẩn hóa: ${updated.join(', ')}!`
+              ? `✨ Gemini AI (${res.model || 'Gemini'}${res.grounded ? ' · Google Search' : ''}) đã chuẩn hóa: ${updated.join(', ')}!${res.fallbackReason ? ` [Bỏ qua: ${res.fallbackReason}]` : ''}`
               : `⚠️ Gemini AI chưa chạy (${res.aiError || 'fallback dịch thường'}) — đã dùng dịch dự phòng.`);
           } else {
             showToast('Thông tin hiện tại đã đầy đủ rồi!');
@@ -13422,7 +13422,7 @@
         if (res && res.viTitle) {
           viEl.value = res.viTitle;
           showToast(res.mode === 'gemini'
-            ? `✨ Gemini AI (${res.model || 'Gemini'}) đã Việt hóa tựa game: ${res.viTitle}`
+            ? `✨ Gemini AI (${res.model || 'Gemini'}) đã Việt hóa tựa game: ${res.viTitle}${res.fallbackReason ? ` [Bỏ qua: ${res.fallbackReason}]` : ''}`
             : `⚠️ Gemini AI chưa chạy (${res.aiError || 'fallback'}) — dịch tạm: ${res.viTitle}`);
         } else {
           showToast('Chưa dịch được tựa game lúc này.', 'error');
