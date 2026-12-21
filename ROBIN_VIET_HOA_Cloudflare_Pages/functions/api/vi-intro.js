@@ -200,7 +200,7 @@ async function callGemini(apiKey, prompt, plan, maxOutputTokens = 3000, temperat
       const data = await r.json();
       const cand = data && data.candidates && data.candidates[0];
       const parts = cand && cand.content && Array.isArray(cand.content.parts) ? cand.content.parts : [];
-      const text = parts.map((p) => p.text || '').join('').trim();
+      const text = parts.filter((p) => p && !p.thought && p.text).map((p) => p.text).join('').trim();
       const grounded = !!(withTools && cand && cand.groundingMetadata && (
         (Array.isArray(cand.groundingMetadata.groundingChunks) && cand.groundingMetadata.groundingChunks.length > 0) ||
         (Array.isArray(cand.groundingMetadata.webSearchQueries) && cand.groundingMetadata.webSearchQueries.length > 0)
@@ -236,11 +236,12 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
     ].filter(Boolean).join('\n');
 
     const titlePlan = [
-      { model: 'gemini-3.6-flash', withTools: false, timeoutMs: 9000 },
-      { model: 'gemini-3.5-flash-lite', withTools: false, timeoutMs: 6500 },
+      { model: 'gemini-3.6-flash', withTools: false, timeoutMs: 14000 },
+      { model: 'gemini-3.8-flash', withTools: false, timeoutMs: 12000 },
+      { model: 'gemini-3.5-flash-lite', withTools: false, timeoutMs: 7000 },
       { model: 'gemini-2.5-flash-lite', withTools: false, timeoutMs: 7000 }
     ];
-    const res = await callGemini(apiKey, prompt, titlePlan, 100, 0.65);
+    const res = await callGemini(apiKey, prompt, titlePlan, 1024, 0.65);
     if (res.ok && res.text) {
       const cleanTitle = res.text.split('\n')[0].replace(/^["'“”*•\-\s]+|["'“”*\s]+$/g, '').trim();
       if (cleanTitle) return { ok: true, model: res.model, grounded: false, viTitle: cleanTitle };
@@ -296,14 +297,13 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
   ].filter(Boolean).join('\n');
 
   const fullPlan = [
-    { model: 'gemini-3.6-flash', withTools: true, timeoutMs: 14000 },
-    { model: 'gemini-3.5-flash-lite', withTools: true, timeoutMs: 11000 },
-    { model: 'gemini-3.6-flash', withTools: false, timeoutMs: 12000 },
-    { model: 'gemini-3.5-flash-lite', withTools: false, timeoutMs: 9500 },
+    { model: 'gemini-3.6-flash', withTools: false, timeoutMs: 20000 },
+    { model: 'gemini-3.8-flash', withTools: false, timeoutMs: 18000 },
+    { model: 'gemini-3.5-flash-lite', withTools: false, timeoutMs: 10000 },
     { model: 'gemini-2.5-flash-lite', withTools: false, timeoutMs: 9000 }
   ];
 
-  const res = await callGemini(apiKey, prompt, fullPlan, 3000, 0.65);
+  const res = await callGemini(apiKey, prompt, fullPlan, 4096, 0.65);
   if (res.ok && res.text) {
     const parsed = extractJsonObject(res.text);
     if (parsed && typeof parsed === 'object') {
@@ -330,7 +330,7 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
           `• Thể loại: ${finalGenres}`,
           finalDev ? `• Phát triển: ${finalDev}` : '',
           finalEng ? `• Engine: ${finalEng}` : '',
-          finalPlaytime ? `• Thời lượng chơi: ${finalPlaytime}` : '',
+          (finalPlaytime || info.playtime) ? `• Thời lượng chơi: ${finalPlaytime || info.playtime}` : '',
           info.version ? `• Phiên bản Việt hóa: ${info.version}` : ''
         ].filter(Boolean).join('\n');
         const composedIntro = strippedIntro ? `${strippedIntro}\n\n${infoLines}` : infoLines;
