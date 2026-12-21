@@ -260,8 +260,7 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
     ].filter(Boolean).join('\n');
 
     const titlePlan = [
-      { model: 'gemini-4-hydrogen', withTools: false, timeoutMs: 18000 },
-      { model: 'gemini-3-flash-preview', withTools: false, timeoutMs: 16000 },
+      { model: 'gemini-3-flash-preview', withTools: false, timeoutMs: 14000 },
       { model: 'gemini-3.5-flash-lite', withTools: false, timeoutMs: 8000 },
       { model: 'gemini-2.5-flash-lite', withTools: false, timeoutMs: 8000 }
     ];
@@ -321,8 +320,7 @@ async function enrichGameWithGemini(apiKey, info, vndb) {
   ].filter(Boolean).join('\n');
 
   const fullPlan = [
-    { model: 'gemini-4-hydrogen', withTools: false, timeoutMs: 24000 },
-    { model: 'gemini-3-flash-preview', withTools: false, timeoutMs: 20000 },
+    { model: 'gemini-3-flash-preview', withTools: false, timeoutMs: 22000 },
     { model: 'gemini-3.5-flash-lite', withTools: false, timeoutMs: 12000 },
     { model: 'gemini-2.5-flash-lite', withTools: false, timeoutMs: 10000 }
   ];
