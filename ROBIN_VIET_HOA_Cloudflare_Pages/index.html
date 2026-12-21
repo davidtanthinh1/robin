@@ -1102,7 +1102,7 @@
             </div>
             <div id="editInstallImgsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-1"></div>
           </div>
-          <div class="pt-2.5 border-t border-emerald-500/20 space-y-2">
+          <div id="editInstallLinksBox" class="pt-2.5 border-t border-emerald-500/20 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="block text-xs font-bold text-sky-300">🔗 Link tải thêm / Nơi tải game (đăng mọi link: Steam, Drive, F95, Web, Discord, Mega...)</label>
               <span class="text-[10.5px] font-bold text-slate-400"><span id="editInstallLinksCount">0</span> link thêm</span>
@@ -1114,6 +1114,22 @@
               <button id="addInstallLinkBtn" type="button" class="sm:col-span-2 px-3 py-2 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/50 text-xs font-extrabold text-sky-200 whitespace-nowrap transition">+ Thêm link</button>
             </div>
             <div id="editInstallLinksList" class="space-y-1.5"></div>
+            <div class="pt-2 border-t border-sky-500/15 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="block text-xs font-semibold text-sky-200">🖼️ Ảnh kèm Link tải thêm / Nơi tải game (tải từ máy, dán link hoặc bấm Ctrl+V)</label>
+                <span class="text-[10.5px] font-bold text-slate-400"><span id="editInstallLinkImgsCount">0</span> ảnh</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="addInstallLinkImgUrlInput" type="text" placeholder="Dán link ảnh nơi tải game hoặc bấm vào đây rồi nhấn Ctrl+V..." class="flex-1 min-w-[180px] bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white" />
+                <button id="addInstallLinkImgUrlBtn" type="button" class="px-3 py-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/45 text-xs font-bold text-sky-200 transition">+ Thêm link</button>
+                <button id="pasteInstallLinkImgBtn" type="button" class="px-3 py-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-xs font-bold text-indigo-200 transition">📋 Dán ảnh</button>
+                <label class="px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs font-bold text-amber-200 cursor-pointer transition">
+                  📁 Tải ảnh lên
+                  <input id="addInstallLinkImgFiles" type="file" accept="image/*" multiple class="hidden" />
+                </label>
+              </div>
+              <div id="editInstallLinkImgsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-1"></div>
+            </div>
           </div>
         </div>
 
@@ -6261,7 +6277,14 @@
               </div>
               ${(() => {
                 const extraLinks = Array.isArray(g.installLinks) ? g.installLinks.filter((x) => x && x.url && /^https?:\/\//i.test(String(x.url).trim())) : [];
-                if (!installGuideText && !installImgs.length && !extraLinks.length) return '';
+                const extraLinkImgs = Array.isArray(g.installLinkImages)
+                  ? g.installLinkImages
+                      .map((it) => typeof it === 'string'
+                        ? { url: it.trim(), caption: '' }
+                        : { url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() })
+                      .filter((it) => it.url)
+                  : [];
+                if (!installGuideText && !installImgs.length && !extraLinks.length && !extraLinkImgs.length) return '';
                 return `
                 <div class="pt-4 border-t border-[#1e232e] space-y-3">
                   <div class="flex flex-wrap items-center justify-between gap-2">
@@ -6275,12 +6298,16 @@
                     <div class="rounded-xl bg-[#0e1117] border border-[#232936] p-3.5 sm:p-4 text-xs sm:text-sm text-slate-200/95 leading-relaxed space-y-2">
                       ${formatRichText(installGuideText).replace(/(^|[\s(>])(https?:\/\/[^\s<)&quot;&#39;]+)/gi, (m, pre, u) => (IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? `${pre}<a href="#login-required" data-download-game="${g.id}" class="text-amber-300 hover:text-amber-200 underline font-semibold">🔒 [Tạo tài khoản miễn phí để mở link]</a>` : `${pre}<a href="${u}" target="_blank" rel="noopener noreferrer" data-download-game="${g.id}" class="text-sky-400 hover:text-sky-300 underline break-all font-semibold">${u}</a>`)}
                     </div>` : ''}
-                  ${extraLinks.length ? `
-                    <div class="pt-1 space-y-2">
-                      <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
-                        <i data-lucide="link" class="w-3.5 h-3.5 text-sky-400"></i>
-                        <span>Link tải thêm &amp; Nguồn tải hướng dẫn (${extraLinks.length})</span>
+                  ${(extraLinks.length || extraLinkImgs.length) ? `
+                    <div class="pt-1 space-y-2.5">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+                          <i data-lucide="link" class="w-3.5 h-3.5 text-sky-400"></i>
+                          <span>Link tải thêm &amp; Nơi tải game ${extraLinks.length ? `(${extraLinks.length})` : ''}</span>
+                        </div>
+                        ${extraLinkImgs.length ? `<span class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/35 text-[10.5px] font-bold text-sky-200">${extraLinkImgs.length} ảnh minh họa · Bấm để phóng to</span>` : ''}
                       </div>
+                      ${extraLinks.length ? `
                       <div class="flex flex-wrap items-center gap-2">
                         ${extraLinks.map((lk) => `
                           <a href="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '#login-required' : escapeHtml(lk.url)}" ${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '' : 'target="_blank" rel="noopener noreferrer"'} data-download-game="${g.id}"
@@ -6289,7 +6316,20 @@
                             <span>${escapeHtml(lk.label || 'Mở link tải')}</span>
                             ${lk.note ? `<span class="text-[10px] text-sky-300/80 font-semibold">· ${escapeHtml(lk.note)}</span>` : ''}
                           </a>`).join('')}
-                      </div>
+                      </div>` : ''}
+                      ${extraLinkImgs.length ? `
+                      <div class="grid ${extraLinkImgs.length === 1 ? 'grid-cols-1 max-w-2xl' : 'grid-cols-1 sm:grid-cols-2'} gap-3">
+                        ${extraLinkImgs.map((im, idx) => `
+                          <figure class="rounded-xl overflow-hidden bg-[#0b0e14] border border-sky-500/25 hover:border-sky-400/60 transition group">
+                            <button type="button" data-install-link-img-idx="${idx}" class="relative block w-full aspect-video bg-black overflow-hidden cursor-zoom-in">
+                              <img src="${toFastSrc(im.url)}" alt="${escapeHtml(im.caption || `Ảnh nơi tải game ${idx + 1}`)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+                              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/15 text-[10.5px] font-extrabold text-sky-300">Ảnh ${idx + 1}</span>
+                              <span class="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-black/75 border border-white/15 text-[10.5px] font-bold text-white opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1"><i data-lucide="zoom-in" class="w-3 h-3"></i>Phóng to</span>
+                            </button>
+                            ${im.caption ? `<figcaption class="px-3 py-2 text-xs text-slate-300 border-t border-[#1e232e] bg-[#10141c]">${escapeHtml(im.caption)}</figcaption>` : ''}
+                          </figure>
+                        `).join('')}
+                      </div>` : ''}
                     </div>` : ''}
                   ${installImgs.length ? `
                     <div class="grid ${installImgs.length === 1 ? 'grid-cols-1 max-w-2xl' : 'grid-cols-1 sm:grid-cols-2'} gap-3">
@@ -8340,7 +8380,7 @@
         featured: true, status: 'free', version: 'v1.0', score: '', progress: 100, platform: 'Steam', engine: 'Khác',
         releaseDate: new Date().toLocaleDateString('vi-VN').slice(0, 5), downloads: 0, views: 0, fileSize: '-- MB',
         genres: ['RPG'], cover: '', videoUrl: '', summary: '', updateNote: '', installPath: '', steamUrl: '',
-        installGuide: '', installImages: [], installSteps: [''], links: { r2: '', drive: '', gofile: '', mega: '', megaup: '' }, screenshots: []
+        installGuide: '', installImages: [], installLinkImages: [], installSteps: [''], links: { r2: '', drive: '', gofile: '', mega: '', megaup: '' }, screenshots: []
       } : state.games.find((g) => g.id === gameId);
       if (!game) return;
       document.getElementById('gameEditorHeading').textContent = isNew ? 'Thêm Game Mới' : 'Chỉnh Sửa Thông Tin Game';
@@ -8414,6 +8454,14 @@
             .filter((it) => it.url)
         : [];
       renderEditorInstallLinks();
+      editorInstallLinkImages = Array.isArray(game.installLinkImages)
+        ? game.installLinkImages
+            .map((it) => typeof it === 'string'
+              ? { url: it.trim(), caption: '' }
+              : { url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() })
+            .filter((it) => it.url)
+        : [];
+      renderEditorInstallLinkImages();
       document.getElementById('editInstallSteps').value = (game.installSteps || []).join('\n');
       document.getElementById('editLinkR2').value = (game.links && game.links.r2) || '';
       document.getElementById('editLinkDrive').value = (game.links && game.links.drive) || '';
@@ -8964,11 +9012,104 @@
       }
     }
 
-    async function sendCommunityChatMessage(text) {
+    function formatChatFileSize(bytes) {
+      const b = Number(bytes) || 0;
+      if (b < 1024) return `${b} B`;
+      if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+      return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function renderChatPendingAttachmentsBar() {
+      const box = document.getElementById('chatPendingAttachmentsBar');
+      if (!box) return;
+      const list = Array.isArray(state.chatPendingAttachments) ? state.chatPendingAttachments : [];
+      if (!list.length) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = list.map((att, idx) => att.type === 'image' ? `
+        <div class="relative w-16 h-16 rounded-lg overflow-hidden border border-emerald-400/40 bg-black shrink-0 group">
+          <img src="${att.data}" alt="${escapeHtml(att.name || 'ảnh')}" class="w-full h-full object-cover" />
+          <button type="button" data-remove-chat-att="${idx}" title="Gỡ ảnh này" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600/95 hover:bg-rose-500 text-white text-[10px] font-black flex items-center justify-center shadow">✕</button>
+        </div>` : `
+        <div class="inline-flex items-center gap-2 max-w-[220px] px-2.5 py-1.5 rounded-lg bg-[#1a202c] border border-sky-400/35 text-[11px] text-slate-200 shrink-0">
+          <span class="text-sm shrink-0">📄</span>
+          <div class="min-w-0 flex-1">
+            <div class="font-bold truncate">${escapeHtml(att.name || 'Tệp đính kèm')}</div>
+            <div class="text-[10px] text-slate-400">${escapeHtml(formatChatFileSize(att.size))}</div>
+          </div>
+          <button type="button" data-remove-chat-att="${idx}" title="Gỡ file này" class="w-5 h-5 rounded-full bg-rose-500/25 hover:bg-rose-500/45 text-rose-200 text-[10px] font-black flex items-center justify-center shrink-0">✕</button>
+        </div>`).join('');
+    }
+
+    async function handleChatAttachmentFiles(files) {
+      if (!Array.isArray(state.chatPendingAttachments)) state.chatPendingAttachments = [];
+      const arr = Array.from(files || []);
+      if (!arr.length) return;
+      let added = 0;
+      for (const f of arr) {
+        if (state.chatPendingAttachments.length >= 4) {
+          showToast('Tối đa 4 ảnh/file mỗi tin nhắn nhé!');
+          break;
+        }
+        const isImg = (f.type && f.type.startsWith('image/')) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name || '');
+        if (isImg) {
+          try {
+            const dataUrl = await compressImageFile(f, 1200, 0.82);
+            if (dataUrl && dataUrl.length <= 640000) {
+              state.chatPendingAttachments.push({ type: 'image', name: f.name || 'pasted-image.jpg', data: dataUrl });
+              added++;
+            } else {
+              showToast(`Ảnh "${f.name || ''}" hơi lớn, hãy chọn ảnh nhẹ hơn nhé!`);
+            }
+          } catch (_) {
+            showToast('Không đọc được ảnh này.');
+          }
+        } else {
+          if (f.size > 1.25 * 1024 * 1024) {
+            showToast(`File "${f.name}" vượt quá 1.2MB — hãy up lên Gofile/Drive rồi dán link vào chat nhé!`);
+            continue;
+          }
+          try {
+            const dataUrl = await new Promise((resolve, reject) => {
+              const rd = new FileReader();
+              rd.onload = () => resolve(String(rd.result || ''));
+              rd.onerror = reject;
+              rd.readAsDataURL(f);
+            });
+            if (dataUrl && dataUrl.length <= 1780000) {
+              state.chatPendingAttachments.push({
+                type: 'file',
+                name: f.name || 'tep-dinh-kem',
+                size: f.size || 0,
+                mime: f.type || 'application/octet-stream',
+                data: dataUrl
+              });
+              added++;
+            } else {
+              showToast(`File "${f.name}" quá giới hạn lưu trữ chat (1.2MB).`);
+            }
+          } catch (_) {
+            showToast(`Không đọc được file "${f.name}".`);
+          }
+        }
+      }
+      if (added > 0) {
+        renderChatPendingAttachmentsBar();
+        showToast(`Đã đính kèm ${added} ảnh/file vào khung chat!`);
+      }
+    }
+
+    async function sendCommunityChatMessage(text, explicitAttachments) {
       const clean = String(text || '').trim();
-      if (!clean || state.chatSending) return;
+      const pending = Array.isArray(explicitAttachments)
+        ? explicitAttachments
+        : (Array.isArray(state.chatPendingAttachments) ? [...state.chatPendingAttachments] : []);
+      if ((!clean && !pending.length) || state.chatSending) return;
       if (!state.currentUser || !state.currentUser.name) {
-        openUserProfileModal(() => sendCommunityChatMessage(clean));
+        openUserProfileModal(() => sendCommunityChatMessage(clean, pending));
         return;
       }
       const room = state.chatRoom || 'chung';
@@ -8986,6 +9127,7 @@
           avatar: state.currentUser.avatar || 'preset:pepe',
           isAdmin: !!state.adminAuthed || !IS_LOCKED_PUBLIC,
           content: clean,
+          ...(pending.length ? { attachments: pending } : {}),
           replyTo,
           likes: 0,
           createdAt: new Date().toISOString()
@@ -8994,6 +9136,7 @@
         state.chatMessages[room].push(msg);
         try { localStorage.setItem('robin_local_chat_v1', JSON.stringify(state.chatMessages)); } catch (_) {}
         state.chatReplyTo = null;
+        state.chatPendingAttachments = [];
         state.chatSending = false;
         render();
         const sc = document.getElementById('communityChatFeed');
@@ -9012,6 +9155,7 @@
             action: 'chat_send',
             room,
             content: clean,
+            ...(pending.length ? { attachments: pending } : {}),
             author: state.currentUser.name,
             avatar: state.currentUser.avatar || 'preset:pepe',
             replyTo,
@@ -9022,6 +9166,7 @@
           const data = await res.json();
           if (data && Array.isArray(data.messages)) state.chatMessages[room] = data.messages;
           state.chatReplyTo = null;
+          state.chatPendingAttachments = [];
         } else {
           showToast('Không gửi được tin nhắn, thử lại sau vài giây nhé.');
         }
@@ -9103,6 +9248,14 @@
         if (m.includes('class=')) return m;
         return `${pre}${makeTagBadge(hit)}`;
       });
+      // Auto-linkify bare http(s) URLs in text nodes only (never inside existing HTML tags)
+      html = html.split(/(<[^>]+>)/g).map((seg) => {
+        if (!seg || seg.startsWith('<')) return seg;
+        return seg.replace(/(https?:\/\/[^\s<>"'()]+(?<![.,!?;:]))/gi, (u) => {
+          const safeHref = u.replace(/"/g, '&quot;');
+          return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:text-sky-300 underline break-all font-semibold">${u}</a>`;
+        });
+      }).join('');
       return html;
     }
 
@@ -9285,7 +9438,7 @@
                       <div class="hidden group-hover:flex items-center gap-0.5 absolute -top-3 right-2 z-10 px-1.5 py-0.5 rounded-lg bg-[#1a1f29] border border-[#2f3645] shadow-lg text-[12px] text-slate-300">
                         ${CHAT_REACTIONS.slice(0, 5).map((ej) => `<button type="button" data-chat-react="${escapeHtml(m.id)}" data-react-emoji="${ej}" title="Thả ${ej}" class="px-1 py-0.5 rounded hover:bg-white/15 hover:scale-125 transition-transform">${ej}</button>`).join('')}
                         <span class="w-px h-3.5 bg-white/10 mx-0.5"></span>
-                        <button type="button" data-chat-reply="${escapeHtml(m.id)}" data-chat-reply-author="${escapeHtml(m.author || 'Game thủ')}" data-chat-reply-preview="${escapeHtml(String(m.content || '').slice(0, 80))}" title="Trả lời" class="px-1.5 py-0.5 rounded hover:bg-white/10 hover:text-indigo-300 transition-colors">↩ Rep</button>
+                        <button type="button" data-chat-reply="${escapeHtml(m.id)}" data-chat-reply-author="${escapeHtml(m.author || 'Game thủ')}" data-chat-reply-preview="${escapeHtml(String(m.content || (Array.isArray(m.attachments) && m.attachments.length ? '[📎 Đính kèm ảnh/file]' : '')).slice(0, 80))}" title="Trả lời" class="px-1.5 py-0.5 rounded hover:bg-white/10 hover:text-indigo-300 transition-colors">↩ Rep</button>
                         <button type="button" data-tag-user="${escapeHtml(m.author || 'Game thủ')}" title="Tag người này" class="px-1.5 py-0.5 rounded hover:bg-white/10 hover:text-emerald-300 font-bold transition-colors">@</button>
                         ${canDel ? `<button type="button" data-chat-del="${escapeHtml(m.id)}" title="Xóa tin" class="px-1.5 py-0.5 rounded hover:bg-rose-500/20 hover:text-rose-300 transition-colors">✕</button>` : ''}
                       </div>
@@ -9307,7 +9460,35 @@
                             <span class="font-bold text-indigo-300 shrink-0">↩ ${escapeHtml(m.replyTo.author)}</span>
                             <span class="truncate text-slate-400 chat-inline-emote-sm">${formatCommentWithEmotes(m.replyTo.preview || '')}</span>
                           </div>` : ''}
-                        <div class="text-[13.5px] text-slate-200 leading-relaxed break-words">${formatChatContentHtml(m.content || '', memberNames)}</div>
+                        ${String(m.content || '').trim() ? `<div class="text-[13.5px] text-slate-200 leading-relaxed break-words">${formatChatContentHtml(m.content || '', memberNames)}</div>` : ''}
+                        ${(() => {
+                          const atts = Array.isArray(m.attachments) ? m.attachments : [];
+                          if (!atts.length) return '';
+                          const imgs = atts.filter((a) => a && a.type === 'image' && a.data);
+                          const files = atts.filter((a) => a && a.type === 'file' && a.data);
+                          return `
+                            <div class="mt-1.5 space-y-2">
+                              ${imgs.length ? `
+                                <div data-chat-img-group="1" class="flex flex-wrap gap-2">
+                                  ${imgs.map((im) => `
+                                    <button type="button" data-chat-img-src="${escapeHtml(im.data)}" title="Bấm để phóng to" class="relative block rounded-xl overflow-hidden border border-white/15 hover:border-emerald-400/60 bg-black max-w-[260px] sm:max-w-[320px] max-h-64 cursor-zoom-in transition group/cimg">
+                                      <img src="${escapeHtml(im.data)}" alt="${escapeHtml(im.name || 'Ảnh chat')}" loading="lazy" class="max-h-64 w-auto object-contain group-hover/cimg:scale-[1.02] transition-transform" />
+                                    </button>`).join('')}
+                                </div>` : ''}
+                              ${files.length ? `
+                                <div class="flex flex-wrap gap-2">
+                                  ${files.map((fl) => `
+                                    <a href="${escapeHtml(fl.data)}" download="${escapeHtml(fl.name || 'tep-dinh-kem')}" class="inline-flex items-center gap-2.5 max-w-full sm:max-w-xs px-3 py-2 rounded-xl bg-[#161b24] hover:bg-[#1d2431] border border-sky-400/35 text-xs text-slate-200 transition shadow-sm">
+                                      <span class="text-lg leading-none shrink-0">📎</span>
+                                      <div class="min-w-0 flex-1">
+                                        <div class="font-bold text-sky-200 truncate">${escapeHtml(fl.name || 'Tệp đính kèm')}</div>
+                                        <div class="text-[10.5px] text-slate-400">${escapeHtml(formatChatFileSize(fl.size))} · Bấm để tải về</div>
+                                      </div>
+                                      <span class="px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300 font-extrabold text-[10px] shrink-0">⬇</span>
+                                    </a>`).join('')}
+                                </div>` : ''}
+                            </div>`;
+                        })()}
                         ${(() => {
                           const rx = (m.reactions && typeof m.reactions === 'object') ? { ...m.reactions } : {};
                           if ((m.likes || 0) > 0 && !rx['👍']) rx['👍'] = m.likes;
@@ -9381,11 +9562,36 @@
                     <span class="truncate chat-inline-emote-sm">↩ Đang trả lời <strong>${escapeHtml(state.chatReplyTo.author)}</strong>: ${formatCommentWithEmotes(state.chatReplyTo.preview || '')}</span>
                     <button type="button" id="cancelChatReplyBtn" class="text-slate-300 hover:text-white font-bold px-1">✕</button>
                   </div>` : ''}
-                <div class="flex items-center gap-2 bg-[#0f1217] border border-[#2c3240] focus-within:border-emerald-400/60 rounded-xl px-2.5 py-1.5">
-                  <button type="button" id="chatTagTriggerBtn" title="Tag thành viên (@)" class="w-8 h-8 rounded-lg hover:bg-white/10 text-indigo-300 font-black text-sm flex items-center justify-center shrink-0 transition-colors">@</button>
-                  <button type="button" id="chatTagAllBtn" title="Tag tất cả mọi người (@all)" class="px-2 h-8 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 font-black text-[11px] flex items-center justify-center shrink-0 transition-colors">@all</button>
-                  <button type="button" data-toggle-emote-tray="1" title="Chọn Emote" class="w-8 h-8 rounded-lg hover:bg-white/10 text-amber-300 text-base flex items-center justify-center shrink-0 transition-colors">😀</button>
-                  <textarea id="chatMessageInput" name="content" rows="1" maxlength="600" placeholder="${state.currentUser && state.currentUser.name ? `Nhắn vào #${curRoomMeta.name}... (gõ @ để tag, Enter để gửi)` : 'Nhập tin nhắn... (gõ @ để tag)'}" class="flex-1 bg-transparent border-0 focus:outline-none py-1.5 text-xs sm:text-[13px] text-white placeholder:text-slate-500 resize-none"></textarea>
+                <div id="chatPendingAttachmentsBar" class="${(state.chatPendingAttachments && state.chatPendingAttachments.length) ? 'flex' : 'hidden'} flex-wrap items-center gap-2 p-2 rounded-xl bg-[#0f1217] border border-emerald-500/30">
+                  ${(state.chatPendingAttachments || []).map((att, idx) => att.type === 'image' ? `
+                    <div class="relative w-16 h-16 rounded-lg overflow-hidden border border-emerald-400/40 bg-black shrink-0">
+                      <img src="${att.data}" alt="${escapeHtml(att.name || 'ảnh')}" class="w-full h-full object-cover" />
+                      <button type="button" data-remove-chat-att="${idx}" title="Gỡ ảnh này" class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-rose-600/95 hover:bg-rose-500 text-white text-[10px] font-black flex items-center justify-center shadow">✕</button>
+                    </div>` : `
+                    <div class="inline-flex items-center gap-2 max-w-[220px] px-2.5 py-1.5 rounded-lg bg-[#1a202c] border border-sky-400/35 text-[11px] text-slate-200 shrink-0">
+                      <span class="text-sm shrink-0">📄</span>
+                      <div class="min-w-0 flex-1">
+                        <div class="font-bold truncate">${escapeHtml(att.name || 'Tệp đính kèm')}</div>
+                        <div class="text-[10px] text-slate-400">${escapeHtml(formatChatFileSize(att.size))}</div>
+                      </div>
+                      <button type="button" data-remove-chat-att="${idx}" title="Gỡ file này" class="w-5 h-5 rounded-full bg-rose-500/25 hover:bg-rose-500/45 text-rose-200 text-[10px] font-black flex items-center justify-center shrink-0">✕</button>
+                    </div>`).join('')}
+                </div>
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 bg-[#0f1217] border border-[#2c3240] focus-within:border-emerald-400/60 rounded-xl px-2 py-1.5">
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" id="chatTagTriggerBtn" title="Tag thành viên (@)" class="w-8 h-8 rounded-lg hover:bg-white/10 text-indigo-300 font-black text-sm flex items-center justify-center shrink-0 transition-colors">@</button>
+                    <button type="button" id="chatTagAllBtn" title="Tag tất cả mọi người (@all)" class="px-2 h-8 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 font-black text-[11px] flex items-center justify-center shrink-0 transition-colors">@all</button>
+                    <button type="button" data-toggle-emote-tray="1" title="Chọn Emote / Sticker / GIF" class="w-8 h-8 rounded-lg hover:bg-white/10 text-amber-300 text-base flex items-center justify-center shrink-0 transition-colors">😀</button>
+                    <label title="Gửi ảnh (hoặc bấm Ctrl+V dán ảnh trực tiếp)" class="w-8 h-8 rounded-lg hover:bg-white/10 text-emerald-300 text-base flex items-center justify-center shrink-0 cursor-pointer transition-colors">
+                      🖼️
+                      <input id="chatImageFileInput" type="file" accept="image/*" multiple class="hidden" />
+                    </label>
+                    <label title="Đính kèm file (≤ 1.2MB)" class="w-8 h-8 rounded-lg hover:bg-white/10 text-sky-300 text-base flex items-center justify-center shrink-0 cursor-pointer transition-colors">
+                      📎
+                      <input id="chatAttachFileInput" type="file" multiple class="hidden" />
+                    </label>
+                  </div>
+                  <textarea id="chatMessageInput" name="content" rows="1" maxlength="600" placeholder="${state.currentUser && state.currentUser.name ? `Nhắn, dán link hoặc Ctrl+V ảnh vào #${curRoomMeta.name}...` : 'Nhập tin nhắn, dán link hoặc Ctrl+V ảnh...'}" class="flex-1 min-w-[160px] bg-transparent border-0 focus:outline-none py-1.5 text-xs sm:text-[13px] text-white placeholder:text-slate-500 resize-none"></textarea>
                   <button id="chatSendBtn" type="submit" class="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs inline-flex items-center gap-1.5 shrink-0 transition-colors">
                     <i data-lucide="send" class="w-3.5 h-3.5"></i><span>Gửi</span>
                   </button>
@@ -10774,6 +10980,28 @@
         return;
       }
 
+      const installLinkImgEl = e.target.closest('[data-install-link-img-idx]');
+      if (installLinkImgEl) {
+        const g = state.games.find((x) => x.id === state.selectedGameId);
+        const list = (g && Array.isArray(g.installLinkImages))
+          ? g.installLinkImages.map((it) => typeof it === 'string' ? it : (it && it.url) || '').filter(Boolean)
+          : [];
+        if (list.length) openLightbox(list, Number(installLinkImgEl.getAttribute('data-install-link-img-idx')));
+        return;
+      }
+
+      const chatImgEl = e.target.closest('[data-chat-img-src]');
+      if (chatImgEl) {
+        const src = chatImgEl.getAttribute('data-chat-img-src') || '';
+        const wrap = chatImgEl.closest('[data-chat-img-group]');
+        const list = wrap
+          ? Array.from(wrap.querySelectorAll('[data-chat-img-src]')).map((el) => el.getAttribute('data-chat-img-src')).filter(Boolean)
+          : (src ? [src] : []);
+        const idx = Math.max(0, list.indexOf(src));
+        if (list.length) openLightbox(list, idx);
+        return;
+      }
+
       const lbEl = e.target.closest('[data-lightbox-idx]');
       if (lbEl) {
         const g = state.games.find((x) => x.id === state.selectedGameId);
@@ -11827,8 +12055,14 @@
       }
     });
 
-    document.addEventListener('change', (e) => {
-      if (e.target && e.target.id === 'libSortSelect') { state.libSort = e.target.value; render(); }
+    document.addEventListener('change', async (e) => {
+      if (e.target && e.target.id === 'libSortSelect') { state.libSort = e.target.value; render(); return; }
+      if (e.target && (e.target.id === 'chatImageFileInput' || e.target.id === 'chatAttachFileInput')) {
+        const files = Array.from(e.target.files || []);
+        e.target.value = '';
+        if (files.length) await handleChatAttachmentFiles(files);
+        return;
+      }
     });
 
     document.addEventListener('input', (e) => {
@@ -11859,6 +12093,15 @@
         if (inp && uname) insertChatMention(inp, uname);
         return;
       }
+      const rmChatAttBtn = e.target.closest('[data-remove-chat-att]');
+      if (rmChatAttBtn) {
+        const idx = Number(rmChatAttBtn.getAttribute('data-remove-chat-att'));
+        if (!isNaN(idx) && Array.isArray(state.chatPendingAttachments)) {
+          state.chatPendingAttachments.splice(idx, 1);
+          renderChatPendingAttachmentsBar();
+        }
+        return;
+      }
       if (e.target.closest('#chatTagAllBtn')) {
         const inp = document.getElementById('chatMessageInput');
         if (inp) insertChatMention(inp, 'all');
@@ -11884,9 +12127,10 @@
       if (e.target && e.target.id === 'communityChatForm') {
         e.preventDefault();
         const inp = document.getElementById('chatMessageInput');
-        if (inp && inp.value.trim()) {
-          const txt = inp.value.trim();
-          inp.value = '';
+        const txt = inp ? inp.value.trim() : '';
+        const hasAtt = Array.isArray(state.chatPendingAttachments) && state.chatPendingAttachments.length > 0;
+        if (txt || hasAtt) {
+          if (inp) inp.value = '';
           sendCommunityChatMessage(txt);
         }
         return;
@@ -12811,6 +13055,9 @@
           installImages: editorInstallImages
             .map((it) => ({ url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() }))
             .filter((it) => it.url),
+          installLinkImages: editorInstallLinkImages
+            .map((it) => ({ url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() }))
+            .filter((it) => it.url),
           installLinks: (() => {
             const list = Array.isArray(editorInstallLinks) ? [...editorInstallLinks] : [];
             const pUrl = (document.getElementById('addInstallLinkUrlInput')?.value || '').trim();
@@ -13131,6 +13378,7 @@
     });
 
     let editorInstallLinks = [];
+    let editorInstallLinkImages = [];
     function renderEditorInstallLinks() {
       const box = document.getElementById('editInstallLinksList');
       const cnt = document.getElementById('editInstallLinksCount');
@@ -13797,6 +14045,36 @@
       editorInstallImages.push({ url: v, caption: String(caption || '').trim() });
       renderEditorInstallImages();
     }
+    function renderEditorInstallLinkImages() {
+      const grid = document.getElementById('editInstallLinkImgsGrid');
+      const cnt = document.getElementById('editInstallLinkImgsCount');
+      if (cnt) cnt.textContent = String(editorInstallLinkImages.length);
+      if (!grid) return;
+      if (!editorInstallLinkImages.length) {
+        grid.innerHTML = `<div class="col-span-full text-[11px] text-muted py-3 text-center border border-dashed border-sky-500/30 rounded-lg">Chưa có ảnh kèm nơi tải game. Tải từ máy, dán link hoặc bấm vào ô trên rồi nhấn Ctrl+V!</div>`;
+        return;
+      }
+      grid.innerHTML = editorInstallLinkImages.map((it, i) => `
+        <div class="rounded-lg overflow-hidden bg-[#0c1017] border border-sky-500/25 flex flex-col">
+          <div class="relative aspect-video bg-black group">
+            <img src="${toFastSrc(it.url)}" alt="" class="w-full h-full object-cover" />
+            <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-bold text-sky-300">Ảnh ${i + 1}</span>
+            <div class="absolute top-1 right-1 flex items-center gap-1">
+              ${i > 0 ? `<button type="button" data-move-install-link-img="${i}" data-dir="-1" title="Chuyển lên trước" class="w-5 h-5 rounded bg-black/75 hover:bg-slate-700 text-white text-[10px] font-bold flex items-center justify-center">◀</button>` : ''}
+              ${i < editorInstallLinkImages.length - 1 ? `<button type="button" data-move-install-link-img="${i}" data-dir="1" title="Chuyển ra sau" class="w-5 h-5 rounded bg-black/75 hover:bg-slate-700 text-white text-[10px] font-bold flex items-center justify-center">▶</button>` : ''}
+              <button type="button" data-del-install-link-img="${i}" title="Xóa ảnh này" class="w-5 h-5 rounded bg-rose-600/90 hover:bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">✕</button>
+            </div>
+          </div>
+          <input type="text" data-install-link-img-cap="${i}" value="${escapeHtml(it.caption || '')}" placeholder="Chú thích ảnh (VD: Cách lấy link, mật khẩu...)" class="w-full bg-surface-2 border-t border-subtle px-2 py-1.5 text-[11px] text-slate-200 focus:outline-none focus:bg-[#141a24]" />
+        </div>
+      `).join('');
+    }
+    function addEditorInstallLinkImage(url, caption = '') {
+      const v = (url || '').trim();
+      if (!v) return;
+      editorInstallLinkImages.push({ url: v, caption: String(caption || '').trim() });
+      renderEditorInstallLinkImages();
+    }
     function extractVideoCandidate(rawText, htmlText) {
       const h = htmlText || '';
       const iframeM = h.match(/<(?:iframe|video|source)[^>]+src=["']([^"']+)["']/i);
@@ -13967,12 +14245,78 @@
       });
     }
 
+    const addInstallLinkImgBtn = document.getElementById('addInstallLinkImgUrlBtn');
+    if (addInstallLinkImgBtn) {
+      addInstallLinkImgBtn.addEventListener('click', () => {
+        const inp = document.getElementById('addInstallLinkImgUrlInput');
+        if (inp && inp.value.trim()) {
+          addEditorInstallLinkImage(inp.value.trim());
+          inp.value = '';
+          showToast('Đã thêm ảnh kèm nơi tải game!');
+        }
+      });
+    }
+
+    const pasteInstallLinkImgBtn = document.getElementById('pasteInstallLinkImgBtn');
+    if (pasteInstallLinkImgBtn) {
+      pasteInstallLinkImgBtn.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.read) {
+            const items = await navigator.clipboard.read();
+            for (const item of items) {
+              const imgType = item.types.find((tp) => tp.startsWith('image/'));
+              if (imgType) {
+                const blob = await item.getType(imgType);
+                const dataUrl = await compressImageFile(blob, 1440, 0.85);
+                addEditorInstallLinkImage(dataUrl);
+                showToast('Đã dán ảnh kèm nơi tải game!');
+                return;
+              }
+            }
+          }
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const txt = (await navigator.clipboard.readText() || '').trim();
+            if (/^(https?:\/\/|data:image\/)/i.test(txt)) {
+              addEditorInstallLinkImage(txt);
+              showToast('Đã dán link ảnh kèm nơi tải game!');
+              return;
+            }
+          }
+          showToast('Bấm vào ô link ảnh nơi tải game rồi nhấn Ctrl+V sau khi copy ảnh nhé!');
+        } catch (_) {
+          showToast('Bấm vào ô link ảnh nơi tải game rồi nhấn Ctrl+V để dán trực tiếp nhé!');
+        }
+      });
+    }
+
+    const addInstallLinkImgFilesEl = document.getElementById('addInstallLinkImgFiles');
+    if (addInstallLinkImgFilesEl) {
+      addInstallLinkImgFilesEl.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        for (const f of files) {
+          try {
+            const dataUrl = await compressImageFile(f, 1440, 0.85);
+            addEditorInstallLinkImage(dataUrl);
+          } catch (_) {}
+        }
+        if (files.length) showToast(`Đã thêm ${files.length} ảnh kèm nơi tải game!`);
+        e.target.value = '';
+      });
+    }
+
     document.addEventListener('input', (e) => {
       const capEl = e.target.closest('[data-install-img-cap]');
       if (capEl) {
         const idx = Number(capEl.getAttribute('data-install-img-cap'));
         if (!isNaN(idx) && editorInstallImages[idx]) {
           editorInstallImages[idx].caption = capEl.value;
+        }
+      }
+      const linkCapEl = e.target.closest('[data-install-link-img-cap]');
+      if (linkCapEl) {
+        const idx = Number(linkCapEl.getAttribute('data-install-link-img-cap'));
+        if (!isNaN(idx) && editorInstallLinkImages[idx]) {
+          editorInstallLinkImages[idx].caption = linkCapEl.value;
         }
       }
     });
@@ -14001,16 +14345,48 @@
           editorInstallImages[target] = tmp;
           renderEditorInstallImages();
         }
+        return;
+      }
+      const delLinkInst = e.target.closest('[data-del-install-link-img]');
+      if (delLinkInst) {
+        const idx = Number(delLinkInst.getAttribute('data-del-install-link-img'));
+        if (!isNaN(idx)) { editorInstallLinkImages.splice(idx, 1); renderEditorInstallLinkImages(); }
+        return;
+      }
+      const moveLinkInst = e.target.closest('[data-move-install-link-img]');
+      if (moveLinkInst) {
+        const idx = Number(moveLinkInst.getAttribute('data-move-install-link-img'));
+        const dir = Number(moveLinkInst.getAttribute('data-dir'));
+        const target = idx + dir;
+        if (!isNaN(idx) && target >= 0 && target < editorInstallLinkImages.length) {
+          const tmp = editorInstallLinkImages[idx];
+          editorInstallLinkImages[idx] = editorInstallLinkImages[target];
+          editorInstallLinkImages[target] = tmp;
+          renderEditorInstallLinkImages();
+        }
       }
     });
 
     document.addEventListener('paste', async (e) => {
-      const modal = document.getElementById('gameEditorModal');
-      if (!modal || modal.classList.contains('hidden')) return;
-      const activeTag = (document.activeElement && document.activeElement.id) || '';
+      const activeEl = document.activeElement;
+      const activeTag = (activeEl && activeEl.id) || '';
       const cd = e.clipboardData;
       if (!cd) return;
       const items = cd.items ? Array.from(cd.items) : [];
+
+      // 0. Paste image / file directly into Community Chat composer
+      if (activeTag === 'chatMessageInput') {
+        const fileItems = items.filter((it) => it.kind === 'file');
+        if (fileItems.length) {
+          e.preventDefault();
+          const files = fileItems.map((it) => it.getAsFile()).filter(Boolean);
+          await handleChatAttachmentFiles(files);
+        }
+        return;
+      }
+
+      const modal = document.getElementById('gameEditorModal');
+      if (!modal || modal.classList.contains('hidden')) return;
       // 1. Pasted video file directly from clipboard
       const vidItem = items.find((it) => it.type && it.type.startsWith('video/'));
       if (vidItem) {
@@ -14026,16 +14402,20 @@
         }
         return;
       }
-      // 2. Pasted image blob directly from clipboard (goes to Screenshots if focused in addShotUrlInput, else Cover!)
+      // 2. Pasted image blob directly from clipboard
       const imgItem = items.find((it) => it.type && it.type.startsWith('image/'));
       if (imgItem) {
         e.preventDefault();
         const file = imgItem.getAsFile();
         if (file) {
           try {
-            const inInstallBox = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#editInstallGuideBox'));
-            const dataUrl = await compressImageFile(file, inInstallBox ? 1440 : 1280, 0.85);
-            if (activeTag === 'addInstallImgUrlInput' || inInstallBox) {
+            const inInstallLinkBox = !!(activeEl && activeEl.closest && activeEl.closest('#editInstallLinksBox'));
+            const inInstallBox = !!(activeEl && activeEl.closest && activeEl.closest('#editInstallGuideBox'));
+            const dataUrl = await compressImageFile(file, (inInstallLinkBox || inInstallBox) ? 1440 : 1280, 0.85);
+            if (activeTag === 'addInstallLinkImgUrlInput' || inInstallLinkBox) {
+              addEditorInstallLinkImage(dataUrl);
+              showToast('Đã dán thêm 1 ảnh kèm nơi tải game!');
+            } else if (activeTag === 'addInstallImgUrlInput' || inInstallBox) {
               addEditorInstallImage(dataUrl);
               showToast('Đã dán thêm 1 ảnh hướng dẫn cài!');
             } else if (activeTag === 'addShotUrlInput') {
@@ -14061,15 +14441,19 @@
         }
         return;
       }
-      // 4. Pasted image URL / HTML <img> into Cover, Screenshots, or Install Guide Images box
-      if (activeTag === 'editCoverUrl' || activeTag === 'addShotUrlInput' || activeTag === 'addInstallImgUrlInput') {
+      // 4. Pasted image URL / HTML <img> into Cover, Screenshots, Install Guide, or Install Link Images box
+      if (activeTag === 'editCoverUrl' || activeTag === 'addShotUrlInput' || activeTag === 'addInstallImgUrlInput' || activeTag === 'addInstallLinkImgUrlInput') {
         const htmlTxt = cd.getData('text/html') || '';
         const imgM = htmlTxt.match(/<img[^>]+src=["']([^"']+)["']/i);
         const plainTxt = (cd.getData('text/plain') || '').trim();
         const urlCandidate = (imgM && imgM[1]) || (/^(https?:\/\/|data:image\/)/i.test(plainTxt) ? plainTxt : '');
         if (urlCandidate) {
           e.preventDefault();
-          if (activeTag === 'addInstallImgUrlInput') {
+          if (activeTag === 'addInstallLinkImgUrlInput') {
+            addEditorInstallLinkImage(urlCandidate);
+            document.getElementById('addInstallLinkImgUrlInput').value = '';
+            showToast('Đã dán link ảnh kèm nơi tải game!');
+          } else if (activeTag === 'addInstallImgUrlInput') {
             addEditorInstallImage(urlCandidate);
             document.getElementById('addInstallImgUrlInput').value = '';
             showToast('Đã dán link ảnh hướng dẫn cài!');

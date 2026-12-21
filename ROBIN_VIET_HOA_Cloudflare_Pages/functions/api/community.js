@@ -168,7 +168,34 @@ export async function onRequestPost({ request, env }) {
 
     if (body.action === 'chat_send') {
       const text = String(body.content || '').trim().slice(0, 600);
-      if (!text) return Response.json({ error: 'empty_message' }, { status: 400 });
+      const rawAtts = Array.isArray(body.attachments) ? body.attachments.slice(0, 4) : [];
+      const attachments = [];
+      for (const att of rawAtts) {
+        if (!att || typeof att !== 'object') continue;
+        const kind = att.type === 'image' ? 'image' : (att.type === 'file' ? 'file' : '');
+        const data = String(att.data || '').trim();
+        if (!kind || !data) continue;
+        if (kind === 'image') {
+          const isDataImg = /^data:image\//i.test(data) && data.length <= 650000;
+          const isHttpImg = /^https?:\/\//i.test(data) && data.length <= 1000;
+          if (!isDataImg && !isHttpImg) continue;
+          attachments.push({
+            type: 'image',
+            name: String(att.name || 'image.jpg').trim().slice(0, 80),
+            data
+          });
+        } else if (kind === 'file') {
+          if (!/^data:/i.test(data) || data.length > 1800000) continue;
+          attachments.push({
+            type: 'file',
+            name: String(att.name || 'tep-dinh-kem').trim().slice(0, 100),
+            size: Math.max(0, Math.min(2000000, Number(att.size) || 0)),
+            mime: String(att.mime || 'application/octet-stream').trim().slice(0, 100),
+            data
+          });
+        }
+      }
+      if (!text && !attachments.length) return Response.json({ error: 'empty_message' }, { status: 400 });
       const author = String((user && user.name) || body.author || 'Game thủ').trim().slice(0, 40) || 'Game thủ';
       const rawAv = String((user && user.avatar) || body.avatar || 'preset:pepe').trim();
       const avatar = rawAv.startsWith('data:image/')
@@ -188,14 +215,33 @@ export async function onRequestPost({ request, env }) {
         avatar,
         isAdmin,
         content: text,
+        ...(attachments.length ? { attachments } : {}),
         replyTo,
         likes: 0,
         createdAt: new Date().toISOString()
       };
       chatStore[room].push(msg);
       if (chatStore[room].length > 150) chatStore[room] = chatStore[room].slice(-150);
+      // Keep KV payload compact (< 8MB) by trimming oldest attachments if needed
+      let serializedChat = JSON.stringify(chatStore);
+      if (serializedChat.length > 8000000) {
+        outerTrim:
+        for (const rk of CHAT_ROOMS) {
+          const list = Array.isArray(chatStore[rk]) ? chatStore[rk] : [];
+          for (let i = 0; i < list.length - 5; i++) {
+            if (list[i] && Array.isArray(list[i].attachments) && list[i].attachments.length) {
+              delete list[i].attachments;
+              serializedChat = JSON.stringify(chatStore);
+              if (serializedChat.length <= 7500000) break outerTrim;
+            }
+          }
+        }
+      }
+      const attSummary = attachments.length
+        ? `[Đính kèm ${attachments.length} ${attachments.every((a) => a.type === 'image') ? 'ảnh' : 'tệp/ảnh'}]`
+        : '';
       await Promise.all([
-        env.ROBIN_KV.put('community_chat_v1', JSON.stringify(chatStore)),
+        env.ROBIN_KV.put('community_chat_v1', serializedChat),
         updateUserStat('comments', 1),
         appendActivityLog(env, {
           userId: msg.userId,
@@ -203,7 +249,7 @@ export async function onRequestPost({ request, env }) {
           userAvatar: avatar,
           action: 'chat_message',
           target: `Chat #${room}`,
-          detail: text.slice(0, 140),
+          detail: (text ? text : attSummary).slice(0, 140),
           device: ident.device, ipMasked: ident.ipMasked, ipHashShort: ident.ipHashShort
         })
       ]);
