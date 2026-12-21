@@ -329,22 +329,22 @@
 
   <!-- TOP NAVIGATION (GAMESTORYLOG STYLE) -->
   <header class="sticky top-0 z-40 glass-nav border-b border-subtle">
-    <div class="max-w-[1380px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+    <div class="max-w-[1480px] mx-auto px-2.5 sm:px-4 h-14 flex items-center justify-between gap-1.5">
       <!-- Left: Brand + Inline Search Pill -->
-      <div class="flex items-center gap-3 shrink-0">
-        <button id="brandLogoBtn" type="button" data-nav="home" class="flex items-center gap-2 text-left group shrink-0">
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="brandLogoBtn" type="button" data-nav="home" class="flex items-center gap-1.5 text-left group shrink-0">
           <div id="brandLogoBox" class="w-8 h-8 rounded-lg bg-accent flex items-center justify-center shadow overflow-hidden border border-white/15">
             <i data-lucide="gamepad-2" class="w-4 h-4"></i>
           </div>
           <div class="leading-tight">
-            <div class="text-sm sm:text-[15px] font-black tracking-tight text-white flex items-center gap-1 whitespace-nowrap">
+            <div class="text-[13.5px] sm:text-[14.5px] font-black tracking-tight text-white flex items-center gap-1 whitespace-nowrap">
               <span id="brandMainText">ROBIN</span> <span id="brandAccentText" class="text-accent">VIỆT HÓA</span>
             </div>
             <div id="brandSubText" class="hidden">Việt hóa đam mê, trọn vẹn trải nghiệm</div>
           </div>
         </button>
 
-        <div class="relative w-[110px] lg:w-[115px] xl:w-[140px] shrink-0 hidden sm:block">
+        <div class="relative w-[96px] lg:w-[100px] xl:w-[118px] 2xl:w-[150px] shrink-0 hidden sm:block">
           <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
           <input id="globalSearchInput" type="text" autocomplete="off" placeholder="Tìm game (Ctrl K)..." title="Tìm game (Ctrl + K)"
             class="w-full bg-surface border border-subtle focus:border-amber-400/60 focus:outline-none rounded-lg pl-8 pr-7 py-1.5 text-xs text-white placeholder:text-[#6f7787] transition-colors" />
@@ -354,30 +354,30 @@
       </div>
 
       <!-- Center: Clean Icon+Label Navigation -->
-      <nav class="hidden lg:flex items-center gap-0.5 min-w-0">
-        <button type="button" data-nav="home" class="nav-btn px-1.5 xl:px-2 py-1.5 rounded-lg text-[12px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1 whitespace-nowrap shrink-0">
-          <i data-lucide="home" class="w-3.5 h-3.5"></i><span data-i18n="navHome">Trang Chủ</span>
+      <nav class="hidden lg:flex items-center gap-0.5 flex-1 justify-center min-w-0">
+        <button type="button" data-nav="home" class="nav-btn px-1.5 2xl:px-2 py-1.5 rounded-lg text-[11.5px] xl:text-[12px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1 whitespace-nowrap shrink-0">
+          <i data-lucide="home" class="w-3.5 h-3.5 hidden 2xl:inline-block"></i><span data-i18n="navHome">Trang Chủ</span>
         </button>
-        <button type="button" data-nav="library" class="nav-btn px-1.5 xl:px-2 py-1.5 rounded-lg text-[12px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1 whitespace-nowrap shrink-0">
-          <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i><span data-i18n="navLibrary">Kho Game</span>
+        <button type="button" data-nav="library" class="nav-btn px-1.5 2xl:px-2 py-1.5 rounded-lg text-[11.5px] xl:text-[12px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1 whitespace-nowrap shrink-0">
+          <i data-lucide="layout-grid" class="w-3.5 h-3.5 hidden 2xl:inline-block"></i><span data-i18n="navLibrary">Kho Game</span>
         </button>
-        <button type="button" data-nav="news" class="nav-btn px-1.5 xl:px-2 py-1.5 rounded-lg text-[12px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1 whitespace-nowrap shrink-0">
-          <i data-lucide="newspaper" class="w-3.5 h-3.5"></i><span data-i18n="navNews">Tin Game</span>
+        <button type="button" data-nav="news" class="nav-btn px-1.5 2xl:px-2 py-1.5 rounded-lg text-[11.5px] xl:text-[12px] font-semibold text-muted hover:text-white border border-transparent transition-colors hidden xl:flex items-center gap-1 whitespace-nowrap shrink-0">
+          <i data-lucide="newspaper" class="w-3.5 h-3.5 hidden 2xl:inline-block"></i><span data-i18n="navNews">Tin Game</span>
         </button>
-        <button type="button" data-nav="vote" class="nav-btn px-1.5 xl:px-2 py-1.5 rounded-lg text-[12px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1 whitespace-nowrap shrink-0">
-          <i data-lucide="play" class="w-3.5 h-3.5"></i><span data-i18n="navVote">Vote Game</span>
+        <button type="button" data-nav="vote" class="nav-btn px-1.5 2xl:px-2 py-1.5 rounded-lg text-[11.5px] xl:text-[12px] font-semibold text-muted hover:text-white border border-transparent transition-colors hidden xl:flex items-center gap-1 whitespace-nowrap shrink-0">
+          <i data-lucide="play" class="w-3.5 h-3.5 hidden 2xl:inline-block"></i><span data-i18n="navVote">Vote Game</span>
         </button>
-        <button type="button" data-nav="mylib" class="nav-btn px-1.5 xl:px-2 py-1.5 rounded-lg text-[12px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1 whitespace-nowrap shrink-0">
-          <i data-lucide="bookmark" class="w-3.5 h-3.5"></i><span>Thư Viện</span><span id="navMyLibCount" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-surface-2 text-slate-300">0</span>
+        <button type="button" data-nav="mylib" class="nav-btn px-1.5 2xl:px-2 py-1.5 rounded-lg text-[11.5px] xl:text-[12px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1 whitespace-nowrap shrink-0">
+          <i data-lucide="bookmark" class="w-3.5 h-3.5 hidden 2xl:inline-block"></i><span>Thư Viện</span><span id="navMyLibCount" class="hidden text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-surface-2 text-slate-300">0</span>
         </button>
-        <button type="button" data-nav="chat" class="nav-btn px-1.5 xl:px-2 py-1.5 rounded-lg text-[12px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1 whitespace-nowrap shrink-0">
+        <button type="button" data-nav="chat" class="nav-btn px-1.5 2xl:px-2 py-1.5 rounded-lg text-[11.5px] xl:text-[12px] font-semibold text-muted hover:text-white border border-transparent transition-colors flex items-center gap-1 whitespace-nowrap shrink-0">
           <i data-lucide="messages-square" class="w-3.5 h-3.5 text-emerald-400"></i><span>Chat</span>
         </button>
 
         <!-- More Dropdown -->
-        <div class="relative" id="moreNavWrap">
-          <button id="moreNavBtn" type="button" class="px-1.5 xl:px-2 py-1.5 rounded-lg text-[12px] font-semibold text-muted hover:text-white border border-transparent hover:bg-surface-2 transition-colors flex items-center gap-1 whitespace-nowrap shrink-0">
-            <i data-lucide="layers" class="w-3.5 h-3.5"></i><span>Thêm</span><i data-lucide="chevron-down" class="w-3.5 h-3.5 opacity-70"></i>
+        <div class="relative shrink-0" id="moreNavWrap">
+          <button id="moreNavBtn" type="button" title="Thêm mục khác" class="px-1.5 2xl:px-2 py-1.5 rounded-lg text-[11.5px] xl:text-[12px] font-semibold text-muted hover:text-white border border-transparent hover:bg-surface-2 transition-colors flex items-center gap-0.5 whitespace-nowrap shrink-0">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i><span class="hidden 2xl:inline">Thêm</span><i data-lucide="chevron-down" class="w-3 h-3 opacity-70"></i>
           </button>
           <div id="moreNavMenu" class="hidden absolute right-0 top-full mt-2 w-56 bg-[#14171c] border border-[#2a303c] rounded-xl shadow-2xl py-1.5 z-[80]">
             <button type="button" data-nav="news" class="w-full text-left px-3.5 py-2 text-[13px] font-medium text-slate-200 hover:bg-[#1b1f27] hover:text-white flex items-center gap-2.5">
@@ -1090,7 +1090,10 @@
             <textarea id="editInstallGuide" rows="4" placeholder="VD: Tải bản Việt hóa, giải nén rồi chép đè toàn bộ thư mục vào thư mục cài đặt gốc của game. Nhớ tắt trình diệt virus nếu bị nhận nhầm file patch..." class="w-full bg-surface-2 border border-subtle focus:border-emerald-400/60 rounded-lg px-3 py-2 text-xs text-white leading-relaxed"></textarea>
           </div>
           <div class="space-y-2">
-            <label class="block text-xs font-semibold text-slate-200">Ảnh hướng dẫn cài Việt hóa (tải từ máy, dán link hoặc bấm Ctrl+V trực tiếp)</label>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="block text-xs font-semibold text-slate-200">Ảnh hướng dẫn cài Việt hóa (tải từ máy, dán link hoặc bấm Ctrl+V trực tiếp)</label>
+              <input id="editInstallImgsTitle" type="text" placeholder="Tên nút xem ảnh (VD: Xem ảnh hướng dẫn cài Việt hóa)" class="w-full sm:w-72 bg-surface-2 border border-emerald-500/30 focus:border-emerald-400/60 rounded-lg px-2.5 py-1 text-[11px] text-emerald-100 placeholder:text-slate-500" />
+            </div>
             <div class="flex flex-wrap items-center gap-2">
               <input id="addInstallImgUrlInput" type="text" placeholder="Dán link ảnh hướng dẫn hoặc bấm vào đây rồi nhấn Ctrl+V..." class="flex-1 min-w-[200px] bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white" />
               <button id="addInstallImgUrlBtn" type="button" class="px-3 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-xs font-bold text-emerald-200 transition">+ Thêm link</button>
@@ -1104,32 +1107,19 @@
           </div>
           <div id="editInstallLinksBox" class="pt-2.5 border-t border-emerald-500/20 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="block text-xs font-bold text-sky-300">🔗 Link tải thêm / Nơi tải game (đăng mọi link: Steam, Drive, F95, Web, Discord, Mega...)</label>
-              <span class="text-[10.5px] font-bold text-slate-400"><span id="editInstallLinksCount">0</span> link thêm</span>
+              <label class="block text-xs font-bold text-sky-300">🔗 Link tải thêm / Nơi tải game (mỗi mục tạo thêm = 1 Tab riêng kèm link, ghi chú &amp; ảnh riêng)</label>
+              <span class="text-[10.5px] font-bold text-slate-400"><span id="editInstallLinksCount">0</span> tab / link</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="editInstallLinksTitle" type="text" placeholder="Tiêu đề khung (mặc định: Link tải thêm & Nơi tải game)" class="flex-1 min-w-[200px] bg-surface-2 border border-sky-500/30 focus:border-sky-400/60 rounded-lg px-2.5 py-1.5 text-[11.5px] text-sky-100 placeholder:text-slate-500" />
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              <input id="addInstallLinkLabelInput" type="text" placeholder="Tên nút (VD: Tải game gốc)" class="sm:col-span-3 bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" />
-              <input id="addInstallLinkUrlInput" type="text" placeholder="Dán bất kỳ link https://... nào" class="sm:col-span-5 bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" />
+              <input id="addInstallLinkLabelInput" type="text" placeholder="Tên Tab / Nút (VD: Fix mất font, Tải game gốc)" class="sm:col-span-3 bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" />
+              <input id="addInstallLinkUrlInput" type="text" placeholder="Link https://... (có thể để trống nếu chỉ up ảnh)" class="sm:col-span-5 bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" />
               <input id="addInstallLinkNoteInput" type="text" placeholder="Ghi chú (tùy chọn)" class="sm:col-span-2 bg-surface-2 border border-subtle rounded-lg px-2.5 py-2 text-xs text-white" />
-              <button id="addInstallLinkBtn" type="button" class="sm:col-span-2 px-3 py-2 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/50 text-xs font-extrabold text-sky-200 whitespace-nowrap transition">+ Thêm link</button>
+              <button id="addInstallLinkBtn" type="button" class="sm:col-span-2 px-3 py-2 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/50 text-xs font-extrabold text-sky-200 whitespace-nowrap transition">+ Thêm Tab</button>
             </div>
-            <div id="editInstallLinksList" class="space-y-1.5"></div>
-            <div class="pt-2 border-t border-sky-500/15 space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <label class="block text-xs font-semibold text-sky-200">🖼️ Ảnh kèm Link tải thêm / Nơi tải game (tải từ máy, dán link hoặc bấm Ctrl+V)</label>
-                <span class="text-[10.5px] font-bold text-slate-400"><span id="editInstallLinkImgsCount">0</span> ảnh</span>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <input id="addInstallLinkImgUrlInput" type="text" placeholder="Dán link ảnh nơi tải game hoặc bấm vào đây rồi nhấn Ctrl+V..." class="flex-1 min-w-[180px] bg-surface-2 border border-subtle rounded-lg px-3 py-2 text-xs text-white" />
-                <button id="addInstallLinkImgUrlBtn" type="button" class="px-3 py-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/45 text-xs font-bold text-sky-200 transition">+ Thêm link</button>
-                <button id="pasteInstallLinkImgBtn" type="button" class="px-3 py-2 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-xs font-bold text-indigo-200 transition">📋 Dán ảnh</button>
-                <label class="px-3 py-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs font-bold text-amber-200 cursor-pointer transition">
-                  📁 Tải ảnh lên
-                  <input id="addInstallLinkImgFiles" type="file" accept="image/*" multiple class="hidden" />
-                </label>
-              </div>
-              <div id="editInstallLinkImgsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-1"></div>
-            </div>
+            <div id="editInstallLinksList" class="space-y-2.5"></div>
           </div>
         </div>
 
@@ -6276,15 +6266,45 @@
                   </div>`}
               </div>
               ${(() => {
-                const extraLinks = Array.isArray(g.installLinks) ? g.installLinks.filter((x) => x && x.url && /^https?:\/\//i.test(String(x.url).trim())) : [];
-                const extraLinkImgs = Array.isArray(g.installLinkImages)
-                  ? g.installLinkImages
-                      .map((it) => typeof it === 'string'
-                        ? { url: it.trim(), caption: '' }
-                        : { url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() })
-                      .filter((it) => it.url)
+                const normImgArr = (arr) => Array.isArray(arr)
+                  ? arr.map((it) => typeof it === 'string'
+                      ? { url: it.trim(), caption: '' }
+                      : { url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() })
+                    .filter((it) => it.url)
                   : [];
-                if (!installGuideText && !installImgs.length && !extraLinks.length && !extraLinkImgs.length) return '';
+                const legacyLinkImgs = normImgArr(g.installLinkImages);
+                const extraTabs = (() => {
+                  const raw = Array.isArray(g.installLinks) ? g.installLinks : [];
+                  const list = raw
+                    .map((x) => {
+                      if (!x || typeof x !== 'object') return null;
+                      const url = String(x.url || '').trim();
+                      const validUrl = /^https?:\/\//i.test(url) ? url : '';
+                      const imgs = normImgArr(x.images);
+                      const label = String(x.label || '').trim() || (validUrl ? 'Mở link tải' : 'Hướng dẫn thêm');
+                      const note = String(x.note || '').trim();
+                      const imgTitle = String(x.imgTitle || '').trim();
+                      if (!validUrl && !imgs.length && !note) return null;
+                      return { label, url: validUrl, note, imgTitle, images: imgs };
+                    })
+                    .filter(Boolean);
+                  if (legacyLinkImgs.length) {
+                    const anyHasImgs = list.some((t) => t.images.length > 0);
+                    if (!anyHasImgs) {
+                      if (list.length) list[0].images = [...legacyLinkImgs];
+                      else list.push({ label: 'Nơi tải game', url: '', note: '', imgTitle: '', images: [...legacyLinkImgs] });
+                    }
+                  }
+                  return list;
+                })();
+                if (!installGuideText && !installImgs.length && !extraTabs.length) return '';
+                const installImgsTitle = String(g.installImgsTitle || '').trim() || 'Xem ảnh hướng dẫn cài Việt hóa';
+                const installLinksTitle = String(g.installLinksTitle || '').trim() || 'Link tải thêm & Nơi tải game';
+                const tabKey = String(g.id || 'g');
+                if (!state.activeExtraLinkTabs || typeof state.activeExtraLinkTabs !== 'object') state.activeExtraLinkTabs = {};
+                let activeTabIdx = Number(state.activeExtraLinkTabs[tabKey] || 0);
+                if (isNaN(activeTabIdx) || activeTabIdx < 0 || activeTabIdx >= extraTabs.length) activeTabIdx = 0;
+                const curTab = extraTabs[activeTabIdx] || null;
                 return `
                 <div class="pt-4 border-t border-[#1e232e] space-y-4">
                   ${(installGuideText || installImgs.length) ? `
@@ -6305,9 +6325,9 @@
                         <summary class="list-none cursor-pointer select-none px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-emerald-500/10 transition-colors">
                           <span class="inline-flex items-center gap-2 text-xs font-extrabold text-emerald-200">
                             <i data-lucide="images" class="w-3.5 h-3.5 text-emerald-400"></i>
-                            <span>Xem ảnh hướng dẫn cài Việt hóa (${installImgs.length} ảnh)</span>
+                            <span>${escapeHtml(installImgsTitle)} (${installImgs.length} ảnh)</span>
                           </span>
-                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-bold text-emerald-300">
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/35 text-[10.5px] font-bold text-emerald-300 shrink-0">
                             <span class="group-open/ig:hidden">Mở rộng ▾</span>
                             <span class="hidden group-open/ig:inline">Thu gọn ▴</span>
                           </span>
@@ -6327,50 +6347,66 @@
                       </details>` : ''}
                   </div>` : ''}
 
-                  ${(extraLinks.length || extraLinkImgs.length) ? `
+                  ${extraTabs.length ? `
                   <div class="rounded-xl bg-[#0d121a] border border-sky-500/25 p-3.5 sm:p-4 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
                         <i data-lucide="link" class="w-3.5 h-3.5 text-sky-400"></i>
-                        <span>Link tải thêm &amp; Nơi tải game ${extraLinks.length ? `(${extraLinks.length})` : ''}</span>
+                        <span>${escapeHtml(installLinksTitle)} (${extraTabs.length} mục)</span>
                       </div>
-                      ${extraLinkImgs.length ? `<span class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/35 text-[10.5px] font-bold text-sky-200">${extraLinkImgs.length} ảnh kèm link</span>` : ''}
+                      ${canEdit ? `<button type="button" data-edit-install-guide="${escapeHtml(g.id)}" class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-[10.5px] font-bold text-sky-200 inline-flex items-center gap-1 transition"><i data-lucide="pencil-line" class="w-3 h-3"></i><span>Sửa mục &amp; ảnh</span></button>` : ''}
                     </div>
-                    ${extraLinks.length ? `
-                    <div class="flex flex-wrap items-center gap-2">
-                      ${extraLinks.map((lk) => `
-                        <a href="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '#login-required' : escapeHtml(lk.url)}" ${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '' : 'target="_blank" rel="noopener noreferrer"'} data-download-game="${g.id}"
-                          class="px-3.5 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-200 text-xs font-extrabold inline-flex items-center gap-2 transition shadow-sm">
-                          <i data-lucide="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? 'lock' : 'external-link'}" class="w-3.5 h-3.5"></i>
-                          <span>${escapeHtml(lk.label || 'Mở link tải')}</span>
-                          ${lk.note ? `<span class="text-[10px] text-sky-300/80 font-semibold">· ${escapeHtml(lk.note)}</span>` : ''}
-                        </a>`).join('')}
-                    </div>` : ''}
-                    ${extraLinkImgs.length ? `
-                    <details class="group/elg rounded-xl bg-[#0a0f17] border border-sky-500/25 overflow-hidden">
-                      <summary class="list-none cursor-pointer select-none px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-sky-500/10 transition-colors">
-                        <span class="inline-flex items-center gap-2 text-xs font-extrabold text-sky-200">
-                          <i data-lucide="image" class="w-3.5 h-3.5 text-sky-400"></i>
-                          <span>Xem ảnh kèm link tải thêm / nơi tải game (${extraLinkImgs.length} ảnh)</span>
-                        </span>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/35 text-[10.5px] font-bold text-sky-300">
-                          <span class="group-open/elg:hidden">Mở rộng ▾</span>
-                          <span class="hidden group-open/elg:inline">Thu gọn ▴</span>
-                        </span>
-                      </summary>
-                      <div class="p-3 pt-2 border-t border-sky-500/15 grid ${extraLinkImgs.length === 1 ? 'grid-cols-1 max-w-2xl' : 'grid-cols-1 sm:grid-cols-2'} gap-3">
-                        ${extraLinkImgs.map((im, idx) => `
-                          <figure class="rounded-xl overflow-hidden bg-[#0b0e14] border border-sky-500/25 hover:border-sky-400/60 transition group">
-                            <button type="button" data-install-link-img-idx="${idx}" class="relative block w-full aspect-video bg-black overflow-hidden cursor-zoom-in">
-                              <img src="${toFastSrc(im.url)}" alt="${escapeHtml(im.caption || `Ảnh nơi tải game ${idx + 1}`)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" />
-                              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/15 text-[10.5px] font-extrabold text-sky-300">Ảnh ${idx + 1}</span>
-                              <span class="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-black/75 border border-white/15 text-[10.5px] font-bold text-white opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1"><i data-lucide="zoom-in" class="w-3 h-3"></i>Phóng to</span>
-                            </button>
-                            ${im.caption ? `<figcaption class="px-3 py-2 text-xs text-slate-300 border-t border-[#1e232e] bg-[#10141c]">${escapeHtml(im.caption)}</figcaption>` : ''}
-                          </figure>
-                        `).join('')}
+
+                    <!-- Each created tag = 1 Tab -->
+                    <div class="flex flex-wrap items-center gap-1.5 pb-1 border-b border-sky-500/15">
+                      ${extraTabs.map((tb, tIdx) => {
+                        const isAct = tIdx === activeTabIdx;
+                        return `
+                          <button type="button" data-extra-link-tab="${tIdx}" data-extra-link-game="${escapeHtml(g.id)}"
+                            class="px-3 py-1.5 rounded-lg border text-xs font-extrabold inline-flex items-center gap-1.5 transition-all ${isAct ? 'bg-sky-500/25 border-sky-400/75 text-white shadow-sm' : 'bg-[#0a0f17] border-sky-500/20 text-slate-300 hover:border-sky-400/45 hover:text-white'}">
+                            <span>${escapeHtml(tb.label)}</span>
+                            ${tb.images.length ? `<span class="px-1.5 py-0.2 rounded-md text-[10px] font-bold ${isAct ? 'bg-sky-400/25 text-sky-100' : 'bg-white/10 text-slate-400'}">${tb.images.length} ảnh</span>` : ''}
+                          </button>`;
+                      }).join('')}
+                    </div>
+
+                    ${curTab ? `
+                    <div class="space-y-3 pt-0.5">
+                      <div class="flex flex-wrap items-center gap-2.5">
+                        ${curTab.url ? `
+                          <a href="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '#login-required' : escapeHtml(curTab.url)}" ${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? '' : 'target="_blank" rel="noopener noreferrer"'} data-download-game="${g.id}"
+                            class="px-4 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-100 text-xs font-extrabold inline-flex items-center gap-2 transition shadow-sm">
+                            <i data-lucide="${(IS_LOCKED_PUBLIC && !isUserAccountRegistered()) ? 'lock' : 'external-link'}" class="w-3.5 h-3.5 text-sky-300"></i>
+                            <span>Mở link: ${escapeHtml(curTab.label)}</span>
+                          </a>` : ''}
+                        ${curTab.note ? `<span class="text-xs text-slate-300 leading-relaxed">${escapeHtml(curTab.note)}</span>` : ''}
                       </div>
-                    </details>` : ''}
+                      ${curTab.images.length ? `
+                      <details class="group/elg rounded-xl bg-[#0a0f17] border border-sky-500/25 overflow-hidden">
+                        <summary class="list-none cursor-pointer select-none px-3.5 py-2.5 flex items-center justify-between gap-2 hover:bg-sky-500/10 transition-colors">
+                          <span class="inline-flex items-center gap-2 text-xs font-extrabold text-sky-200">
+                            <i data-lucide="image" class="w-3.5 h-3.5 text-sky-400"></i>
+                            <span>${escapeHtml(curTab.imgTitle || `Xem ảnh: ${curTab.label}`)} (${curTab.images.length} ảnh)</span>
+                          </span>
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/35 text-[10.5px] font-bold text-sky-300 shrink-0">
+                            <span class="group-open/elg:hidden">Mở rộng ▾</span>
+                            <span class="hidden group-open/elg:inline">Thu gọn ▴</span>
+                          </span>
+                        </summary>
+                        <div class="p-3 pt-2 border-t border-sky-500/15 grid ${curTab.images.length === 1 ? 'grid-cols-1 max-w-2xl' : 'grid-cols-1 sm:grid-cols-2'} gap-3">
+                          ${curTab.images.map((im, idx) => `
+                            <figure class="rounded-xl overflow-hidden bg-[#0b0e14] border border-sky-500/25 hover:border-sky-400/60 transition group">
+                              <button type="button" data-install-link-tab-img="${activeTabIdx}:${idx}" class="relative block w-full aspect-video bg-black overflow-hidden cursor-zoom-in">
+                                <img src="${toFastSrc(im.url)}" alt="${escapeHtml(im.caption || `${curTab.label} - Ảnh ${idx + 1}`)}" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" />
+                                <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/15 text-[10.5px] font-extrabold text-sky-300">Ảnh ${idx + 1}</span>
+                                <span class="absolute bottom-2 right-2 px-2 py-1 rounded-md bg-black/75 border border-white/15 text-[10.5px] font-bold text-white opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1"><i data-lucide="zoom-in" class="w-3 h-3"></i>Phóng to</span>
+                              </button>
+                              ${im.caption ? `<figcaption class="px-3 py-2 text-xs text-slate-300 border-t border-[#1e232e] bg-[#10141c]">${escapeHtml(im.caption)}</figcaption>` : ''}
+                            </figure>
+                          `).join('')}
+                        </div>
+                      </details>` : ''}
+                    </div>` : ''}
                   </div>` : ''}
                 </div>`;
               })()}
@@ -8464,32 +8500,36 @@
       document.getElementById('editSteamUrl').value = game.steamUrl || '';
       const _igInp = document.getElementById('editInstallGuide');
       if (_igInp) _igInp.value = game.installGuide || '';
-      editorInstallImages = Array.isArray(game.installImages)
-        ? game.installImages
-            .map((it) => typeof it === 'string'
-              ? { url: it.trim(), caption: '' }
-              : { url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() })
-            .filter((it) => it.url)
+      const _igTitleInp = document.getElementById('editInstallImgsTitle');
+      if (_igTitleInp) _igTitleInp.value = game.installImgsTitle || '';
+      const _ilTitleInp = document.getElementById('editInstallLinksTitle');
+      if (_ilTitleInp) _ilTitleInp.value = game.installLinksTitle || '';
+      const _normImgs = (arr) => Array.isArray(arr)
+        ? arr.map((it) => typeof it === 'string'
+            ? { url: it.trim(), caption: '' }
+            : { url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() })
+          .filter((it) => it.url)
         : [];
+      editorInstallImages = _normImgs(game.installImages);
       renderEditorInstallImages();
       editorInstallLinks = Array.isArray(game.installLinks)
         ? game.installLinks
             .map((it) => ({
               label: String((it && it.label) || '').trim(),
               url: String((it && it.url) || '').trim(),
-              note: String((it && it.note) || '').trim()
+              note: String((it && it.note) || '').trim(),
+              imgTitle: String((it && it.imgTitle) || '').trim(),
+              images: _normImgs(it && it.images)
             }))
-            .filter((it) => it.url)
+            .filter((it) => it.url || it.label || it.images.length)
         : [];
+      // Migrate legacy global installLinkImages into Tab #1 if no per-tab images exist yet
+      const _legacyLinkImgs = _normImgs(game.installLinkImages);
+      if (_legacyLinkImgs.length && !editorInstallLinks.some((x) => x.images && x.images.length)) {
+        if (editorInstallLinks.length) editorInstallLinks[0].images = [..._legacyLinkImgs];
+        else editorInstallLinks.push({ label: 'Nơi tải game', url: '', note: '', imgTitle: '', images: [..._legacyLinkImgs] });
+      }
       renderEditorInstallLinks();
-      editorInstallLinkImages = Array.isArray(game.installLinkImages)
-        ? game.installLinkImages
-            .map((it) => typeof it === 'string'
-              ? { url: it.trim(), caption: '' }
-              : { url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() })
-            .filter((it) => it.url)
-        : [];
-      renderEditorInstallLinkImages();
       document.getElementById('editInstallSteps').value = (game.installSteps || []).join('\n');
       document.getElementById('editLinkR2').value = (game.links && game.links.r2) || '';
       document.getElementById('editLinkDrive').value = (game.links && game.links.drive) || '';
@@ -11008,13 +11048,29 @@
         return;
       }
 
-      const installLinkImgEl = e.target.closest('[data-install-link-img-idx]');
-      if (installLinkImgEl) {
+      const extraLinkTabBtn = e.target.closest('[data-extra-link-tab]');
+      if (extraLinkTabBtn) {
+        const gid = extraLinkTabBtn.getAttribute('data-extra-link-game') || state.selectedGameId || 'g';
+        const tIdx = Number(extraLinkTabBtn.getAttribute('data-extra-link-tab') || 0);
+        if (!state.activeExtraLinkTabs || typeof state.activeExtraLinkTabs !== 'object') state.activeExtraLinkTabs = {};
+        state.activeExtraLinkTabs[gid] = isNaN(tIdx) ? 0 : tIdx;
+        const sy = window.scrollY;
+        render();
+        window.scrollTo(0, sy);
+        return;
+      }
+
+      const installLinkTabImgEl = e.target.closest('[data-install-link-tab-img]');
+      if (installLinkTabImgEl) {
         const g = state.games.find((x) => x.id === state.selectedGameId);
-        const list = (g && Array.isArray(g.installLinkImages))
-          ? g.installLinkImages.map((it) => typeof it === 'string' ? it : (it && it.url) || '').filter(Boolean)
-          : [];
-        if (list.length) openLightbox(list, Number(installLinkImgEl.getAttribute('data-install-link-img-idx')));
+        const rawPair = String(installLinkTabImgEl.getAttribute('data-install-link-tab-img') || '0:0').split(':');
+        const tIdx = Number(rawPair[0] || 0);
+        const iIdx = Number(rawPair[1] || 0);
+        const tabs = (g && Array.isArray(g.installLinks)) ? g.installLinks : [];
+        let imgs = (tabs[tIdx] && Array.isArray(tabs[tIdx].images)) ? tabs[tIdx].images : [];
+        if (!imgs.length && g && Array.isArray(g.installLinkImages)) imgs = g.installLinkImages;
+        const list = imgs.map((it) => typeof it === 'string' ? it : (it && it.url) || '').filter(Boolean);
+        if (list.length) openLightbox(list, isNaN(iIdx) ? 0 : iIdx);
         return;
       }
 
@@ -13080,26 +13136,34 @@
           installPath: document.getElementById('editInstallPath').value.trim(),
           steamUrl: document.getElementById('editSteamUrl').value.trim(),
           installGuide: document.getElementById('editInstallGuide') ? document.getElementById('editInstallGuide').value.trim() : '',
+          installImgsTitle: document.getElementById('editInstallImgsTitle') ? document.getElementById('editInstallImgsTitle').value.trim() : '',
+          installLinksTitle: document.getElementById('editInstallLinksTitle') ? document.getElementById('editInstallLinksTitle').value.trim() : '',
           installImages: editorInstallImages
             .map((it) => ({ url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() }))
             .filter((it) => it.url),
-          installLinkImages: editorInstallLinkImages
-            .map((it) => ({ url: String((it && it.url) || '').trim(), caption: String((it && it.caption) || '').trim() }))
-            .filter((it) => it.url),
+          installLinkImages: [],
           installLinks: (() => {
             const list = Array.isArray(editorInstallLinks) ? [...editorInstallLinks] : [];
             const pUrl = (document.getElementById('addInstallLinkUrlInput')?.value || '').trim();
-            if (pUrl && /^https?:\/\//i.test(pUrl) && !list.some((x) => x && x.url === pUrl)) {
-              const pLbl = (document.getElementById('addInstallLinkLabelInput')?.value || '').trim() || 'Link tải thêm';
-              const pNote = (document.getElementById('addInstallLinkNoteInput')?.value || '').trim();
-              list.push({ label: pLbl, url: pUrl, note: pNote });
+            const pLbl = (document.getElementById('addInstallLinkLabelInput')?.value || '').trim();
+            const pNote = (document.getElementById('addInstallLinkNoteInput')?.value || '').trim();
+            if ((pUrl && /^https?:\/\//i.test(pUrl) && !list.some((x) => x && x.url === pUrl)) || (pLbl && !pUrl)) {
+              list.push({ label: pLbl || 'Link tải thêm', url: pUrl, note: pNote, imgTitle: '', images: [] });
               if (document.getElementById('addInstallLinkUrlInput')) document.getElementById('addInstallLinkUrlInput').value = '';
               if (document.getElementById('addInstallLinkLabelInput')) document.getElementById('addInstallLinkLabelInput').value = '';
               if (document.getElementById('addInstallLinkNoteInput')) document.getElementById('addInstallLinkNoteInput').value = '';
             }
             return list
-              .map((it) => ({ label: String((it && it.label) || '').trim() || 'Link tải', url: String((it && it.url) || '').trim(), note: String((it && it.note) || '').trim() }))
-              .filter((it) => it.url);
+              .map((it) => ({
+                label: String((it && it.label) || '').trim() || 'Link tải',
+                url: String((it && it.url) || '').trim(),
+                note: String((it && it.note) || '').trim(),
+                imgTitle: String((it && it.imgTitle) || '').trim(),
+                images: Array.isArray(it && it.images)
+                  ? it.images.map((im) => ({ url: String((im && im.url) || '').trim(), caption: String((im && im.caption) || '').trim() })).filter((im) => im.url)
+                  : []
+              }))
+              .filter((it) => it.url || it.images.length || it.note);
           })(),
           installSteps: steps.length ? steps : ['Giải nén và chép vào thư mục game'],
           links: {
@@ -13406,49 +13470,231 @@
     });
 
     let editorInstallLinks = [];
-    let editorInstallLinkImages = [];
+    function addImageToInstallLinkTab(tabIdx, url, caption = '') {
+      const v = String(url || '').trim();
+      if (!v || !editorInstallLinks[tabIdx]) return;
+      if (!Array.isArray(editorInstallLinks[tabIdx].images)) editorInstallLinks[tabIdx].images = [];
+      editorInstallLinks[tabIdx].images.push({ url: v, caption: String(caption || '').trim() });
+      renderEditorInstallLinks();
+    }
+
     function renderEditorInstallLinks() {
       const box = document.getElementById('editInstallLinksList');
       const cnt = document.getElementById('editInstallLinksCount');
       if (cnt) cnt.textContent = String(editorInstallLinks.length);
       if (!box) return;
       if (!editorInstallLinks.length) {
-        box.innerHTML = '<div class="text-[11px] text-slate-400 italic py-1">Chưa có link tải thêm nào. Dán bất kỳ link nào ở trên rồi bấm + Thêm.</div>';
+        box.innerHTML = '<div class="text-[11px] text-slate-400 italic py-2 text-center border border-dashed border-sky-500/25 rounded-lg">Chưa có tab/link tải thêm nào. Nhập tên &amp; link ở trên rồi bấm + Thêm Tab để tạo từng tab riêng kèm ảnh nhé!</div>';
         return;
       }
-      box.innerHTML = editorInstallLinks.map((lk, idx) => `
-        <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#0f131b] border border-sky-400/25 text-xs">
-          <div class="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
-            <span class="font-bold text-sky-300">${escapeHtml(lk.label || 'Link tải')}</span>
-            ${lk.note ? `<span class="text-[10.5px] text-slate-400">(${escapeHtml(lk.note)})</span>` : ''}
-            <span class="text-[10.5px] text-slate-500 truncate max-w-[260px]">${escapeHtml(lk.url)}</span>
+      box.innerHTML = editorInstallLinks.map((lk, idx) => {
+        const imgs = Array.isArray(lk.images) ? lk.images : [];
+        return `
+        <div data-install-link-card="${idx}" class="rounded-xl bg-[#0c1119] border border-sky-500/30 p-3 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-sky-500/15">
+            <div class="flex items-center gap-1.5 text-xs font-extrabold text-sky-300">
+              <span class="px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-[10px]">Tab ${idx + 1}</span>
+              <span>${escapeHtml(lk.label || 'Chưa đặt tên')}</span>
+              <span class="text-[10.5px] font-bold text-slate-400">(${imgs.length} ảnh)</span>
+            </div>
+            <div class="flex items-center gap-1">
+              ${idx > 0 ? `<button type="button" data-move-install-link="${idx}" data-dir="-1" title="Đưa tab lên trên" class="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/15 text-slate-300 text-[10px] font-bold">▲</button>` : ''}
+              ${idx < editorInstallLinks.length - 1 ? `<button type="button" data-move-install-link="${idx}" data-dir="1" title="Đưa tab xuống dưới" class="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/15 text-slate-300 text-[10px] font-bold">▼</button>` : ''}
+              <button type="button" data-del-install-link="${idx}" class="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-[10.5px] font-bold">Xóa tab</button>
+            </div>
           </div>
-          <button type="button" data-del-install-link="${idx}" class="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 text-[10.5px] font-bold">Xóa</button>
-        </div>`).join('');
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <div class="sm:col-span-4">
+              <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Tên Tab / Nút</label>
+              <input type="text" data-edit-ilink-field="label" data-idx="${idx}" value="${escapeHtml(lk.label || '')}" placeholder="VD: Hướng dẫn fix font" class="w-full bg-surface-2 border border-subtle focus:border-sky-400/60 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+            </div>
+            <div class="sm:col-span-5">
+              <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Link tải / nguồn (https://...)</label>
+              <input type="text" data-edit-ilink-field="url" data-idx="${idx}" value="${escapeHtml(lk.url || '')}" placeholder="https://..." class="w-full bg-surface-2 border border-subtle focus:border-sky-400/60 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+            </div>
+            <div class="sm:col-span-3">
+              <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Ghi chú (tùy chọn)</label>
+              <input type="text" data-edit-ilink-field="note" data-idx="${idx}" value="${escapeHtml(lk.note || '')}" placeholder="VD: Pass giải nén..." class="w-full bg-surface-2 border border-subtle focus:border-sky-400/60 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+            </div>
+          </div>
+
+          <div class="pt-1.5 border-t border-white/5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold text-sky-200">🖼️ Ảnh riêng của Tab ${idx + 1} (dán link, Ctrl+V hoặc tải từ máy)</span>
+              <input type="text" data-edit-ilink-field="imgTitle" data-idx="${idx}" value="${escapeHtml(lk.imgTitle || '')}" placeholder="Tên nút xem ảnh (VD: Xem ảnh hướng dẫn...)" class="w-full sm:w-64 bg-surface-2 border border-sky-500/25 rounded-lg px-2 py-1 text-[11px] text-sky-100 placeholder:text-slate-500" />
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <input type="text" data-ilink-img-url-input="${idx}" placeholder="Dán link ảnh hoặc bấm vào đây rồi nhấn Ctrl+V..." class="flex-1 min-w-[160px] bg-surface-2 border border-subtle rounded-lg px-2.5 py-1.5 text-xs text-white" />
+              <button type="button" data-ilink-add-img-url="${idx}" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/45 text-[11px] font-bold text-sky-200 transition">+ Link</button>
+              <button type="button" data-ilink-paste-img="${idx}" class="px-2.5 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-[11px] font-bold text-indigo-200 transition">📋 Dán ảnh</button>
+              <label class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-[11px] font-bold text-amber-200 cursor-pointer transition">
+                📁 Tải ảnh
+                <input type="file" accept="image/*" multiple data-ilink-upload-img="${idx}" class="hidden" />
+              </label>
+            </div>
+            ${imgs.length ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 pt-1">
+              ${imgs.map((im, i) => `
+                <div class="rounded-lg overflow-hidden bg-[#090d14] border border-sky-500/25 flex flex-col">
+                  <div class="relative aspect-video bg-black">
+                    <img src="${toFastSrc(im.url)}" alt="" class="w-full h-full object-cover" />
+                    <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-bold text-sky-300">Ảnh ${i + 1}</span>
+                    <div class="absolute top-1 right-1 flex items-center gap-1">
+                      ${i > 0 ? `<button type="button" data-ilink-move-img="${idx}:${i}" data-dir="-1" title="Chuyển lên trước" class="w-5 h-5 rounded bg-black/75 hover:bg-slate-700 text-white text-[10px] font-bold flex items-center justify-center">◀</button>` : ''}
+                      ${i < imgs.length - 1 ? `<button type="button" data-ilink-move-img="${idx}:${i}" data-dir="1" title="Chuyển ra sau" class="w-5 h-5 rounded bg-black/75 hover:bg-slate-700 text-white text-[10px] font-bold flex items-center justify-center">▶</button>` : ''}
+                      <button type="button" data-ilink-del-img="${idx}:${i}" title="Xóa ảnh này" class="w-5 h-5 rounded bg-rose-600/90 hover:bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">✕</button>
+                    </div>
+                  </div>
+                  <input type="text" data-ilink-img-cap="${idx}:${i}" value="${escapeHtml(im.caption || '')}" placeholder="Chú thích ảnh..." class="w-full bg-surface-2 border-t border-subtle px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:bg-[#141a24]" />
+                </div>
+              `).join('')}
+            </div>` : ''}
+          </div>
+        </div>`;
+      }).join('');
     }
 
     document.getElementById('addInstallLinkBtn')?.addEventListener('click', () => {
       const lbl = (document.getElementById('addInstallLinkLabelInput')?.value || '').trim();
       const url = (document.getElementById('addInstallLinkUrlInput')?.value || '').trim();
       const note = (document.getElementById('addInstallLinkNoteInput')?.value || '').trim();
-      if (!url || !/^https?:\/\//i.test(url)) {
-        showToast('Vui lòng nhập link hợp lệ bắt đầu bằng http:// hoặc https://', 'error');
+      if (url && !/^https?:\/\//i.test(url)) {
+        showToast('Link phải bắt đầu bằng http:// hoặc https:// (hoặc để trống nếu chỉ tạo tab up ảnh)', 'error');
         return;
       }
-      editorInstallLinks.push({ label: lbl || 'Tải tại đây', url, note });
+      if (!lbl && !url) {
+        showToast('Nhập ít nhất Tên Tab hoặc Link nhé!', 'error');
+        return;
+      }
+      editorInstallLinks.push({ label: lbl || 'Tải tại đây', url, note, imgTitle: '', images: [] });
       document.getElementById('addInstallLinkLabelInput').value = '';
       document.getElementById('addInstallLinkUrlInput').value = '';
       document.getElementById('addInstallLinkNoteInput').value = '';
       renderEditorInstallLinks();
     });
 
-    document.getElementById('editInstallLinksList')?.addEventListener('click', (e) => {
+    document.getElementById('editInstallLinksList')?.addEventListener('input', (e) => {
+      const fieldEl = e.target.closest('[data-edit-ilink-field]');
+      if (fieldEl) {
+        const idx = parseInt(fieldEl.getAttribute('data-idx'), 10);
+        const field = fieldEl.getAttribute('data-edit-ilink-field');
+        if (!Number.isNaN(idx) && editorInstallLinks[idx] && field) {
+          editorInstallLinks[idx][field] = fieldEl.value;
+        }
+        return;
+      }
+      const capEl = e.target.closest('[data-ilink-img-cap]');
+      if (capEl) {
+        const [tIdx, iIdx] = String(capEl.getAttribute('data-ilink-img-cap') || '').split(':').map(Number);
+        if (editorInstallLinks[tIdx] && editorInstallLinks[tIdx].images && editorInstallLinks[tIdx].images[iIdx]) {
+          editorInstallLinks[tIdx].images[iIdx].caption = capEl.value;
+        }
+      }
+    });
+
+    document.getElementById('editInstallLinksList')?.addEventListener('change', async (e) => {
+      const upEl = e.target.closest('[data-ilink-upload-img]');
+      if (!upEl) return;
+      const tIdx = parseInt(upEl.getAttribute('data-ilink-upload-img'), 10);
+      const files = Array.from(upEl.files || []);
+      upEl.value = '';
+      if (Number.isNaN(tIdx) || !editorInstallLinks[tIdx]) return;
+      for (const f of files) {
+        try {
+          const dataUrl = await compressImageFile(f, 1440, 0.85);
+          addImageToInstallLinkTab(tIdx, dataUrl);
+        } catch (_) {}
+      }
+      if (files.length) showToast(`Đã thêm ${files.length} ảnh vào Tab ${tIdx + 1}!`);
+    });
+
+    document.getElementById('editInstallLinksList')?.addEventListener('click', async (e) => {
       const del = e.target.closest('[data-del-install-link]');
-      if (!del) return;
-      const idx = parseInt(del.getAttribute('data-del-install-link'), 10);
-      if (!Number.isNaN(idx)) {
-        editorInstallLinks.splice(idx, 1);
-        renderEditorInstallLinks();
+      if (del) {
+        const idx = parseInt(del.getAttribute('data-del-install-link'), 10);
+        if (!Number.isNaN(idx)) {
+          editorInstallLinks.splice(idx, 1);
+          renderEditorInstallLinks();
+        }
+        return;
+      }
+      const mvTab = e.target.closest('[data-move-install-link]');
+      if (mvTab) {
+        const idx = parseInt(mvTab.getAttribute('data-move-install-link'), 10);
+        const dir = parseInt(mvTab.getAttribute('data-dir'), 10);
+        const target = idx + dir;
+        if (!Number.isNaN(idx) && target >= 0 && target < editorInstallLinks.length) {
+          const tmp = editorInstallLinks[idx];
+          editorInstallLinks[idx] = editorInstallLinks[target];
+          editorInstallLinks[target] = tmp;
+          renderEditorInstallLinks();
+        }
+        return;
+      }
+      const addUrlBtn = e.target.closest('[data-ilink-add-img-url]');
+      if (addUrlBtn) {
+        const tIdx = parseInt(addUrlBtn.getAttribute('data-ilink-add-img-url'), 10);
+        const card = addUrlBtn.closest('[data-install-link-card]');
+        const inp = card && card.querySelector(`[data-ilink-img-url-input="${tIdx}"]`);
+        if (inp && inp.value.trim()) {
+          addImageToInstallLinkTab(tIdx, inp.value.trim());
+          showToast(`Đã thêm ảnh vào Tab ${tIdx + 1}!`);
+        }
+        return;
+      }
+      const pasteBtn = e.target.closest('[data-ilink-paste-img]');
+      if (pasteBtn) {
+        const tIdx = parseInt(pasteBtn.getAttribute('data-ilink-paste-img'), 10);
+        try {
+          if (navigator.clipboard && navigator.clipboard.read) {
+            const items = await navigator.clipboard.read();
+            for (const item of items) {
+              const imgType = item.types.find((tp) => tp.startsWith('image/'));
+              if (imgType) {
+                const blob = await item.getType(imgType);
+                const dataUrl = await compressImageFile(blob, 1440, 0.85);
+                addImageToInstallLinkTab(tIdx, dataUrl);
+                showToast(`Đã dán ảnh vào Tab ${tIdx + 1}!`);
+                return;
+              }
+            }
+          }
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const txt = (await navigator.clipboard.readText() || '').trim();
+            if (/^(https?:\/\/|data:image\/)/i.test(txt)) {
+              addImageToInstallLinkTab(tIdx, txt);
+              showToast(`Đã dán link ảnh vào Tab ${tIdx + 1}!`);
+              return;
+            }
+          }
+          showToast('Bấm vào ô link ảnh trong Tab rồi nhấn Ctrl+V sau khi copy ảnh nhé!');
+        } catch (_) {
+          showToast('Bấm vào ô link ảnh trong Tab rồi nhấn Ctrl+V để dán trực tiếp nhé!');
+        }
+        return;
+      }
+      const delImg = e.target.closest('[data-ilink-del-img]');
+      if (delImg) {
+        const [tIdx, iIdx] = String(delImg.getAttribute('data-ilink-del-img') || '').split(':').map(Number);
+        if (editorInstallLinks[tIdx] && Array.isArray(editorInstallLinks[tIdx].images)) {
+          editorInstallLinks[tIdx].images.splice(iIdx, 1);
+          renderEditorInstallLinks();
+        }
+        return;
+      }
+      const mvImg = e.target.closest('[data-ilink-move-img]');
+      if (mvImg) {
+        const [tIdx, iIdx] = String(mvImg.getAttribute('data-ilink-move-img') || '').split(':').map(Number);
+        const dir = parseInt(mvImg.getAttribute('data-dir'), 10);
+        const imgs = editorInstallLinks[tIdx] && editorInstallLinks[tIdx].images;
+        const target = iIdx + dir;
+        if (Array.isArray(imgs) && target >= 0 && target < imgs.length) {
+          const tmp = imgs[iIdx];
+          imgs[iIdx] = imgs[target];
+          imgs[target] = tmp;
+          renderEditorInstallLinks();
+        }
       }
     });
 
@@ -14437,12 +14683,15 @@
         const file = imgItem.getAsFile();
         if (file) {
           try {
-            const inInstallLinkBox = !!(activeEl && activeEl.closest && activeEl.closest('#editInstallLinksBox'));
+            const linkCardEl = activeEl && activeEl.closest && activeEl.closest('[data-install-link-card]');
             const inInstallBox = !!(activeEl && activeEl.closest && activeEl.closest('#editInstallGuideBox'));
-            const dataUrl = await compressImageFile(file, (inInstallLinkBox || inInstallBox) ? 1440 : 1280, 0.85);
-            if (activeTag === 'addInstallLinkImgUrlInput' || inInstallLinkBox) {
-              addEditorInstallLinkImage(dataUrl);
-              showToast('Đã dán thêm 1 ảnh kèm nơi tải game!');
+            const dataUrl = await compressImageFile(file, (linkCardEl || inInstallBox) ? 1440 : 1280, 0.85);
+            if (linkCardEl) {
+              const tIdx = parseInt(linkCardEl.getAttribute('data-install-link-card'), 10);
+              if (!Number.isNaN(tIdx) && editorInstallLinks[tIdx]) {
+                addImageToInstallLinkTab(tIdx, dataUrl);
+                showToast(`Đã dán thêm 1 ảnh vào Tab ${tIdx + 1}!`);
+              }
             } else if (activeTag === 'addInstallImgUrlInput' || inInstallBox) {
               addEditorInstallImage(dataUrl);
               showToast('Đã dán thêm 1 ảnh hướng dẫn cài!');
@@ -14469,18 +14718,21 @@
         }
         return;
       }
-      // 4. Pasted image URL / HTML <img> into Cover, Screenshots, Install Guide, or Install Link Images box
-      if (activeTag === 'editCoverUrl' || activeTag === 'addShotUrlInput' || activeTag === 'addInstallImgUrlInput' || activeTag === 'addInstallLinkImgUrlInput') {
+      // 4. Pasted image URL / HTML <img> into Cover, Screenshots, Install Guide, or per-Tab Install Link Images box
+      const ilinkImgInp = activeEl && activeEl.hasAttribute && activeEl.hasAttribute('data-ilink-img-url-input') ? activeEl : null;
+      if (activeTag === 'editCoverUrl' || activeTag === 'addShotUrlInput' || activeTag === 'addInstallImgUrlInput' || ilinkImgInp) {
         const htmlTxt = cd.getData('text/html') || '';
         const imgM = htmlTxt.match(/<img[^>]+src=["']([^"']+)["']/i);
         const plainTxt = (cd.getData('text/plain') || '').trim();
         const urlCandidate = (imgM && imgM[1]) || (/^(https?:\/\/|data:image\/)/i.test(plainTxt) ? plainTxt : '');
         if (urlCandidate) {
           e.preventDefault();
-          if (activeTag === 'addInstallLinkImgUrlInput') {
-            addEditorInstallLinkImage(urlCandidate);
-            document.getElementById('addInstallLinkImgUrlInput').value = '';
-            showToast('Đã dán link ảnh kèm nơi tải game!');
+          if (ilinkImgInp) {
+            const tIdx = parseInt(ilinkImgInp.getAttribute('data-ilink-img-url-input'), 10);
+            if (!Number.isNaN(tIdx) && editorInstallLinks[tIdx]) {
+              addImageToInstallLinkTab(tIdx, urlCandidate);
+              showToast(`Đã dán link ảnh vào Tab ${tIdx + 1}!`);
+            }
           } else if (activeTag === 'addInstallImgUrlInput') {
             addEditorInstallImage(urlCandidate);
             document.getElementById('addInstallImgUrlInput').value = '';
